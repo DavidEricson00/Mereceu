@@ -1,8 +1,6 @@
 // This is your Prisma schema file,
 // learn more about it in the docs: https://pris.ly/d/prisma-schema
 
-// Get a free hosted Postgres database in seconds: `npx create-db`
-
 generator client {
   provider = "prisma-client"
   output   = "../src/generated/prisma"
@@ -57,57 +55,53 @@ enum FamilyRole {
 }
 
 model Family {
-  id            String @id @default(uuid()) @db.Uuid
-  name          String
-  inviteCode    String @unique
+  id           String @id @default(uuid()) @db.Uuid
+  name         String
+  inviteCode   String @unique
+  createdAt    DateTime @default(now())
 
-  createdAt     DateTime @default(now())
+  tasks        Task[]
+  rewards      Reward[]
 
-  tasks         Task[]
-  rewards       Reward[]
-
-  responsibles  FamilyResponsible[]
-  children      FamilyChild[]+
+  responsibles FamilyResponsible[]
+  children     FamilyChild[]
 
   @@map("family")
 }
 
 model Responsible {
-  id            String @id @default(uuid()) @db.Uuid
+  id        String @id @default(uuid()) @db.Uuid
+  name      String
+  email     String @unique
+  password  String
+  photoUrl  String?
 
-  name          String
-  email         String @unique
-  password      String
-  photoUrl      String?
+  createdAt DateTime @default(now())
 
-  createdAt     DateTime @default(now())
+  families  FamilyResponsible[]
 
-  families      FamilyResponsible[]
+  createdTasks    Task[] @relation("TaskCreatedBy")
+  createdRewards  Reward[] @relation("RewardCreatedBy")
 
-  createdTasks    Task[]               @relation("TaskCreatedBy")
-  createdRewards  Reward[]             @relation("RewardCreatedBy")
-
-  approvedTasks   TaskCompletion[]     @relation("TaskApprovedBy")
-  approvedRewards RewardRedemption[]   @relation("RewardApprovedBy")
+  approvedTasks   TaskCompletion[] @relation("TaskApprovedBy")
+  approvedRewards RewardRedemption[] @relation("RewardApprovedBy")
 
   @@map("responsible")
 }
 
 model Child {
-  id            String @id @default(uuid()) @db.Uuid
+  id        String @id @default(uuid()) @db.Uuid
 
-  name          String
-  username      String @unique
-  loginCode     String
+  name      String
+  username  String @unique
+  loginCode String
 
-  photoUrl      String?
+  photoUrl  String?
+  points    Int @default(0)
 
-  points        Int @default(0)
+  createdAt DateTime @default(now())
 
-  createdAt     DateTime @default(now())
-
-  families      FamilyChild[]
-
+  families       FamilyChild[]
   completedTasks TaskCompletion[]
   redemptions    RewardRedemption[]
 
@@ -115,156 +109,139 @@ model Child {
 }
 
 model FamilyResponsible {
-  id              String @id @default(uuid()) @db.Uuid
+  id            String @id @default(uuid()) @db.Uuid
 
-  familyId        String @db.Uuid
-  responsibleId   String @db.Uuid
+  familyId      String @db.Uuid
+  responsibleId String @db.Uuid
 
-  role            FamilyRole @default(RESPONSAVEL)
+  role          FamilyRole @default(RESPONSAVEL)
 
-  createdAt       DateTime @default(now())
+  createdAt     DateTime @default(now())
 
-  family          Family      @relation(fields: [familyId], references: [id], onDelete: Cascade)
-  responsible     Responsible @relation(fields: [responsibleId], references: [id], onDelete: Cascade)
+  family        Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  responsible   Responsible @relation(fields: [responsibleId], references: [id], onDelete: Cascade)
 
   @@unique([familyId, responsibleId])
   @@map("family_responsible")
 }
 
 model FamilyChild {
-  id          String @id @default(uuid()) @db.Uuid
+  id        String @id @default(uuid()) @db.Uuid
 
-  familyId    String @db.Uuid
-  childId     String @db.Uuid
+  familyId  String @db.Uuid
+  childId   String @db.Uuid
 
-  createdAt   DateTime @default(now())
+  createdAt DateTime @default(now())
 
-  family      Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
-  child       Child  @relation(fields: [childId], references: [id], onDelete: Cascade)
+  family    Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  child     Child @relation(fields: [childId], references: [id], onDelete: Cascade)
 
   @@unique([familyId, childId])
   @@map("family_child")
 }
 
--
-  id              String @id @default(uuid()) @db.Uuid
+model Task {
+  id            String @id @default(uuid()) @db.Uuid
 
-  familyId        String @db.Uuid
-  createdById     String @db.Uuid
+  familyId      String @db.Uuid
+  createdById   String @db.Uuid
 
-  title           String
-  description     String?
+  title         String
+  description   String?
 
-  category        TaskCategory
+  category      TaskCategory
+  points        Int
 
-  points          Int
+  dueDate       DateTime?
 
-  dueDate         DateTime?
+  requiredProof Boolean @default(false)
 
-  requiredProof   Boolean @default(false)
+  status        TaskStatus @default(PENDENTE)
 
-  status          TaskStatus @default(PENDENTE)
+  createdAt     DateTime @default(now())
 
-  createdAt       DateTime @default(now())
+  family        Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
 
-  family          Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  createdBy     Responsible @relation("TaskCreatedBy", fields: [createdById], references: [id])
 
-  createdBy       Responsible @relation(
-    "TaskCreatedBy",
-    fields: [createdById],
-    references: [id]
-  )
-
-  completions     TaskCompletion[]
+  completions   TaskCompletion[]
 
   @@map("task")
 }
 
 model TaskCompletion {
-  id              String @id @default(uuid()) @db.Uuid
+  id           String @id @default(uuid()) @db.Uuid
 
-  taskId          String @db.Uuid
-  childId         String @db.Uuid
+  taskId       String @db.Uuid
+  childId      String @db.Uuid
 
-  proofPhoto      String?
+  proofPhoto   String?
 
-  status          TaskStatus @default(EM_ANALISE)
+  status       TaskStatus @default(EM_ANALISE)
 
-  approvedById    String? @db.Uuid
+  approvedById String? @db.Uuid
 
-  completedAt     DateTime?
-  approvedAt      DateTime?
+  completedAt  DateTime?
+  approvedAt   DateTime?
 
-  task            Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  task         Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
 
-  child           Child @relation(fields: [childId], references: [id], onDelete: Cascade)
+  child        Child @relation(fields: [childId], references: [id], onDelete: Cascade)
 
-  approvedBy      Responsible? @relation(
-    "TaskApprovedBy",
-    fields: [approvedById],
-    references: [id]
-  )
+  approvedBy   Responsible? @relation("TaskApprovedBy", fields: [approvedById], references: [id])
 
   @@map("task_completion")
 }
 
 model Reward {
-  id                String @id @default(uuid()) @db.Uuid
+  id               String @id @default(uuid()) @db.Uuid
 
-  familyId          String @db.Uuid
-  createdById       String @db.Uuid
+  familyId         String @db.Uuid
+  createdById      String @db.Uuid
 
-  name              String
-  description       String?
+  name             String
+  description      String?
 
-  type              RewardType
+  type             RewardType
 
-  costPoints        Int
+  costPoints       Int
 
-  redemptionLimit   Int?
-  redeemedQuantity  Int @default(0)
+  redemptionLimit  Int?
+  redeemedQuantity Int @default(0)
 
-  imageUrl          String?
+  imageUrl         String?
 
-  active            Boolean @default(true)
+  active           Boolean @default(true)
 
-  createdAt         DateTime @default(now())
+  createdAt        DateTime @default(now())
 
-  family            Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  family           Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
 
-  createdBy         Responsible @relation(
-    "RewardCreatedBy",
-    fields: [createdById],
-    references: [id]
-  )
+  createdBy        Responsible @relation("RewardCreatedBy", fields: [createdById], references: [id])
 
-  redemptions       RewardRedemption[]
+  redemptions      RewardRedemption[]
 
   @@map("reward")
 }
 
 model RewardRedemption {
-  id              String @id @default(uuid()) @db.Uuid
+  id           String @id @default(uuid()) @db.Uuid
 
-  rewardId        String @db.Uuid
-  childId         String @db.Uuid
+  rewardId     String @db.Uuid
+  childId      String @db.Uuid
 
-  status          RewardRedemptionStatus @default(PENDENTE)
+  status       RewardRedemptionStatus @default(PENDENTE)
 
-  approvedById    String? @db.Uuid
+  approvedById String? @db.Uuid
 
-  createdAt       DateTime @default(now())
-  approvedAt      DateTime?
+  createdAt    DateTime @default(now())
+  approvedAt   DateTime?
 
-  reward          Reward @relation(fields: [rewardId], references: [id], onDelete: Cascade)
+  reward       Reward @relation(fields: [rewardId], references: [id], onDelete: Cascade)
 
-  child           Child @relation(fields: [childId], references: [id], onDelete: Cascade)
+  child        Child @relation(fields: [childId], references: [id], onDelete: Cascade)
 
-  approvedBy      Responsible? @relation(
-    "RewardApprovedBy",
-    fields: [approvedById],
-    references: [id]
-  )
+  approvedBy   Responsible? @relation("RewardApprovedBy", fields: [approvedById], references: [id])
 
   @@map("reward_redemption")
 }
