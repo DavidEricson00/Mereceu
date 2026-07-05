@@ -1,0 +1,12 @@
+{
+  "recommendations": [
+    "dbaeumer.vscode-eslint",
+    "esbenp.prettier-vscode",
+    "EditorConfig.EditorConfig",
+    "Prisma.prisma",
+    "mikestead.dotenv",
+    "ms-azuretools.vscode-containers",
+    "expo.vscode-expo-tools",
+    "christian-kohler.npm-intellisense",
+  ]
+}
