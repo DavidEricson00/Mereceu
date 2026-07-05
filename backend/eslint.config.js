@@ -5,7 +5,7 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default [
-    {
+  {
     ignores: [
       'prisma/**',
       'src/generated/**',

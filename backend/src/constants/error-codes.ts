@@ -8,6 +8,4 @@ export const ERROR_CODES = {
   SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
 } as const;
 
-export type ErrorCode =
-  (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
-
+export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];

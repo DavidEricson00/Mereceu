@@ -6,5 +6,4 @@ export const SUCCESS_CODES = {
   HEALTH_CHECK_OK: 'HEALTH_CHECK_OK',
 } as const;
 
-export type SuccessCode =
-  (typeof SUCCESS_CODES)[keyof typeof SUCCESS_CODES];
+export type SuccessCode = (typeof SUCCESS_CODES)[keyof typeof SUCCESS_CODES];
