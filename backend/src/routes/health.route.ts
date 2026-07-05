@@ -7,7 +7,6 @@ import { HTTP_STATUS } from '@/constants/http-status.js';
 import { SUCCESS_CODES } from '@/constants/success-codes.js';
 import { AppError } from '@/errors/app-error.js';
 
-
 const healthRouter = Router();
 
 healthRouter.get('/health', async (_req, res, next) => {
@@ -16,7 +15,11 @@ healthRouter.get('/health', async (_req, res, next) => {
 
     return res
       .status(HTTP_STATUS.OK)
-      .json(successResponse(SUCCESS_CODES.HEALTH_CHECK_OK, 'Serviço operacional', { database: 'connected' }));
+      .json(
+        successResponse(SUCCESS_CODES.HEALTH_CHECK_OK, 'Serviço operacional', {
+          database: 'connected',
+        }),
+      );
   } catch {
     return next(
       new AppError(
