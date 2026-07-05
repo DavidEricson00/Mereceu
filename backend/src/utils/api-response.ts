@@ -1,4 +1,4 @@
-import type { SuccessCode } from '../constants/success-codes.js';
+import type { SuccessCode } from '@constants/success-codes.js';
 
 export function successResponse<T>(
   code: SuccessCode,
