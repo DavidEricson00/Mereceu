@@ -13,13 +13,11 @@ healthRouter.get('/health', async (_req, res, next) => {
   try {
     await prisma.$queryRaw`SELECT 1`;
 
-    return res
-      .status(HTTP_STATUS.OK)
-      .json(
-        successResponse(SUCCESS_CODES.HEALTH_CHECK_OK, 'Serviço operacional', {
-          database: 'connected',
-        }),
-      );
+    return res.status(HTTP_STATUS.OK).json(
+      successResponse(SUCCESS_CODES.HEALTH_CHECK_OK, 'Serviço operacional', {
+        database: 'connected',
+      }),
+    );
   } catch {
     return next(
       new AppError(
