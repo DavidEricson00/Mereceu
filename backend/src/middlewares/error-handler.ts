@@ -1,6 +1,7 @@
+import { AppError } from '@errors/app-error.js';
 import type { NextFunction, Request, Response } from 'express';
 
-import { AppError } from '@errors/app-error.js';
+import { logger } from '@/config/logger.js';
 
 export function errorHandler(
   error: Error,
@@ -9,6 +10,8 @@ export function errorHandler(
   next: NextFunction,
 ) {
   if (error instanceof AppError) {
+    logger.warn({ err: error, path: req.path }, error.message);
+
     return res.status(error.statusCode).json({
       success: false,
       code: error.code,
@@ -16,6 +19,8 @@ export function errorHandler(
       details: error.details ?? null,
     });
   }
+
+  logger.error({ err: error, path: req.path }, 'Unhandled error');
 
   return res.status(500).json({
     success: false,
