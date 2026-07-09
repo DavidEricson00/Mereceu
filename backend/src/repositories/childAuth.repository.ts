@@ -1,63 +1,48 @@
 import prisma from '../lib/prisma.js';
-import { Responsible } from '../generated/prisma/client.js';
+import type { Child } from '../generated/prisma/client.js';
 
+export async function findByUsername(username: string): Promise<Child | null> {
+  return prisma.child.findUnique({
+    where: { username },
+  });
+}
 
-// ALTERO DEPOIS, POIS VAI SER SIMILAR
-export async function findByEmail(email: string): Promise<Responsible | null> {
-  return prisma.responsible.findUnique({
-    where: { email },
+export async function findByLoginCode(loginCode: string): Promise<Child | null> {
+  return prisma.child.findUnique({
+    where: { loginCode },
   });
 }
 
 export async function create(data: {
   name: string;
-  email: string;
-  password: string; 
+  username: string;
+  loginCode: string;
   photoUrl?: string;
-}): Promise<Responsible> {
-  return prisma.responsible.create({
+}): Promise<Child> {
+  return prisma.child.create({
     data,
   });
 }
 
-import bcrypt from 'bcrypt';
-import { findByEmail, create } from '../repositories/responsibleAuth.repository';
+const CARACTERES_VALIDOS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
-export async function registerResponsible(data: {
-  name: string;
-  email: string;
-  password: string;
-}) {
-  const responsibleExist = await findByEmail(data.email);
-  if (responsibleExist) {
-    throw new Error("Email Exists.");
+function gerarCodigoAleatorio(tamanho: number): string {
+  let codigo = '';
+  for (let i = 0; i < tamanho; i++) {
+    const indice = Math.floor(Math.random() * CARACTERES_VALIDOS.length);
+    codigo += CARACTERES_VALIDOS[indice];
   }
-
-  const passwordHash = await bcrypt.hash(data.password, 10);
-
-  const responsible = await create({
-    name: data.name,
-    email: data.email,
-    password: passwordHash,
-  });
-
-  const { password, ...responsibleSemSenha } = responsible;
-  return responsibleSemSenha;
+  return codigo;
 }
 
-export async function loginResponsible(data: {
-    email: string;
-    password: string;
-}) {
-    const responsible = await findByEmail(data.email);
-    if (!responsible) {
-        throw new Error("email or password wrong");
-    }
-    const passwordCorrect = await bcrypt.compare(data.password, responsible.password);
+async function gerarLoginCodeUnico(): Promise<string> {
+  let codigo: string;
+  let jaExiste: Child | null;
 
-    if (!passwordCorrect){
-        throw new Error("email or password wrong")
-    }
-    const { password, ...responsibleNoPassword } = responsible;
-    return responsibleNoPassword;
+  do {
+    codigo = gerarCodigoAleatorio(8);
+    jaExiste = await findByLoginCode(codigo);
+  } while (jaExiste);
+
+  return codigo;
 }
