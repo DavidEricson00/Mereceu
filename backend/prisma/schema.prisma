@@ -94,7 +94,7 @@ model Child {
 
   name      String
   username  String @unique
-  loginCode String
+  loginCode String @unique
 
   photoUrl  String?
   points    Int @default(0)
