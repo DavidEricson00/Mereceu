@@ -1,0 +1,42 @@
+import bcrypt from 'bcrypt';
+import { findByEmail, create } from '../repositories/responsibleAuth.repository.js';
+
+export async function registerResponsible(data: {
+  name: string;
+  email: string;
+  password: string;
+}) {
+  const responsibleExist = await findByEmail(data.email);
+  if (responsibleExist) {
+    throw new Error('Email já cadastrado.');
+  }
+
+  const passwordHash = await bcrypt.hash(data.password, 10);
+
+  const responsible = await create({
+    name: data.name,
+    email: data.email,
+    password: passwordHash,
+  });
+
+  const { password, ...responsibleSemSenha } = responsible;
+  return responsibleSemSenha;
+}
+
+export async function loginResponsible(data: {
+  email: string;
+  password: string;
+}) {
+  const responsible = await findByEmail(data.email);
+  if (!responsible) {
+    throw new Error('Email ou senha inválidos.');
+  }
+
+  const senhaCorreta = await bcrypt.compare(data.password, responsible.password);
+  if (!senhaCorreta) {
+    throw new Error('Email ou senha inválidos.');
+  }
+
+  const { password, ...responsibleSemSenha } = responsible;
+  return responsibleSemSenha;
+}

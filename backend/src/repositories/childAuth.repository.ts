@@ -23,26 +23,3 @@ export async function create(data: {
     data,
   });
 }
-
-const CARACTERES_VALIDOS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-
-function gerarCodigoAleatorio(tamanho: number): string {
-  let codigo = '';
-  for (let i = 0; i < tamanho; i++) {
-    const indice = Math.floor(Math.random() * CARACTERES_VALIDOS.length);
-    codigo += CARACTERES_VALIDOS[indice];
-  }
-  return codigo;
-}
-
-async function gerarLoginCodeUnico(): Promise<string> {
-  let codigo: string;
-  let jaExiste: Child | null;
-
-  do {
-    codigo = gerarCodigoAleatorio(8);
-    jaExiste = await findByLoginCode(codigo);
-  } while (jaExiste);
-
-  return codigo;
-}
