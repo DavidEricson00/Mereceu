@@ -235,7 +235,7 @@ const styles = StyleSheet.create({
   forgotText: { fontSize: 13, color: PRIMARY },
   inputWrapper: {
     flexDirection: 'row', alignItems: 'center',
-    borderWidth: 1, borderColor: BORDER, borderRadius: 10,
+    borderWidth: 1, borderColor: BORDER, borderRadius: 28,
     paddingHorizontal: 12, marginBottom: 16, backgroundColor: '#FAFAFA',
   },
   inputIcon: { fontSize: 14, marginRight: 8, color: TEXT_GRAY, width: 20, textAlign: 'center' },
