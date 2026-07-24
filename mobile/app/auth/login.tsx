@@ -175,7 +175,7 @@ export default function LoginScreen() {
           {/* Cadastro — fora do card */}
           <View style={styles.registerRow}>
             <Text style={styles.registerText}>Ainda não tem conta? </Text>
-            <TouchableOpacity onPress={() => Alert.alert('Cadastro...')}>
+            <TouchableOpacity onPress={() => router.push('/auth/register')}>
               <Text style={styles.registerLink}>Cadastre-se</Text>
             </TouchableOpacity>
           </View>
