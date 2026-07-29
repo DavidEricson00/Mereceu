@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
+import { Colors } from '@/constants/colors';
+import AuthHeader from '@/components/AuthHeader';
 import {
   View,
   Text,
   TextInput,
-  Image,
   TouchableOpacity,
   StyleSheet,
   SafeAreaView,
@@ -48,28 +49,14 @@ export default function RegisterScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
+      {/* Header Fixo */}
+          <AuthHeader />
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
         <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
 
-          {/* Seta + Logo */}
-          <View style={styles.headerRow}>
-            <TouchableOpacity onPress={() => router.back()}>
-              <Image
-                source={require('@/assets/images/seta-voltar.png')}
-                style={styles.backIcon}
-                resizeMode="contain"
-              />
-            </TouchableOpacity>
-            <Image
-              source={require('@/assets/images/logo.png')}
-              style={styles.logo}
-              resizeMode="contain"
-            />
-            <View style={{ width: 20 }} />
-          </View>
           <Text style={styles.subtitle}>Crie sua conta para começar</Text>
 
           {/* Nome */}
@@ -167,36 +154,27 @@ export default function RegisterScreen() {
   );
 }
 
-const PRIMARY = '#004AC6';
-const BORDER = '#C3C6D7';
-const TEXT_DARK = '#141B2B';
-const TEXT_GRAY = '#737686';
-
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#fff' },
+  safe: { flex: 1, backgroundColor: Colors.background },
   flex: { flex: 1 },
-  container: { paddingHorizontal: 28, paddingTop: 48, paddingBottom: 32 },
-  backButton: { alignSelf: 'flex-start', padding: 8, marginBottom: 8 },
-  headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
-  backIcon: { width: 20, height: 20 },
-  logo: { width: 160, height: 50 },
-  subtitle: { fontSize: 14, color: TEXT_GRAY, textAlign: 'center', marginBottom: 28 },
-  label: { fontSize: 13, color: TEXT_DARK, fontWeight: '600', marginBottom: 6 },
+  container: { paddingHorizontal: 28, paddingTop: 24, paddingBottom: 32 },
+  subtitle: { fontSize: 14, color: Colors.textGray, textAlign: 'center', marginBottom: 28 },
+  label: { fontSize: 13, color: Colors.textDark, fontWeight: '600', marginBottom: 6 },
   inputWrapper: {
     flexDirection: 'row', alignItems: 'center',
-    borderWidth: 1, borderColor: BORDER, borderRadius: 28,
+    borderWidth: 1, borderColor: Colors.border, borderRadius: 28,
     paddingHorizontal: 12, marginBottom: 16, backgroundColor: '#FAFAFA',
   },
-  inputIcon: { fontSize: 16, marginRight: 8, color: TEXT_GRAY },
-  input: { flex: 1, height: 48, fontSize: 15, color: TEXT_DARK },
+  inputIcon: { fontSize: 16, marginRight: 8, color: Colors.textGray },
+  input: { flex: 1, height: 48, fontSize: 15, color: Colors.textDark },
   eyeIcon: { fontSize: 18, paddingLeft: 8 },
   primaryButton: {
-    backgroundColor: PRIMARY, borderRadius: 28,
+    backgroundColor: Colors.primary, borderRadius: 28,
     paddingVertical: 15, alignItems: 'center', marginTop: 4, marginBottom: 24,
   },
   disabledButton: { opacity: 0.6 },
   primaryButtonText: { color: '#fff', fontSize: 16, fontWeight: '700' },
   loginRow: { flexDirection: 'row', justifyContent: 'center' },
-  loginText: { fontSize: 14, color: TEXT_GRAY },
-  loginLink: { fontSize: 14, color: PRIMARY, fontWeight: '600' },
+  loginText: { fontSize: 14, color: Colors.textGray },
+  loginLink: { fontSize: 14, color: Colors.primary, fontWeight: '600' },
 });
