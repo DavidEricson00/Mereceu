@@ -8,42 +8,62 @@ interface Props {
 
 export default function AuthHeader({ title }: Props) {
   return (
-    <View style={styles.header}>
-      <TouchableOpacity onPress={() => router.back()} style={{ padding: 8 }}>
+        <View style={styles.header}>
+          <TouchableOpacity
+            style={styles.backButton}
+            onPress={() => router.back()}
+          >
+            <Image
+              source={require('@/assets/images/seta-voltar.png')}
+              style={styles.backIcon}
+              resizeMode="contain"
+            />
+          </TouchableOpacity>
+
+      {title ? (
+        <Text style={styles.title}>{title}</Text>
+      ) : (
         <Image
-          source={require('@/assets/images/seta-voltar.png')}
-          style={styles.backIcon}
+          source={require('@/assets/images/logo.png')}
+          style={styles.logo}
           resizeMode="contain"
         />
-      </TouchableOpacity>
-      {title
-        ? <Text style={styles.title}>{title}</Text>
-        : <Image
-            source={require('@/assets/images/logo.png')}
-            style={styles.logo}
-            resizeMode="contain"
-          />
-      }
-      <View style={{ width: 20 }} />
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-    header: { 
-        flexDirection: 'row', 
-        alignItems: 'center', 
-        justifyContent: 'space-between', 
-        backgroundColor: Colors.background, 
-        paddingHorizontal: 24, 
-        paddingTop: 12, 
-        paddingBottom: 8, 
-    }, 
-    backIcon: { width: 20, height: 20 },
-    logo: { width: 160, height: 50 }, 
-    title: { 
-        fontSize: 16, 
-        fontWeight: '700', 
-        color: Colors.primary, 
-    }, 
+  header: {
+    height: 90,
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+    backgroundColor: Colors.background,
+    paddingBottom: 12,
+  },
+
+  backButton: {
+    position: 'absolute',
+    left: 24,
+    bottom: 12,
+    padding: 8,
+  },
+
+  backIcon: {
+    width: 20,
+    height: 20,
+  },
+
+  logo: {
+    width: 160,
+    height: 50,
+    marginBottom: -4,
+  },
+
+  title: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: Colors.primary,
+    marginBottom: 8,
+  },
 });

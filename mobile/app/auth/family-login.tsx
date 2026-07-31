@@ -131,7 +131,7 @@ export default function FamilyLoginScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#F0F4FF' },
+  safe: { flex: 1, backgroundColor: Colors.background },
   flex: { flex: 1 },
   container: { padding: 24, alignItems: 'center' },
   card: {
