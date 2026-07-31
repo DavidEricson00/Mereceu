@@ -110,7 +110,7 @@ export default function LoginScreen() {
             {/* E-mail */}
             <Text style={styles.label}>E-mail</Text>
             <View style={styles.inputWrapper}>
-              <Text style={styles.inputIcon}>✉</Text>
+              <Text style={styles.emailIcon}>✉</Text>
               <TextInput
                 style={styles.input}
                 placeholder="nome@exemplo.com"
@@ -155,7 +155,7 @@ export default function LoginScreen() {
             >
               {loading
                 ? <ActivityIndicator color="#fff" />
-                : <Text style={styles.primaryButtonText}>Entrar →</Text>
+                : <Text style={styles.primaryButtonText}>Entrar</Text>
               }
             </TouchableOpacity>
 
@@ -212,6 +212,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12, marginBottom: 16, backgroundColor: '#FAFAFA',
   },
   inputIcon: { fontSize: 14, marginRight: 8, color: Colors.textGray, width: 20, textAlign: 'center' },
+  emailIcon: { fontSize: 24, marginRight: 8, marginBottom: 6, color: Colors.textGray, width: 20, textAlign: 'center' },
   input: { flex: 1, height: 48, fontSize: 15, color: Colors.textDark },
   eyeIcon: { fontSize: 18, paddingLeft: 8 },
 
