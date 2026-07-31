@@ -20,7 +20,7 @@ export default function WelcomeScreen() {
         />
 
         <Text style={styles.subtitle}>
-          <b>Transformando tarefas em conquistas</b>
+          Transformando tarefas em conquistas
         </Text>
 
         <TouchableOpacity
