@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   StyleSheet,
   SafeAreaView,
+  ScrollView,
 } from 'react-native';
 import { router } from 'expo-router';
 import { Colors } from '@/constants/colors';
@@ -13,7 +14,7 @@ import { Colors } from '@/constants/colors';
 export default function SelectLoginScreen() {
   return (
     <SafeAreaView style={styles.safe}>
-      <View style={styles.container}>
+      <ScrollView style={styles.container}>
 
         <Text style={styles.title}>Quem é você?</Text>
         <Text style={styles.subtitle}>
@@ -27,10 +28,10 @@ export default function SelectLoginScreen() {
           activeOpacity={0.9}
         >
           <View style={styles.avatarCircle}>
-            <Image 
+            <Image
               source={require('@/assets/images/pai.png')}
-              style={styles.avatarImage} 
-              resizeMode="cover" 
+              style={styles.avatarImage}
+              resizeMode="cover"
             />
           </View>
 
@@ -51,10 +52,10 @@ export default function SelectLoginScreen() {
           activeOpacity={0.9}
         >
           <View style={[styles.avatarCircle, styles.childCircle]}>
-            <Image 
-              source={require('@/assets/images/filho.png')} 
-              style={styles.avatarImage} 
-              resizeMode="cover" 
+            <Image
+              source={require('@/assets/images/filho.png')}
+              style={styles.avatarImage}
+              resizeMode="cover"
               />
           </View>
 
@@ -68,7 +69,7 @@ export default function SelectLoginScreen() {
           </View>
         </TouchableOpacity>
 
-      </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
@@ -134,9 +135,9 @@ const styles = StyleSheet.create({
   },
 
   avatarImage: {
-    width: 92, 
-    height: 92, 
-    borderRadius: 46, 
+    width: 92,
+    height: 92,
+    borderRadius: 46,
   },
 
   cardTitle: {
