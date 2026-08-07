@@ -1,6 +1,7 @@
 import { Router } from 'express';
-import responsibleAuthRoute from './responsibleAuth.route.js';
+
 import childAuthRoute from './childAuth.route.js';
+import responsibleAuthRoute from './responsibleAuth.route.js';
 
 const router = Router();
 

@@ -1,5 +1,10 @@
 import { randomInt } from 'node:crypto';
-import { findByUsername, findByLoginCode, create } from '../repositories/childAuth.repository.js';
+
+import {
+  findByUsername,
+  findByLoginCode,
+  create,
+} from '../repositories/childAuth.repository.js';
 
 const CARACTERES_VALIDOS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 

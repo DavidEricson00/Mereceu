@@ -1,5 +1,5 @@
-import prisma from '../lib/prisma.js';
 import type { Child } from '../generated/prisma/client.js';
+import prisma from '../lib/prisma.js';
 
 export async function findByUsername(username: string): Promise<Child | null> {
   return prisma.child.findUnique({
@@ -8,7 +8,9 @@ export async function findByUsername(username: string): Promise<Child | null> {
 }
 
 // Usada pelo service pra checar se um loginCode gerado já existe (unicidade)
-export async function findByLoginCode(loginCode: string): Promise<Child | null> {
+export async function findByLoginCode(
+  loginCode: string,
+): Promise<Child | null> {
   return prisma.child.findUnique({
     where: { loginCode },
   });

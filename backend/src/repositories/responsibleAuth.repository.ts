@@ -1,5 +1,5 @@
-import prisma from '../lib/prisma.js';
 import type { Responsible } from '../generated/prisma/client.js';
+import prisma from '../lib/prisma.js';
 
 export async function findByEmail(email: string): Promise<Responsible | null> {
   return prisma.responsible.findUnique({
