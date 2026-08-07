@@ -4,9 +4,7 @@ import { LOGIN_CODE_LENGTH } from '@constants/auth.js';
 
 const VALID_CHARACTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
-export function generateLoginCode(
-  length = LOGIN_CODE_LENGTH,
-): string {
+export function generateLoginCode(length = LOGIN_CODE_LENGTH): string {
   let code = '';
 
   for (let i = 0; i < length; i++) {

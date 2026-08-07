@@ -17,8 +17,5 @@ export const registerChildSchema = z.object({
       'Username deve conter apenas letras, números e "_".',
     ),
 
-  photoUrl: z
-    .string()
-    .url('URL da foto inválida.')
-    .optional(),
+  photoUrl: z.string().url('URL da foto inválida.').optional(),
 });

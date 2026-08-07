@@ -16,4 +16,3 @@ export const loginChildSchema = z.object({
       `Código de acesso deve possuir ${LOGIN_CODE_LENGTH} caracteres.`,
     ),
 });
-

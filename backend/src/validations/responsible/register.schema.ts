@@ -7,10 +7,7 @@ export const registerResponsibleSchema = z.object({
     .min(2, 'Nome deve possuir no mínimo 2 caracteres.')
     .max(100, 'Nome deve possuir no máximo 100 caracteres.'),
 
-  email: z
-    .string()
-    .trim()
-    .email('Email inválido.'),
+  email: z.string().trim().email('Email inválido.'),
 
   password: z
     .string()

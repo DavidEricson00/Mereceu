@@ -1,10 +1,7 @@
 import { z } from 'zod';
 
 export const loginResponsibleSchema = z.object({
-  email: z
-    .string()
-    .trim()
-    .email('Email inválido.'),
+  email: z.string().trim().email('Email inválido.'),
 
   password: z
     .string()

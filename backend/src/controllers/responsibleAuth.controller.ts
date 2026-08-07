@@ -15,33 +15,33 @@ export async function register(
   try {
     const responsible = await registerResponsible(req.body);
 
-    return res.status(HTTP_STATUS.CREATED).json(
-      successResponse(
-        SUCCESS_CODES.CREATED,
-        'Responsável cadastrado com sucesso.',
-        responsible,
-      ),
-    );
+    return res
+      .status(HTTP_STATUS.CREATED)
+      .json(
+        successResponse(
+          SUCCESS_CODES.CREATED,
+          'Responsável cadastrado com sucesso.',
+          responsible,
+        ),
+      );
   } catch (error) {
     next(error);
   }
 }
 
-export async function login(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-) {
+export async function login(req: Request, res: Response, next: NextFunction) {
   try {
     const responsible = await loginResponsible(req.body);
 
-    return res.status(HTTP_STATUS.OK).json(
-      successResponse(
-        SUCCESS_CODES.FETCHED,
-        'Login realizado com sucesso.',
-        responsible,
-      ),
-    );
+    return res
+      .status(HTTP_STATUS.OK)
+      .json(
+        successResponse(
+          SUCCESS_CODES.FETCHED,
+          'Login realizado com sucesso.',
+          responsible,
+        ),
+      );
   } catch (error) {
     next(error);
   }
