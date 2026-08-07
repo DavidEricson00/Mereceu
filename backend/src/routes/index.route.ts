@@ -5,7 +5,7 @@ import responsibleAuthRoute from './responsibleAuth.route.js';
 
 const router = Router();
 
-router.use('/auth/responsible', responsibleAuthRoute);
 router.use('/auth/child', childAuthRoute);
+router.use('/auth/responsible', responsibleAuthRoute);
 
 export default router;
