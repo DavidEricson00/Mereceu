@@ -37,13 +37,17 @@ model Responsible {
 }
 
 model Child {
-  id             String             @id @default(uuid()) @db.Uuid
-  name           String
-  username       String             @unique
-  loginCode      String
-  photoUrl       String?
-  points         Int                @default(0)
-  createdAt      DateTime           @default(now())
+  id        String @id @default(uuid()) @db.Uuid
+
+  name      String
+  username  String @unique
+  loginCode String @unique
+
+  photoUrl  String?
+  points    Int @default(0)
+
+  createdAt DateTime @default(now())
+
   families       FamilyChild[]
   redemptions    RewardRedemption[]
   completedTasks TaskCompletion[]
