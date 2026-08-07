@@ -1,9 +1,16 @@
 import type { Responsible } from '../generated/prisma/client.js';
 import prisma from '../lib/prisma.js';
 
-export async function findByEmail(email: string): Promise<Responsible | null> {
+export async function findByEmail(email: string) {
   return prisma.responsible.findUnique({
     where: { email },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      password: true,
+      photoUrl: true,
+    },
   });
 }
 
