@@ -43,7 +43,7 @@ export function errorHandler(
     if (error.code === 'P2002') {
       return res.status(HTTP_STATUS.CONFLICT).json({
         success: false,
-        code: ERROR_CODES.INVALID_INPUT,
+        code: ERROR_CODES.CONFLICT,
         message: 'Um registro com esses dados já existe.',
         details: null,
       });
@@ -53,8 +53,7 @@ export function errorHandler(
       return res.status(HTTP_STATUS.BAD_REQUEST).json({
         success: false,
         code: ERROR_CODES.INVALID_INPUT,
-        message:
-          'Não foi possível realizar a operação devido a uma referência inválida.',
+        message: 'Não foi possível realizar a operação devido a uma referência inválida.',
         details: null,
       });
     }
