@@ -1,3 +1,4 @@
+import { env } from '@config/env.js';
 import { logger } from '@config/logger.js';
 import { errorHandler } from '@middlewares/error-handler.middleware.js';
 import { notFound } from '@middlewares/not-found.middleware.js';
@@ -8,7 +9,12 @@ import { pinoHttp } from 'pino-http';
 
 const app = express();
 
-app.use(cors());
+app.use(
+  cors({
+    origin: env.CORS_ORIGIN,
+  }),
+);
+
 app.use(express.json({ limit: '1mb' }));
 app.use(pinoHttp({ logger, autoLogging: true }));
 
