@@ -1,6 +1,8 @@
+import {
+  login,
+  register,
+} from '@controllers/responsibleAuth.controller.js';
 import { Router } from 'express';
-
-import { register, login } from '../controllers/responsibleAuth.controller.js';
 
 const router = Router();
 
