@@ -1,9 +1,11 @@
-import bcrypt from 'bcrypt';
-
+import { ERROR_CODES } from '@constants/error-codes.js';
+import { HTTP_STATUS } from '@constants/http-status.js';
+import { AppError } from '@errors/app-error.js';
 import {
-  findResponsibleByEmail,
   createResponsible,
-} from '../repositories/responsibleAuth.repository.js';
+  findResponsibleByEmail,
+} from '@repositories/responsibleAuth.repository.js';
+import bcrypt from 'bcrypt';
 
 export async function registerResponsible(data: {
   name: string;
@@ -11,8 +13,13 @@ export async function registerResponsible(data: {
   password: string;
 }) {
   const responsibleExist = await findResponsibleByEmail(data.email);
+
   if (responsibleExist) {
-    throw new Error('Email já cadastrado.');
+    throw new AppError(
+      HTTP_STATUS.CONFLICT,
+      ERROR_CODES.INVALID_INPUT,
+      'Email já cadastrado.',
+    );
   }
 
   const passwordHash = await bcrypt.hash(data.password, 10);
@@ -24,6 +31,7 @@ export async function registerResponsible(data: {
   });
 
   const { password, ...responsibleSemSenha } = responsible;
+
   return responsibleSemSenha;
 }
 
@@ -32,18 +40,29 @@ export async function loginResponsible(data: {
   password: string;
 }) {
   const responsible = await findResponsibleByEmail(data.email);
+
   if (!responsible) {
-    throw new Error('Email ou senha inválidos.');
+    throw new AppError(
+      HTTP_STATUS.UNAUTHORIZED,
+      ERROR_CODES.UNAUTHORIZED,
+      'Email ou senha inválidos.',
+    );
   }
 
   const senhaCorreta = await bcrypt.compare(
     data.password,
     responsible.password,
   );
+
   if (!senhaCorreta) {
-    throw new Error('Email ou senha inválidos.');
+    throw new AppError(
+      HTTP_STATUS.UNAUTHORIZED,
+      ERROR_CODES.UNAUTHORIZED,
+      'Email ou senha inválidos.',
+    );
   }
 
   const { password, ...responsibleSemSenha } = responsible;
+
   return responsibleSemSenha;
 }

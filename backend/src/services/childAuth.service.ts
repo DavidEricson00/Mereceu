@@ -1,9 +1,12 @@
+import { ERROR_CODES } from '@constants/error-codes.js';
+import { HTTP_STATUS } from '@constants/http-status.js';
+import { AppError } from '@errors/app-error.js';
 import {
-  findChildByUsername,
-  findChildByLoginCode,
   createChild,
-} from '../repositories/childAuth.repository.js';
-import { generateLoginCode } from '../utils/loginCode.js';
+  findChildByLoginCode,
+  findChildByUsername,
+} from '@repositories/childAuth.repository.js';
+import { generateLoginCode } from '@utils/loginCode.js';
 
 async function gerarLoginCodeUnico(): Promise<string> {
   const MAX_TENTATIVAS = 10;
@@ -18,7 +21,9 @@ async function gerarLoginCodeUnico(): Promise<string> {
     }
   }
 
-  throw new Error(
+  throw new AppError(
+    HTTP_STATUS.INTERNAL_SERVER_ERROR,
+    ERROR_CODES.INTERNAL_SERVER_ERROR,
     'Não foi possível gerar um código de acesso único. Tente novamente.',
   );
 }
@@ -31,12 +36,16 @@ export async function registerChild(data: {
   const childExist = await findChildByUsername(data.username);
 
   if (childExist) {
-    throw new Error('Nome de usuário já cadastrado.');
+    throw new AppError(
+      HTTP_STATUS.CONFLICT,
+      ERROR_CODES.INVALID_INPUT,
+      'Nome de usuário já cadastrado.',
+    );
   }
 
   const loginCode = await gerarLoginCodeUnico();
 
-  const child = await createChild({
+  return createChild({
     name: data.name,
     username: data.username,
     loginCode,
@@ -44,8 +53,6 @@ export async function registerChild(data: {
       photoUrl: data.photoUrl,
     }),
   });
-
-  return child;
 }
 
 export async function loginChild(data: {
@@ -54,12 +61,12 @@ export async function loginChild(data: {
 }) {
   const child = await findChildByUsername(data.username);
 
-  if (!child) {
-    throw new Error('Usuário ou código de acesso incorretos.');
-  }
-
-  if (child.loginCode !== data.loginCode) {
-    throw new Error('Usuário ou código de acesso incorretos.');
+  if (!child || child.loginCode !== data.loginCode) {
+    throw new AppError(
+      HTTP_STATUS.UNAUTHORIZED,
+      ERROR_CODES.UNAUTHORIZED,
+      'Usuário ou código de acesso incorretos.',
+    );
   }
 
   const { loginCode, ...childSemCodigo } = child;
