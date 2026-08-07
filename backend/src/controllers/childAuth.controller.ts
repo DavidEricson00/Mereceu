@@ -1,29 +1,34 @@
-import type { Child } from '../generated/prisma/client.js';
-import prisma from '../lib/prisma.js';
+import type { Request, Response, NextFunction } from 'express';
 
-export async function findByUsername(username: string): Promise<Child | null> {
-  return prisma.child.findUnique({
-    where: { username },
-  });
+import {
+  registerChild,
+  loginChild,
+} from '../services/childAuth.service.js';
+
+export async function register(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const child = await registerChild(req.body);
+
+    return res.status(201).json(child);
+  } catch (error) {
+    next(error);
+  }
 }
 
-// Usada pelo service pra checar se um loginCode gerado já existe (unicidade)
-export async function findByLoginCode(
-  loginCode: string,
-): Promise<Child | null> {
-  return prisma.child.findUnique({
-    where: { loginCode },
-  });
-}
+export async function login(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const child = await loginChild(req.body);
 
-// Recebe o loginCode já pronto (gerado pelo service) — repository só grava.
-export async function create(data: {
-  name: string;
-  username: string;
-  loginCode: string;
-  photoUrl?: string;
-}): Promise<Child> {
-  return prisma.child.create({
-    data,
-  });
+    return res.status(200).json(child);
+  } catch (error) {
+    next(error);
+  }
 }

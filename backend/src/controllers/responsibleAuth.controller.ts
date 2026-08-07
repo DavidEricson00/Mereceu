@@ -1,10 +1,34 @@
-import { Router } from 'express';
+import type { Request, Response, NextFunction } from 'express';
 
-import { register, login } from '../controllers/responsibleAuth.controller.js';
+import {
+  registerResponsible,
+  loginResponsible,
+} from '../services/responsibleAuth.service.js';
 
-const router = Router();
+export async function register(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const responsible = await registerResponsible(req.body);
 
-router.post('/register', register);
-router.post('/login', login);
+    return res.status(201).json(responsible);
+  } catch (error) {
+    next(error);
+  }
+}
 
-export default router;
+export async function login(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const responsible = await loginResponsible(req.body);
+
+    return res.status(200).json(responsible);
+  } catch (error) {
+    next(error);
+  }
+}
