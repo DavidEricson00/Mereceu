@@ -1,9 +1,10 @@
 import { logger } from '@config/logger.js';
-import { errorHandler } from '@middlewares/error-handler.js';
 import router from '@routes/index.route.js';
 import cors from 'cors';
 import express from 'express';
 import { pinoHttp } from 'pino-http';
+
+import { errorHandler } from '@/middlewares/error-handler.middleware.js';
 
 const app = express();
 

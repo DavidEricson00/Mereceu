@@ -1,4 +1,3 @@
-
 import prisma from '@config/prisma.js';
 import { ERROR_CODES } from '@constants/error-codes.js';
 import { HTTP_STATUS } from '@constants/http-status.js';
