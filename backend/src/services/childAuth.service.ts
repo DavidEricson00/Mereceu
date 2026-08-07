@@ -1,4 +1,4 @@
-import { randomInt } from 'node:crypto';
+import { generateLoginCode } from '../utils/loginCode.js';
 
 import {
   findChildByUsername,
@@ -6,27 +6,22 @@ import {
   createChild,
 } from '../repositories/childAuth.repository.js';
 
-const CARACTERES_VALIDOS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-
-function gerarCodigoAleatorio(tamanho: number): string {
-  let codigo = '';
-  for (let i = 0; i < tamanho; i++) {
-    const indice = randomInt(0, CARACTERES_VALIDOS.length);
-    codigo += CARACTERES_VALIDOS[indice];
-  }
-  return codigo;
-}
-
 async function gerarLoginCodeUnico(): Promise<string> {
-  let codigo: string;
-  let jaExiste;
+  const MAX_TENTATIVAS = 10;
 
-  do {
-    codigo = gerarCodigoAleatorio(8);
-    jaExiste = await findChildByLoginCode(codigo);
-  } while (jaExiste);
+  for (let i = 0; i < MAX_TENTATIVAS; i++) {
+    const codigo = generateLoginCode();
 
-  return codigo;
+    const jaExiste = await findChildByLoginCode(codigo);
+
+    if (!jaExiste) {
+      return codigo;
+    }
+  }
+
+  throw new Error(
+    'Não foi possível gerar um código de acesso único. Tente novamente.',
+  );
 }
 
 export async function registerChild(data: {
@@ -35,6 +30,7 @@ export async function registerChild(data: {
   photoUrl?: string;
 }) {
   const childExist = await findChildByUsername(data.username);
+
   if (childExist) {
     throw new Error('Nome de usuário já cadastrado.');
   }
@@ -45,7 +41,9 @@ export async function registerChild(data: {
     name: data.name,
     username: data.username,
     loginCode,
-    ...(data.photoUrl && { photoUrl: data.photoUrl }),
+    ...(data.photoUrl !== undefined && {
+      photoUrl: data.photoUrl,
+    }),
   });
 
   return child;
