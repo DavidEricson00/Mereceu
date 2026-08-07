@@ -8,6 +8,9 @@ import {
 } from '@repositories/childAuth.repository.js';
 import { generateLoginCode } from '@utils/loginCode.js';
 
+import type { LoginChildInput } from '@/validations/child/login.schema.js';
+import type { RegisterChildInput } from '@/validations/child/register.schema.js';
+
 async function gerarLoginCodeUnico(): Promise<string> {
   const MAX_TENTATIVAS = 10;
 
@@ -28,11 +31,7 @@ async function gerarLoginCodeUnico(): Promise<string> {
   );
 }
 
-export async function registerChild(data: {
-  name: string;
-  username: string;
-  photoUrl?: string;
-}) {
+export async function registerChild(data: RegisterChildInput) {
   const childExist = await findChildByUsername(data.username);
 
   if (childExist) {
@@ -55,10 +54,7 @@ export async function registerChild(data: {
   });
 }
 
-export async function loginChild(data: {
-  username: string;
-  loginCode: string;
-}) {
+export async function loginChild(data: LoginChildInput) {
   const child = await findChildByUsername(data.username);
 
   if (!child || child.loginCode !== data.loginCode) {

@@ -7,11 +7,10 @@ import {
 } from '@repositories/responsibleAuth.repository.js';
 import bcrypt from 'bcrypt';
 
-export async function registerResponsible(data: {
-  name: string;
-  email: string;
-  password: string;
-}) {
+import type { LoginResponsibleInput } from '@/validations/responsible/login.schema.js';
+import type { RegisterResponsibleInput } from '@/validations/responsible/register.schema.js';
+
+export async function registerResponsible(data: RegisterResponsibleInput) {
   const responsibleExist = await findResponsibleByEmail(data.email);
 
   if (responsibleExist) {
@@ -35,10 +34,7 @@ export async function registerResponsible(data: {
   return responsibleSemSenha;
 }
 
-export async function loginResponsible(data: {
-  email: string;
-  password: string;
-}) {
+export async function loginResponsible(data: LoginResponsibleInput) {
   const responsible = await findResponsibleByEmail(data.email);
 
   if (!responsible) {
