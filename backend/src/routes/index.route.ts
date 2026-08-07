@@ -8,6 +8,6 @@ const router = Router();
 
 router.use('/auth/child', childAuthRoute);
 router.use('/auth/responsible', responsibleAuthRoute);
-router.use('/health'healthRouter);
+router.use('/health', healthRouter);
 
 export default router;
