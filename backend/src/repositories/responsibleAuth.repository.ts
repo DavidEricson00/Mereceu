@@ -1,7 +1,7 @@
 import type { Responsible } from '../generated/prisma/client.js';
 import prisma from '../lib/prisma.js';
 
-export async function findByEmail(email: string) {
+export async function findResponsibleByEmail(email: string) {
   return prisma.responsible.findUnique({
     where: { email },
     select: {
@@ -14,7 +14,7 @@ export async function findByEmail(email: string) {
   });
 }
 
-export async function create(data: {
+export async function createResponsible(data: {
   name: string;
   email: string;
   password: string;

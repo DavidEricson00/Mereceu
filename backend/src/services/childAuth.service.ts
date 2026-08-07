@@ -1,9 +1,9 @@
 import { randomInt } from 'node:crypto';
 
 import {
-  findByUsername,
-  findByLoginCode,
-  create,
+  findChildByUsername,
+  findChildByLoginCode,
+  createChild,
 } from '../repositories/childAuth.repository.js';
 
 const CARACTERES_VALIDOS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -23,7 +23,7 @@ async function gerarLoginCodeUnico(): Promise<string> {
 
   do {
     codigo = gerarCodigoAleatorio(8);
-    jaExiste = await findByLoginCode(codigo);
+    jaExiste = await findChildByLoginCode(codigo);
   } while (jaExiste);
 
   return codigo;
@@ -34,18 +34,18 @@ export async function registerChild(data: {
   username: string;
   photoUrl?: string;
 }) {
-  const childExist = await findByUsername(data.username);
+  const childExist = await findChildByUsername(data.username);
   if (childExist) {
     throw new Error('Nome de usuário já cadastrado.');
   }
 
   const loginCode = await gerarLoginCodeUnico();
 
-  const child = await create({
+  const child = await createChild({
     name: data.name,
     username: data.username,
     loginCode,
-    photoUrl: data.photoUrl,
+    ...(data.photoUrl && { photoUrl: data.photoUrl }),
   });
 
   return child;
@@ -55,7 +55,8 @@ export async function loginChild(data: {
   username: string;
   loginCode: string;
 }) {
-  const child = await findByUsername(data.username);
+  const child = await findChildByUsername(data.username);
+
   if (!child) {
     throw new Error('Usuário ou código de acesso incorretos.');
   }
@@ -64,5 +65,7 @@ export async function loginChild(data: {
     throw new Error('Usuário ou código de acesso incorretos.');
   }
 
-  return child;
+  const { loginCode, ...childSemCodigo } = child;
+
+  return childSemCodigo;
 }

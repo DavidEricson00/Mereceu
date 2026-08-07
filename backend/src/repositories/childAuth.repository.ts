@@ -1,7 +1,7 @@
 import prisma from '../lib/prisma.js';
 import type { Child } from '../generated/prisma/client.js';
 
-export async function findByUsername(username: string) {
+export async function findChildByUsername(username: string) {
   return prisma.child.findUnique({
     where: { username },
     select: {
@@ -15,13 +15,21 @@ export async function findByUsername(username: string) {
   });
 }
 
-export async function findByLoginCode(loginCode: string): Promise<Child | null> {
+export async function findChildByLoginCode(loginCode: string) {
   return prisma.child.findUnique({
     where: { loginCode },
+    select: {
+      id: true,
+      name: true,
+      username: true,
+      loginCode: true,
+      photoUrl: true,
+      points: true,
+    },
   });
 }
 
-export async function create(data: {
+export async function createChild(data: {
   name: string;
   username: string;
   loginCode: string;
