@@ -1,17 +1,12 @@
-import cors from 'cors';
-import express from 'express';
-
-import router from './routes/index.route.js';
 import 'dotenv/config';
 
-const app = express();
+import { env } from '@config/env.js';
+import { logger } from '@config/logger.js';
 
-app.use(cors());
-app.use(express.json());
-app.use('/', router);
+import app from './app.js';
 
-const PORT = process.env.PORT;
+const PORT = env.PORT;
 
 app.listen(PORT, () => {
-  console.log('Servidor rodando na porta ', PORT);
+  logger.info(`Servidor rodando na porta ${PORT}`);
 });
