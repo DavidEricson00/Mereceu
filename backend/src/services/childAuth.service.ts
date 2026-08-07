@@ -1,10 +1,9 @@
-import { generateLoginCode } from '../utils/loginCode.js';
-
 import {
   findChildByUsername,
   findChildByLoginCode,
   createChild,
 } from '../repositories/childAuth.repository.js';
+import { generateLoginCode } from '../utils/loginCode.js';
 
 async function gerarLoginCodeUnico(): Promise<string> {
   const MAX_TENTATIVAS = 10;

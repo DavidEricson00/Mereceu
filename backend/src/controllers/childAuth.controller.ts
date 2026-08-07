@@ -1,9 +1,6 @@
 import type { Request, Response, NextFunction } from 'express';
 
-import {
-  registerChild,
-  loginChild,
-} from '../services/childAuth.service.js';
+import { registerChild, loginChild } from '../services/childAuth.service.js';
 
 export async function register(
   req: Request,
@@ -19,11 +16,7 @@ export async function register(
   }
 }
 
-export async function login(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-) {
+export async function login(req: Request, res: Response, next: NextFunction) {
   try {
     const child = await loginChild(req.body);
 

@@ -19,11 +19,7 @@ export async function register(
   }
 }
 
-export async function login(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-) {
+export async function login(req: Request, res: Response, next: NextFunction) {
   try {
     const responsible = await loginResponsible(req.body);
 

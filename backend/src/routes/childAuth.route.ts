@@ -1,9 +1,6 @@
 import { Router } from 'express';
 
-import {
-  register,
-  login,
-} from '../controllers/childAuth.controller.js';
+import { register, login } from '../controllers/childAuth.controller.js';
 
 const router = Router();
 
