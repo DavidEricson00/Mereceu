@@ -5,9 +5,12 @@ const envSchema = z.object({
 
   DATABASE_URL: z.string().min(1),
 
-  JWT_SECRET: z.string().min(1),
+  JWT_SECRET: z.string().min(32),
 
-  CORS_ORIGIN: z.string().url().default('http://localhost:3000'),
+  CORS_ORIGIN: z
+    .string()
+    .url()
+    .default('http://localhost:3000'),
 
   NODE_ENV: z
     .enum(['development', 'test', 'production'])
@@ -15,3 +18,4 @@ const envSchema = z.object({
 });
 
 export const env = envSchema.parse(process.env);
+
