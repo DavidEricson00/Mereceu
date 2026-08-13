@@ -1,18 +1,26 @@
+import { ERROR_CODES } from '@constants/error-codes.js';
+import { HTTP_STATUS } from '@constants/http-status.js';
+import { AppError } from '@errors/app-error.js';
+import {
+  createResponsible,
+  findResponsibleByEmail,
+} from '@repositories/responsibleAuth.repository.js';
 import bcrypt from 'bcrypt';
 
-import {
-  findResponsibleByEmail,
-  createResponsible,
-} from '../repositories/responsibleAuth.repository.js';
+import { AUTH_ROLES } from '@/constants/auth.js';
+import { generateAccessToken } from '@/utils/jwt.js';
+import type { LoginResponsibleInput } from '@/validations/responsible/login.schema.js';
+import type { RegisterResponsibleInput } from '@/validations/responsible/register.schema.js';
 
-export async function registerResponsible(data: {
-  name: string;
-  email: string;
-  password: string;
-}) {
+export async function registerResponsible(data: RegisterResponsibleInput) {
   const responsibleExist = await findResponsibleByEmail(data.email);
+
   if (responsibleExist) {
-    throw new Error('Email já cadastrado.');
+    throw new AppError(
+      HTTP_STATUS.CONFLICT,
+      ERROR_CODES.INVALID_INPUT,
+      'Email já cadastrado.',
+    );
   }
 
   const passwordHash = await bcrypt.hash(data.password, 10);
@@ -21,29 +29,49 @@ export async function registerResponsible(data: {
     name: data.name,
     email: data.email,
     password: passwordHash,
+    ...(data.photoUrl !== undefined && {
+      photoUrl: data.photoUrl,
+    }),
   });
 
   const { password, ...responsibleSemSenha } = responsible;
+
   return responsibleSemSenha;
 }
 
-export async function loginResponsible(data: {
-  email: string;
-  password: string;
-}) {
+export async function loginResponsible(data: LoginResponsibleInput) {
   const responsible = await findResponsibleByEmail(data.email);
+
   if (!responsible) {
-    throw new Error('Email ou senha inválidos.');
+    throw new AppError(
+      HTTP_STATUS.UNAUTHORIZED,
+      ERROR_CODES.UNAUTHORIZED,
+      'Email ou senha inválidos.',
+    );
   }
 
   const senhaCorreta = await bcrypt.compare(
     data.password,
     responsible.password,
   );
+
   if (!senhaCorreta) {
-    throw new Error('Email ou senha inválidos.');
+    throw new AppError(
+      HTTP_STATUS.UNAUTHORIZED,
+      ERROR_CODES.UNAUTHORIZED,
+      'Email ou senha inválidos.',
+    );
   }
 
-  const { password, ...responsibleSemSenha } = responsible;
-  return responsibleSemSenha;
+  const { password, ...responsibleWithoutPassword } = responsible;
+
+  const accessToken = generateAccessToken(
+    responsible.id,
+    AUTH_ROLES.RESPONSIBLE,
+  );
+
+  return {
+    accessToken,
+    user: responsibleWithoutPassword,
+  };
 }

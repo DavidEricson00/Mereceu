@@ -51,7 +51,9 @@
       "@repositories/*": ["./src/repositories/*"],
       "@routes/*": ["./src/routes/*"],
       "@services/*": ["./src/services/*"],
-      "@utils/*": ["./src/utils/*"]
+      "@types/*": ["./src/types/*"],
+      "@utils/*": ["./src/utils/*"],
+      "@validations/*": ["./src/validations/*"]
     }
   },
   "include": ["src/**/*"]

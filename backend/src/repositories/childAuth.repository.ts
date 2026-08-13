@@ -1,5 +1,6 @@
-import prisma from '../config/prisma.js';
-import type { Child } from '../generated/prisma/client.js';
+import prisma from '@config/prisma.js';
+
+import type { Child } from '@/generated/prisma/client.js';
 
 export async function findChildByUsername(username: string) {
   return prisma.child.findUnique({

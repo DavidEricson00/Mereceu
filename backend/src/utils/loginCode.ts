@@ -1,13 +1,14 @@
 import { randomInt } from 'node:crypto';
 
-const CARACTERES_VALIDOS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+import { LOGIN_CODE_LENGTH } from '@constants/auth.js';
 
-export function generateLoginCode(length = 8): string {
+const VALID_CHARACTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+export function generateLoginCode(length = LOGIN_CODE_LENGTH): string {
   let code = '';
 
   for (let i = 0; i < length; i++) {
-    const index = randomInt(CARACTERES_VALIDOS.length);
-    code += CARACTERES_VALIDOS[index];
+    code += VALID_CHARACTERS[randomInt(VALID_CHARACTERS.length)];
   }
 
   return code;
