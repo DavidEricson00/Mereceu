@@ -7,10 +7,14 @@ import {
 } from '@repositories/responsibleAuth.repository.js';
 import bcrypt from 'bcrypt';
 
+import { AUTH_ROLES } from '@/constants/auth.js';
+import { generateAccessToken } from '@/utils/jwt.js';
 import type { LoginResponsibleInput } from '@/validations/responsible/login.schema.js';
 import type { RegisterResponsibleInput } from '@/validations/responsible/register.schema.js';
 
-export async function registerResponsible(data: RegisterResponsibleInput) {
+export async function registerResponsible(
+  data: RegisterResponsibleInput,
+) {
   const responsibleExist = await findResponsibleByEmail(data.email);
 
   if (responsibleExist) {
@@ -27,6 +31,9 @@ export async function registerResponsible(data: RegisterResponsibleInput) {
     name: data.name,
     email: data.email,
     password: passwordHash,
+    ...(data.photoUrl !== undefined && {
+      photoUrl: data.photoUrl,
+    }),
   });
 
   const { password, ...responsibleSemSenha } = responsible;
@@ -34,7 +41,9 @@ export async function registerResponsible(data: RegisterResponsibleInput) {
   return responsibleSemSenha;
 }
 
-export async function loginResponsible(data: LoginResponsibleInput) {
+export async function loginResponsible(
+  data: LoginResponsibleInput,
+) {
   const responsible = await findResponsibleByEmail(data.email);
 
   if (!responsible) {
@@ -58,7 +67,15 @@ export async function loginResponsible(data: LoginResponsibleInput) {
     );
   }
 
-  const { password, ...responsibleSemSenha } = responsible;
+  const { password, ...responsibleWithoutPassword } = responsible;
 
-  return responsibleSemSenha;
+  const accessToken = generateAccessToken(
+    responsible.id,
+    AUTH_ROLES.RESPONSIBLE,
+  );
+
+  return {
+    accessToken,
+    user: responsibleWithoutPassword,
+  };
 }

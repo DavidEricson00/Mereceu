@@ -8,6 +8,8 @@ import {
 } from '@repositories/childAuth.repository.js';
 import { generateLoginCode } from '@utils/loginCode.js';
 
+import { AUTH_ROLES } from '@/constants/auth.js';
+import { generateAccessToken } from '@/utils/jwt.js';
 import type { LoginChildInput } from '@/validations/child/login.schema.js';
 import type { RegisterChildInput } from '@/validations/child/register.schema.js';
 
@@ -65,7 +67,15 @@ export async function loginChild(data: LoginChildInput) {
     );
   }
 
-  const { loginCode, ...childSemCodigo } = child;
+  const { loginCode, ...childWithoutLoginCode } = child;
 
-  return childSemCodigo;
+  const accessToken = generateAccessToken(
+    child.id,
+    AUTH_ROLES.CHILD,
+  );
+
+  return {
+    accessToken,
+    user: childWithoutLoginCode,
+  };
 }
