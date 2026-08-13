@@ -69,10 +69,7 @@ export async function loginChild(data: LoginChildInput) {
 
   const { loginCode, ...childWithoutLoginCode } = child;
 
-  const accessToken = generateAccessToken(
-    child.id,
-    AUTH_ROLES.CHILD,
-  );
+  const accessToken = generateAccessToken(child.id, AUTH_ROLES.CHILD);
 
   return {
     accessToken,

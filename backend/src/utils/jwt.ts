@@ -9,10 +9,7 @@ export interface AccessTokenPayload extends JwtPayload {
   role: AuthRole;
 }
 
-export function generateAccessToken(
-  userId: string,
-  role: AuthRole,
-): string {
+export function generateAccessToken(userId: string, role: AuthRole): string {
   return jwt.sign(
     {
       sub: userId,
@@ -25,18 +22,14 @@ export function generateAccessToken(
   );
 }
 
-export function verifyAccessToken(
-  token: string,
-): AccessTokenPayload {
+export function verifyAccessToken(token: string): AccessTokenPayload {
   const payload = jwt.verify(token, env.JWT_SECRET);
 
   if (
     typeof payload !== 'object' ||
     payload === null ||
     typeof payload.sub !== 'string' ||
-    !Object.values(AUTH_ROLES).includes(
-      payload.role as AuthRole,
-    )
+    !Object.values(AUTH_ROLES).includes(payload.role as AuthRole)
   ) {
     throw new Error('Invalid token payload.');
   }
@@ -47,4 +40,3 @@ export function verifyAccessToken(
     role: payload.role as AuthRole,
   };
 }
-

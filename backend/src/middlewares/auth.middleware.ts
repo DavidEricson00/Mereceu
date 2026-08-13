@@ -4,11 +4,7 @@ import { AppError } from '@errors/app-error.js';
 import { verifyAccessToken } from '@utils/jwt.js';
 import type { NextFunction, Request, Response } from 'express';
 
-export function authenticate(
-  req: Request,
-  _res: Response,
-  next: NextFunction,
-) {
+export function authenticate(req: Request, _res: Response, next: NextFunction) {
   const authorization = req.headers.authorization;
 
   if (!authorization) {

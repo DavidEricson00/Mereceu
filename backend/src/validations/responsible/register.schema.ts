@@ -17,4 +17,6 @@ export const registerResponsibleSchema = z.object({
   photoUrl: z.url('URL da foto inválida.').optional(),
 });
 
-export type RegisterResponsibleInput = z.infer<typeof registerResponsibleSchema>;
+export type RegisterResponsibleInput = z.infer<
+  typeof registerResponsibleSchema
+>;

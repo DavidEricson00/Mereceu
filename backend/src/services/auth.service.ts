@@ -8,11 +8,7 @@ import {
   findResponsibleById,
 } from '@repositories/auth.repository.js';
 
-
-export async function getCurrentUser(
-  userId: string,
-  role: AuthRole,
-) {
+export async function getCurrentUser(userId: string, role: AuthRole) {
   if (role === AUTH_ROLES.CHILD) {
     const child = await findChildById(userId);
 
@@ -45,4 +41,3 @@ export async function getCurrentUser(
     user: responsible,
   };
 }
-

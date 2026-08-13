@@ -12,9 +12,7 @@ import { generateAccessToken } from '@/utils/jwt.js';
 import type { LoginResponsibleInput } from '@/validations/responsible/login.schema.js';
 import type { RegisterResponsibleInput } from '@/validations/responsible/register.schema.js';
 
-export async function registerResponsible(
-  data: RegisterResponsibleInput,
-) {
+export async function registerResponsible(data: RegisterResponsibleInput) {
   const responsibleExist = await findResponsibleByEmail(data.email);
 
   if (responsibleExist) {
@@ -41,9 +39,7 @@ export async function registerResponsible(
   return responsibleSemSenha;
 }
 
-export async function loginResponsible(
-  data: LoginResponsibleInput,
-) {
+export async function loginResponsible(data: LoginResponsibleInput) {
   const responsible = await findResponsibleByEmail(data.email);
 
   if (!responsible) {

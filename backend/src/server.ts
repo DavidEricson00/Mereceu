@@ -23,10 +23,7 @@ async function shutdown(signal: string) {
 
       process.exit(0);
     } catch (error) {
-      logger.error(
-        { err: error },
-        'Erro ao desconectar do banco de dados.',
-      );
+      logger.error({ err: error }, 'Erro ao desconectar do banco de dados.');
 
       process.exit(1);
     }

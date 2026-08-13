@@ -53,7 +53,8 @@ export function errorHandler(
       return res.status(HTTP_STATUS.BAD_REQUEST).json({
         success: false,
         code: ERROR_CODES.INVALID_INPUT,
-        message: 'Não foi possível realizar a operação devido a uma referência inválida.',
+        message:
+          'Não foi possível realizar a operação devido a uma referência inválida.',
         details: null,
       });
     }
