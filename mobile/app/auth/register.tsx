@@ -2,21 +2,15 @@ import React, { useState } from 'react';
 import { Colors } from '@/constants/colors';
 import AuthHeader from '@/components/AuthHeader';
 import {
-  View,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  StyleSheet,
-  SafeAreaView,
-  ActivityIndicator,
-  Alert,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
+  View, Text, TextInput, TouchableOpacity, StyleSheet,
+  SafeAreaView, ActivityIndicator, Alert, KeyboardAvoidingView, Platform, ScrollView,
 } from 'react-native';
 import { router } from 'expo-router';
+import { useAuth } from '@/context/AuthContext';
+import { ApiError } from '@/errors/ApiError';
 
 export default function RegisterScreen() {
+  const { registerResponsibleAccount } = useAuth();
   const [name, setName] = useState<string>('');
   const [email, setEmail] = useState<string>('');
   const [password, setPassword] = useState<string>('');
@@ -36,12 +30,14 @@ export default function RegisterScreen() {
     }
     try {
       setLoading(true);
-      console.log('[register] dados:', { name, email, password });
-      // TODO: chamar authService.register() quando o backend estiver feito
-      // const response = await register({ name, email, password });
-      // router.replace('/auth/login');
+      await registerResponsibleAccount({ name: name.trim(), email: email.trim(), password });
+      Alert.alert('Conta criada!', 'Agora faça login para continuar.', [
+        { text: 'OK', onPress: () => router.replace('/auth/login') },
+      ]);
     } catch (error) {
-      Alert.alert('Erro', 'Não foi possível criar a conta. Tente novamente.');
+      const apiError = ApiError.from(error);
+      const fieldMessage = apiError.fieldError('email') ?? apiError.fieldError('name') ?? apiError.fieldError('password');
+      Alert.alert('Erro ao criar conta', fieldMessage ?? apiError.displayMessage);
     } finally {
       setLoading(false);
     }
@@ -49,17 +45,11 @@ export default function RegisterScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      {/* Header Fixo */}
-          <AuthHeader />
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      >
+      <AuthHeader />
+      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-
           <Text style={styles.subtitle}>Crie sua conta para começar</Text>
 
-          {/* Nome */}
           <Text style={styles.label}>Nome completo</Text>
           <View style={styles.inputWrapper}>
             <Text style={styles.inputIcon}>👤</Text>
@@ -75,7 +65,6 @@ export default function RegisterScreen() {
             />
           </View>
 
-          {/* E-mail */}
           <Text style={styles.label}>E-mail</Text>
           <View style={styles.inputWrapper}>
             <Text style={styles.inputIcon}>✉</Text>
@@ -92,7 +81,6 @@ export default function RegisterScreen() {
             />
           </View>
 
-          {/* Senha */}
           <Text style={styles.label}>Senha</Text>
           <View style={styles.inputWrapper}>
             <Text style={styles.inputIcon}>🔒</Text>
@@ -110,7 +98,6 @@ export default function RegisterScreen() {
             </TouchableOpacity>
           </View>
 
-          {/* Confirmar Senha */}
           <Text style={styles.label}>Confirmar senha</Text>
           <View style={styles.inputWrapper}>
             <Text style={styles.inputIcon}>🔒</Text>
@@ -128,26 +115,20 @@ export default function RegisterScreen() {
             </TouchableOpacity>
           </View>
 
-          {/* Botão Cadastrar */}
           <TouchableOpacity
             style={[styles.primaryButton, loading && styles.disabledButton]}
             onPress={handleRegister}
             disabled={loading}
           >
-            {loading
-              ? <ActivityIndicator color="#fff" />
-              : <Text style={styles.primaryButtonText}>Criar conta</Text>
-            }
+            {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryButtonText}>Criar conta</Text>}
           </TouchableOpacity>
 
-          {/* Link para login */}
           <View style={styles.loginRow}>
             <Text style={styles.loginText}>Já tem uma conta? </Text>
             <TouchableOpacity onPress={() => router.back()}>
               <Text style={styles.loginLink}>Entrar</Text>
             </TouchableOpacity>
           </View>
-
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -168,13 +149,11 @@ const styles = StyleSheet.create({
   inputIcon: { fontSize: 16, marginRight: 8, color: Colors.textGray },
   input: { flex: 1, height: 48, fontSize: 15, color: Colors.textDark },
   eyeIcon: { fontSize: 18, paddingLeft: 8 },
-  primaryButton: {
-    backgroundColor: Colors.primary, borderRadius: 28,
-    paddingVertical: 15, alignItems: 'center', marginTop: 4, marginBottom: 24,
-  },
+  primaryButton: { backgroundColor: Colors.primary, borderRadius: 28, paddingVertical: 15, alignItems: 'center', marginTop: 4, marginBottom: 24 },
   disabledButton: { opacity: 0.6 },
   primaryButtonText: { color: '#fff', fontSize: 16, fontWeight: '700' },
   loginRow: { flexDirection: 'row', justifyContent: 'center' },
   loginText: { fontSize: 14, color: Colors.textGray },
   loginLink: { fontSize: 14, color: Colors.primary, fontWeight: '600' },
 });
+

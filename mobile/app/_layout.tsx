@@ -3,28 +3,29 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import 'react-native-reanimated';
 
+import { AuthProvider } from '@/context/AuthContext';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();
 
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <Stack screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="index" />
-        <Stack.Screen name="welcome" />
+    <AuthProvider>
+      <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+        <Stack screenOptions={{ headerShown: false }}>
+          <Stack.Screen name="index" />
+          <Stack.Screen name="welcome" />
 
-        {/* Tabs do app */}
-        <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="(protected)" />
 
-        {/* Autenticação */}
-        <Stack.Screen name="auth/select-login" />
-        <Stack.Screen name="auth/login" />
-        <Stack.Screen name="auth/family-login" />
-        <Stack.Screen name="auth/register" />
-      </Stack>
+          <Stack.Screen name="auth/select-login" />
+          <Stack.Screen name="auth/login" />
+          <Stack.Screen name="auth/family-login" />
+          <Stack.Screen name="auth/register" />
+        </Stack>
 
-      <StatusBar style="auto" />
-    </ThemeProvider>
+        <StatusBar style="auto" />
+      </ThemeProvider>
+    </AuthProvider>
   );
 }

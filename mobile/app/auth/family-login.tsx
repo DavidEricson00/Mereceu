@@ -15,8 +15,9 @@ import {
   Platform,
   ScrollView,
 } from 'react-native';
-import { loginWithFamilyCode } from '@/services/authService';
-
+const handleFamilyLogin = async (): Promise<void> => {
+  Alert.alert('Em breve', 'O login de filho ainda não está integrado com o backend.');
+};
 export default function FamilyLoginScreen() {
   const [username, setUsername] = useState<string>('');
   const [code, setCode] = useState<string>('');
