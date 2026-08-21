@@ -9,10 +9,7 @@ import {
 } from '@repositories/auth.repository.js';
 import { meResponseSchema } from '@validations/auth/response.schema.js';
 
-export async function getCurrentUser(
-  userId: string,
-  role: AuthRole,
-) {
+export async function getCurrentUser(userId: string, role: AuthRole) {
   if (role === AUTH_ROLES.CHILD) {
     const child = await findChildById(userId);
 

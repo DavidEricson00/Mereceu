@@ -38,9 +38,7 @@ async function gerarLoginCodeUnico(): Promise<string> {
   );
 }
 
-export async function registerChild(
-  data: RegisterChildInput,
-) {
+export async function registerChild(data: RegisterChildInput) {
   const childExist = await findChildByUsername(data.username);
 
   if (childExist) {
@@ -65,9 +63,7 @@ export async function registerChild(
   return childCreatedResponseSchema.parse(child);
 }
 
-export async function loginChild(
-  data: LoginChildInput,
-) {
+export async function loginChild(data: LoginChildInput) {
   const child = await findChildByUsername(data.username);
 
   if (!child || child.loginCode !== data.loginCode) {
@@ -78,10 +74,7 @@ export async function loginChild(
     );
   }
 
-  const accessToken = generateAccessToken(
-    child.id,
-    AUTH_ROLES.CHILD,
-  );
+  const accessToken = generateAccessToken(child.id, AUTH_ROLES.CHILD);
 
   return loginChildResponseSchema.parse({
     accessToken,

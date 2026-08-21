@@ -17,9 +17,7 @@ import {
   responsiblePublicSchema,
 } from '@/validations/responsible/response.schema.js';
 
-export async function registerResponsible(
-  data: RegisterResponsibleInput,
-) {
+export async function registerResponsible(data: RegisterResponsibleInput) {
   const responsibleExist = await findResponsibleByEmail(data.email);
 
   if (responsibleExist) {
@@ -41,14 +39,10 @@ export async function registerResponsible(
     }),
   });
 
-  return responsiblePublicSchema.parse(
-    sanitizeResponsible(responsible),
-  );
+  return responsiblePublicSchema.parse(sanitizeResponsible(responsible));
 }
 
-export async function loginResponsible(
-  data: LoginResponsibleInput,
-) {
+export async function loginResponsible(data: LoginResponsibleInput) {
   const responsible = await findResponsibleByEmail(data.email);
 
   if (!responsible) {

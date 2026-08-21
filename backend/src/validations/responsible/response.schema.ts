@@ -13,9 +13,7 @@ export const loginResponsibleResponseSchema = z.object({
   user: responsiblePublicSchema,
 });
 
-export type ResponsiblePublic = z.infer<
-  typeof responsiblePublicSchema
->;
+export type ResponsiblePublic = z.infer<typeof responsiblePublicSchema>;
 
 export type LoginResponsibleResponse = z.infer<
   typeof loginResponsibleResponseSchema

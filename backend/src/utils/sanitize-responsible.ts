@@ -1,9 +1,6 @@
 import type { ResponsibleWithPassword } from '@repositories/responsibleAuth.repository.js';
 
-export type ResponsiblePublic = Omit<
-  ResponsibleWithPassword,
-  'password'
->;
+export type ResponsiblePublic = Omit<ResponsibleWithPassword, 'password'>;
 
 export function sanitizeResponsible(
   responsible: ResponsibleWithPassword,
@@ -13,4 +10,3 @@ export function sanitizeResponsible(
 
   return publicResponsible;
 }
-
