@@ -9,10 +9,17 @@ import bcrypt from 'bcrypt';
 
 import { AUTH_ROLES } from '@/constants/auth.js';
 import { generateAccessToken } from '@/utils/jwt.js';
+import { sanitizeResponsible } from '@/utils/sanitize-responsible.js';
 import type { LoginResponsibleInput } from '@/validations/responsible/login.schema.js';
 import type { RegisterResponsibleInput } from '@/validations/responsible/register.schema.js';
+import {
+  loginResponsibleResponseSchema,
+  responsiblePublicSchema,
+} from '@/validations/responsible/response.schema.js';
 
-export async function registerResponsible(data: RegisterResponsibleInput) {
+export async function registerResponsible(
+  data: RegisterResponsibleInput,
+) {
   const responsibleExist = await findResponsibleByEmail(data.email);
 
   if (responsibleExist) {
@@ -34,12 +41,14 @@ export async function registerResponsible(data: RegisterResponsibleInput) {
     }),
   });
 
-  const { password, ...responsibleSemSenha } = responsible;
-
-  return responsibleSemSenha;
+  return responsiblePublicSchema.parse(
+    sanitizeResponsible(responsible),
+  );
 }
 
-export async function loginResponsible(data: LoginResponsibleInput) {
+export async function loginResponsible(
+  data: LoginResponsibleInput,
+) {
   const responsible = await findResponsibleByEmail(data.email);
 
   if (!responsible) {
@@ -63,15 +72,13 @@ export async function loginResponsible(data: LoginResponsibleInput) {
     );
   }
 
-  const { password, ...responsibleWithoutPassword } = responsible;
-
   const accessToken = generateAccessToken(
     responsible.id,
     AUTH_ROLES.RESPONSIBLE,
   );
 
-  return {
+  return loginResponsibleResponseSchema.parse({
     accessToken,
-    user: responsibleWithoutPassword,
-  };
+    user: sanitizeResponsible(responsible),
+  });
 }
