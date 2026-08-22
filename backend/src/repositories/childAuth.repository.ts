@@ -8,7 +8,6 @@ export type ChildWithLoginCode = {
   username: string;
   loginCode: string;
   photoUrl: string | null;
-  points: number;
   createdAt: Date;
 };
 
@@ -23,7 +22,6 @@ export async function findChildByUsername(
       username: true,
       loginCode: true,
       photoUrl: true,
-      points: true,
       createdAt: true,
     },
   });
@@ -40,7 +38,6 @@ export async function findChildByLoginCode(
       username: true,
       loginCode: true,
       photoUrl: true,
-      points: true,
       createdAt: true,
     },
   });
