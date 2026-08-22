@@ -18,10 +18,10 @@ export default function RootLayout() {
 
           <Stack.Screen name="(protected)" />
 
-          <Stack.Screen name="auth/select-login" />
-          <Stack.Screen name="auth/login" />
-          <Stack.Screen name="auth/family-login" />
-          <Stack.Screen name="auth/register" />
+          <Stack.Screen name="auth/select-role" />
+          <Stack.Screen name="auth/responsible-login" />
+          <Stack.Screen name="auth/child-login" />
+          <Stack.Screen name="auth/responsible-register" />
         </Stack>
 
         <StatusBar style="auto" />

@@ -1,6 +1,4 @@
 import React, { useState } from 'react';
-import { Colors } from '@/constants/colors';
-import AuthHeader from '@/components/AuthHeader';
 import {
   View,
   Text,
@@ -15,34 +13,37 @@ import {
   Platform,
   ScrollView,
 } from 'react-native';
-const handleFamilyLogin = async (): Promise<void> => {
-  Alert.alert('Em breve', 'O login de filho ainda não está integrado com o backend.');
-};
-export default function FamilyLoginScreen() {
+import { router } from 'expo-router';
+import { Colors } from '@/constants/colors';
+import AuthHeader from '@/components/AuthHeader';
+import { useAuth } from '@/context/AuthContext';
+import { ApiError } from '@/errors/ApiError';
+
+export default function ChildLoginScreen() {
+  const { signInChild } = useAuth();
   const [username, setUsername] = useState<string>('');
-  const [code, setCode] = useState<string>('');
+  const [loginCode, setLoginCode] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(false);
 
-  const handleFamilyLogin = async (): Promise<void> => {
+  const handleChildLogin = async (): Promise<void> => {
     if (!username.trim()) {
       Alert.alert('Atenção', 'Informe seu nome de usuário.');
       return;
     }
-    if (!code.trim()) {
+    if (!loginCode.trim()) {
       Alert.alert('Atenção', 'Informe o código de login fornecido pelo seu responsável.');
       return;
     }
     try {
       setLoading(true);
-      const response = await loginWithFamilyCode({
+      await signInChild({
         username: username.trim(),
-        code: code.trim().toUpperCase(),
+        loginCode: loginCode.trim().toUpperCase(),
       });
-      console.log('Login familiar bem-sucedido:', response);
-      // TODO: salvar token e navegar para home do filho
-      // router.replace('/(tabs)');
+      router.replace('/(protected)/(child)/home');
     } catch (error) {
-      Alert.alert('Erro', 'Usuário ou código inválidos. Verifique com seu responsável.');
+      const apiError = ApiError.from(error);
+      Alert.alert('Erro', apiError.displayMessage ?? 'Usuário ou código inválidos. Verifique com seu responsável.');
     } finally {
       setLoading(false);
     }
@@ -50,8 +51,6 @@ export default function FamilyLoginScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
-
-      {/* Header fixo */}
       <AuthHeader title="Entrar na conta" />
 
       <KeyboardAvoidingView
@@ -59,26 +58,20 @@ export default function FamilyLoginScreen() {
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
         <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-
-          {/* Card branco */}
           <View style={styles.card}>
-
-            {/* Logo */}
             <Image
               source={require('@/assets/images/logo.png')}
               style={styles.logo}
               resizeMode="contain"
             />
 
-            {/* Ícone */}
             <View style={styles.iconContainer}>
               <Text style={styles.waveIcon}>👋</Text>
             </View>
 
             <Text style={styles.title}>Olá!</Text>
-            <Text style={styles.subtitle}>Peça o token para seus pais para entrar</Text>
+            <Text style={styles.subtitle}>Peça o código de acesso para seus pais para entrar</Text>
 
-            {/* Nome de usuário */}
             <Text style={styles.label}>Nome de usuário</Text>
             <View style={styles.inputWrapper}>
               <Text style={styles.inputIcon}>👤</Text>
@@ -94,27 +87,25 @@ export default function FamilyLoginScreen() {
               />
             </View>
 
-            {/* Código de login */}
             <Text style={styles.label}>Código de Login</Text>
             <View style={styles.inputWrapper}>
               <Text style={styles.inputIcon}>🔑</Text>
               <TextInput
                 style={[styles.input, styles.codeInput]}
-                placeholder="EX: A1B2C3"
+                placeholder="EX: A1B2C3D4"
                 placeholderTextColor="#aaa"
                 autoCapitalize="characters"
                 autoCorrect={false}
-                maxLength={6}
-                value={code}
-                onChangeText={(text) => setCode(text.toUpperCase())}
+                maxLength={8}
+                value={loginCode}
+                onChangeText={(text) => setLoginCode(text.toUpperCase())}
                 editable={!loading}
               />
             </View>
 
-            {/* Botão */}
             <TouchableOpacity
               style={[styles.primaryButton, loading && styles.disabledButton]}
-              onPress={handleFamilyLogin}
+              onPress={handleChildLogin}
               disabled={loading}
             >
               {loading
@@ -122,9 +113,7 @@ export default function FamilyLoginScreen() {
                 : <Text style={styles.primaryButtonText}>Entrar na Família</Text>
               }
             </TouchableOpacity>
-
           </View>
-
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

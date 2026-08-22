@@ -11,7 +11,7 @@ import {
 import { router } from 'expo-router';
 import { Colors } from '@/constants/colors';
 
-export default function SelectLoginScreen() {
+export default function SelectRoleScreen() {
   return (
     <SafeAreaView style={styles.safe}>
       <ScrollView style={styles.container}>

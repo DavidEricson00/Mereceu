@@ -25,7 +25,7 @@ export default function WelcomeScreen() {
 
         <TouchableOpacity
           style={styles.button}
-          onPress={() => router.push('/auth/select-login')}
+          onPress={() => router.push('/auth/select-role')}
         >
           <Text style={styles.buttonText}>Começar</Text>
         </TouchableOpacity>

@@ -9,7 +9,7 @@ import { router } from 'expo-router';
 import { useAuth } from '@/context/AuthContext';
 import { ApiError } from '@/errors/ApiError';
 
-export default function RegisterScreen() {
+export default function ResponsibleRegisterScreen() {
   const { registerResponsibleAccount } = useAuth();
   const [name, setName] = useState<string>('');
   const [email, setEmail] = useState<string>('');
