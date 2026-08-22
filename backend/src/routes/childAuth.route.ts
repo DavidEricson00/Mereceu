@@ -7,7 +7,12 @@ import { Router } from 'express';
 
 const router = Router();
 
-router.post('/register', ...protect('RESPONSIBLE'), validate(registerChildSchema), register);
+router.post(
+  '/register',
+  ...protect('RESPONSIBLE'),
+  validate(registerChildSchema),
+  register,
+);
 
 router.post('/login', validate(loginChildSchema), login);
 
