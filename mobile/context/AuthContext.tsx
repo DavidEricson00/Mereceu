@@ -2,9 +2,9 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 
 import { AUTH_ROLES } from '@/constants/auth';
 import { ApiError } from '@/errors/ApiError';
-import type { LoginResponsibleInput } from '@/schemas/auth/login.schema';
+import type { LoginResponsibleInput } from '@/schemas/auth/login-responsible.schema';
 import type { MeResponse } from '@/schemas/auth/me.schema';
-import type { RegisterResponsibleInput } from '@/schemas/auth/register.schema';
+import type { RegisterResponsibleInput } from '@/schemas/auth/register-responsible.schema';
 import * as authService from '@/services/authService';
 import { tokenStorage } from '@/storage/tokenStorage';
 

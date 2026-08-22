@@ -4,46 +4,51 @@ import type { ApiSuccessBody } from '@/api/types';
 import {
   loginResponsibleResponseSchema,
   registerResponsibleResponseSchema,
+  loginChildResponseSchema,
   type LoginResponsibleResponse,
+  type LoginChildResponse,
 } from '@/schemas/auth/auth-response.schema';
-import { loginResponsibleSchema, type LoginResponsibleInput } from '@/schemas/auth/login.schema';
+import { loginResponsibleSchema, type LoginResponsibleInput } from '@/schemas/auth/login-responsible.schema';
+import { loginChildSchema, type LoginChildInput } from '@/schemas/auth/login-child.schema';
 import { meResponseSchema, type MeResponse } from '@/schemas/auth/me.schema';
 import {
   registerResponsibleSchema,
   type RegisterResponsibleInput,
-} from '@/schemas/auth/register.schema';
+} from '@/schemas/auth/register-responsible.schema';
 import type { Responsible } from '@/schemas/responsible.schema';
 import { tokenStorage } from '@/storage/tokenStorage';
 
 const ENDPOINTS = {
-  REGISTER: '/auth/responsible/register',
-  LOGIN: '/auth/responsible/login',
+  REGISTER_RESPONSIBLE: '/auth/responsible/register',
+  LOGIN_RESPONSIBLE: '/auth/responsible/login',
+  LOGIN_CHILD: '/auth/child/login',
   ME: '/auth/me',
 } as const;
 
 export async function registerResponsible(input: RegisterResponsibleInput): Promise<Responsible> {
   const payload = validateInput(registerResponsibleSchema, input);
-
-  const { data } = await apiClient.post<ApiSuccessBody<unknown>>(ENDPOINTS.REGISTER, payload);
-
+  const { data } = await apiClient.post<ApiSuccessBody<unknown>>(ENDPOINTS.REGISTER_RESPONSIBLE, payload);
   return parseResponse(registerResponsibleResponseSchema, data.data);
 }
 
 export async function loginResponsible(input: LoginResponsibleInput): Promise<LoginResponsibleResponse> {
   const payload = validateInput(loginResponsibleSchema, input);
-
-  const { data } = await apiClient.post<ApiSuccessBody<unknown>>(ENDPOINTS.LOGIN, payload);
-
+  const { data } = await apiClient.post<ApiSuccessBody<unknown>>(ENDPOINTS.LOGIN_RESPONSIBLE, payload);
   const result = parseResponse(loginResponsibleResponseSchema, data.data);
-
   await tokenStorage.setToken(result.accessToken);
+  return result;
+}
 
+export async function loginChild(input: LoginChildInput): Promise<LoginChildResponse> {
+  const payload = validateInput(loginChildSchema, input);
+  const { data } = await apiClient.post<ApiSuccessBody<unknown>>(ENDPOINTS.LOGIN_CHILD, payload);
+  const result = parseResponse(loginChildResponseSchema, data.data);
+  await tokenStorage.setToken(result.accessToken);
   return result;
 }
 
 export async function getMe(): Promise<MeResponse> {
   const { data } = await apiClient.get<ApiSuccessBody<unknown>>(ENDPOINTS.ME);
-
   return parseResponse(meResponseSchema, data.data);
 }
 
