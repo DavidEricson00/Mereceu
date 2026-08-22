@@ -6,7 +6,7 @@ import {
   addChild,
   removeChild,
 } from '../controllers/family.controller.js';
-import { authenticate } from '@middlewares/authenticate.js';
+import { authenticate } from '@middlewares/auth.middleware.js';
 
 const router = Router();
 
