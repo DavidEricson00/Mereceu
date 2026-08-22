@@ -2,10 +2,10 @@ import { router } from 'expo-router';
 import { Alert, SafeAreaView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 import { Colors } from '@/constants/colors';
-import { useAuth } from '@/context/AuthContext';
+import { useResponsibleSession } from '@/hooks/use-responsible-session';
 
 export default function ResponsibleHomeScreen() {
-  const { session, signOut } = useAuth();
+  const { session, signOut } = useResponsibleSession();
 
   async function handleSignOut() {
     Alert.alert('Sair', 'Deseja realmente sair da sua conta?', [

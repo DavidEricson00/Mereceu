@@ -2,10 +2,10 @@ import { router } from 'expo-router';
 import { Alert, SafeAreaView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 import { Colors } from '@/constants/colors';
-import { useAuth } from '@/context/AuthContext';
+import { useChildSession } from '@/hooks/use-child-session';
 
 export default function ChildHomeScreen() {
-  const { session, signOut } = useAuth();
+  const { session, signOut } = useChildSession();
 
   async function handleSignOut() {
     Alert.alert('Sair', 'Deseja realmente sair?', [
