@@ -5,86 +5,87 @@ import {
   Image,
   TouchableOpacity,
   StyleSheet,
-  SafeAreaView,
-  ScrollView,
 } from 'react-native';
 import { router } from 'expo-router';
+
 import { Colors } from '@/constants/colors';
+import ScreenScrollView from '@/components/Screen';
 
 export default function SelectRoleScreen() {
   return (
-    <SafeAreaView style={styles.safe}>
-      <ScrollView style={styles.container}>
+    <ScreenScrollView
+      style={styles.container}
+      contentContainerStyle={styles.content}
+    >
+      <Text style={styles.title}>Quem é você?</Text>
 
-        <Text style={styles.title}>Quem é você?</Text>
-        <Text style={styles.subtitle}>
-          Escolha seu perfil para criarmos o seu ambiente perfeito.
+      <Text style={styles.subtitle}>
+        Escolha seu perfil para criarmos o seu ambiente perfeito.
+      </Text>
+
+      {/* Responsável */}
+      <TouchableOpacity
+        style={styles.card}
+        onPress={() => router.push('/auth/responsible-login')}
+        activeOpacity={0.9}
+      >
+        <View style={styles.avatarCircle}>
+          <Image
+            source={require('@/assets/images/pai.png')}
+            style={styles.avatarImage}
+            resizeMode="cover"
+          />
+        </View>
+
+        <Text style={styles.cardTitle}>Sou responsável</Text>
+
+        <Text style={styles.cardText}>
+          Organizo tarefas, aprovo recompensas e acompanho o desenvolvimento.
         </Text>
 
-        {/* Responsável */}
-        <TouchableOpacity
-          style={styles.card}
-          onPress={() => router.push('/auth/login')}
-          activeOpacity={0.9}
-        >
-          <View style={styles.avatarCircle}>
-            <Image
-              source={require('@/assets/images/pai.png')}
-              style={styles.avatarImage}
-              resizeMode="cover"
-            />
-          </View>
+        <View style={styles.arrowCircle}>
+          <Text style={styles.arrow}>→</Text>
+        </View>
+      </TouchableOpacity>
 
-          <Text style={styles.cardTitle}>Sou responsável</Text>
-          <Text style={styles.cardText}>
-            Organizo tarefas, aprovo recompensas e acompanho o desenvolvimento.
-          </Text>
+      {/* Filho */}
+      <TouchableOpacity
+        style={styles.card}
+        onPress={() => router.push('/auth/child-login')}
+        activeOpacity={0.9}
+      >
+        <View style={[styles.avatarCircle, styles.childCircle]}>
+          <Image
+            source={require('@/assets/images/filho.png')}
+            style={styles.avatarImage}
+            resizeMode="cover"
+          />
+        </View>
 
-          <View style={styles.arrowCircle}>
-            <Text style={styles.arrow}>→</Text>
-          </View>
-        </TouchableOpacity>
+        <Text style={styles.cardTitle}>Sou filho</Text>
 
-        {/* Filho */}
-        <TouchableOpacity
-          style={styles.card}
-          onPress={() => router.push('/auth/family-login')}
-          activeOpacity={0.9}
-        >
-          <View style={[styles.avatarCircle, styles.childCircle]}>
-            <Image
-              source={require('@/assets/images/filho.png')}
-              style={styles.avatarImage}
-              resizeMode="cover"
-              />
-          </View>
+        <Text style={styles.cardText}>
+          Completo minhas missões, conquisto pontos e resgato prêmios
+          incríveis.
+        </Text>
 
-          <Text style={styles.cardTitle}>Sou filho</Text>
-          <Text style={styles.cardText}>
-            Completo minhas missões, conquisto pontos e resgato prêmios incríveis.
-          </Text>
-
-          <View style={styles.arrowCircle}>
-            <Text style={styles.arrow}>→</Text>
-          </View>
-        </TouchableOpacity>
-
-      </ScrollView>
-    </SafeAreaView>
+        <View style={styles.arrowCircle}>
+          <Text style={styles.arrow}>→</Text>
+        </View>
+      </TouchableOpacity>
+    </ScreenScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: {
+  container: {
     flex: 1,
     backgroundColor: Colors.background,
   },
 
-  container: {
-    flex: 1,
+  content: {
     paddingHorizontal: 24,
     paddingTop: 28,
-    paddingBottom: 24,
   },
 
   title: {
@@ -169,6 +170,5 @@ const styles = StyleSheet.create({
     fontSize: 24,
     fontWeight: '800',
     color: Colors.primary,
-    marginBottom: 0,
   },
 });
