@@ -1,6 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
 import { getAuthenticatedUser } from '@/utils/getAuthenticatedUser.js';
-import { successResponse } from '@/utils/successResponse.js';
+import { successResponse } from '@/utils/api-response.js';
 import { SUCCESS_CODES } from '@/constants/success-codes.js';
 import { HTTP_STATUS } from '@/constants/http-status.js';
 import {
@@ -42,7 +42,8 @@ export async function join(req: Request, res: Response, next: NextFunction) {
 export async function removeResponsible(req: Request, res: Response, next: NextFunction) {
   try {
     const { id: requesterId } = getAuthenticatedUser(req);
-    const { familyId, responsibleIdToRemove } = req.params;
+    const familyId = String(req.params.familyId);
+    const responsibleIdToRemove = String(req.params.responsibleIdToRemove);
 
     await removeResponsibleFromFamily(familyId, responsibleIdToRemove, requesterId);
 

@@ -1,4 +1,4 @@
-import { Request } from 'express';
+import type { Request } from 'express';
 import jwt from 'jsonwebtoken';
 import { env } from '@/config/env.js';
 import { AppError } from '@/errors/app-error.js';
@@ -28,14 +28,13 @@ type AuthenticatedUser = {
 export function getAuthenticatedUser(req: Request): AuthenticatedUser {
   const authHeader = req.headers.authorization;
 
-  if (!authHeader) {
+  if (!authHeader || Array.isArray(authHeader)) {
     throw new AppError(
       HTTP_STATUS.UNAUTHORIZED,
       ERROR_CODES.UNAUTHORIZED,
       'Token não enviado.',
     );
   }
-
   const token = authHeader.replace('Bearer ', '');
 
   try {
