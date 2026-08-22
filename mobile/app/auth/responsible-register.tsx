@@ -32,7 +32,7 @@ export default function ResponsibleRegisterScreen() {
       setLoading(true);
       await registerResponsibleAccount({ name: name.trim(), email: email.trim(), password });
       Alert.alert('Conta criada!', 'Agora faça login para continuar.', [
-        { text: 'OK', onPress: () => router.replace('/auth/login') },
+        { text: 'OK', onPress: () => router.replace('/auth/responsible-login') },
       ]);
     } catch (error) {
       const apiError = ApiError.from(error);

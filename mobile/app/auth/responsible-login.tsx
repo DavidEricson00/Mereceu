@@ -24,7 +24,7 @@ export default function ResponsibleLoginScreen() {
     try {
       setLoading(true);
       await signInResponsible({ email: email.trim(), password });
-      router.replace('/(protected)/responsible-home');
+      router.replace('/(protected)/(responsible)/home');
     } catch (error) {
       const apiError = ApiError.from(error);
       const fieldMessage = apiError.fieldError('email') ?? apiError.fieldError('password');
@@ -113,7 +113,7 @@ export default function ResponsibleLoginScreen() {
 
           <View style={styles.registerRow}>
             <Text style={styles.registerText}>Ainda não tem conta? </Text>
-            <TouchableOpacity onPress={() => router.push('/auth/register')}>
+            <TouchableOpacity onPress={() => router.push('/auth/responsible-register')}>
               <Text style={styles.registerLink}>Cadastre-se</Text>
             </TouchableOpacity>
           </View>
