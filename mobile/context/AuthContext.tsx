@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { AUTH_ROLES } from '@/constants/auth';
 import { ApiError } from '@/errors/ApiError';
 import type { LoginResponsibleInput } from '@/schemas/auth/login-responsible.schema';
+import type { LoginChildInput } from '@/schemas/auth/login-child.schema';
 import type { MeResponse } from '@/schemas/auth/me.schema';
 import type { RegisterResponsibleInput } from '@/schemas/auth/register-responsible.schema';
 import * as authService from '@/services/authService';
@@ -15,6 +16,7 @@ interface AuthContextValue {
   session: MeResponse | null;
   signInResponsible: (input: LoginResponsibleInput) => Promise<void>;
   registerResponsibleAccount: (input: RegisterResponsibleInput) => Promise<void>;
+  signInChild: (input: LoginChildInput) => Promise<void>;
   signOut: () => Promise<void>;
 }
 
@@ -66,6 +68,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await authService.registerResponsible(input);
   }
 
+  async function signInChild(input: LoginChildInput) {
+    const result = await authService.loginChild(input);
+    setSession({ role: AUTH_ROLES.CHILD, user: result.user });
+    setStatus('authenticated');
+  }
+
   async function signOut() {
     await authService.logout();
     setSession(null);
@@ -74,7 +82,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ status, session, signInResponsible, registerResponsibleAccount, signOut }}
+      value={{
+        status,
+        session,
+        signInResponsible,
+        registerResponsibleAccount,
+        signInChild,
+        signOut,
+      }}
     >
       {children}
     </AuthContext.Provider>
