@@ -7,6 +7,8 @@ import {
   findResponsibleLink,
   addResponsibleToFamily,
   removeResponsibleFromFamily as removerVinculoResponsavel,
+  addChildToFamily as vincularCrianca,
+  removeChildFromFamily as removerVinculoCrianca,
 } from '../repositories/family.repository.js';
 import { AppError } from '@/errors/app-error.js';
 
@@ -93,3 +95,39 @@ export async function removeResponsibleFromFamily(
 
   await removerVinculoResponsavel(familyId, responsibleIdToRemove);
   }
+
+export async function addChildToFamily(
+  familyId: string,
+  childId: string, 
+  requesterId: string,
+) {
+  const ehMembro = await findResponsibleLink(familyId, requesterId);
+
+  if (!ehMembro) {
+    throw new AppError(
+      HTTP_STATUS.FORBIDDEN,
+      ERROR_CODES.FORBIDDEN,
+      'Você não faz parte dessa família.',
+    );
+  }
+
+  await vincularCrianca(familyId, childId)
+}
+
+export async function removeChildFromFamily(
+  familyId: string,
+  childId: string, 
+  requesterId: string,
+) {
+  const ehMembro = await findResponsibleLink(familyId, requesterId);
+
+  if (!ehMembro) {
+    throw new AppError(
+      HTTP_STATUS.FORBIDDEN,
+      ERROR_CODES.FORBIDDEN,
+      'Você não faz parte dessa família.',
+    );
+  }
+
+  await removerVinculoCrianca(familyId, childId);
+}
