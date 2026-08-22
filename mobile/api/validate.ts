@@ -9,13 +9,19 @@ export function validateInput<T>(schema: z.ZodType<T>, data: unknown): T {
   if (!result.success) {
     const flattened = result.error.flatten();
 
+    const fieldErrors = flattened.fieldErrors as Record<string, string[]>;
+
+    const firstFieldError = Object.values(fieldErrors)
+      .flat()
+      .find(Boolean);
+
     throw new ApiError(
       ERROR_CODES.VALIDATION_ERROR,
-      'Dados inválidos.',
+      firstFieldError ?? 'Dados inválidos.',
       0,
       {
         formErrors: flattened.formErrors,
-        fieldErrors: flattened.fieldErrors as Record<string, string[]>,
+        fieldErrors,
       },
     );
   }
