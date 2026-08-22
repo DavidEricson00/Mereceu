@@ -44,7 +44,6 @@ model Child {
   loginCode String @unique
 
   photoUrl  String?
-  points    Int @default(0)
 
   createdAt DateTime @default(now())
 
@@ -72,6 +71,7 @@ model FamilyChild {
   id        String   @id @default(uuid()) @db.Uuid
   familyId  String   @db.Uuid
   childId   String   @db.Uuid
+  points    Int      @default(0)
   createdAt DateTime @default(now())
   child     Child    @relation(fields: [childId], references: [id], onDelete: Cascade)
   family    Family   @relation(fields: [familyId], references: [id], onDelete: Cascade)
