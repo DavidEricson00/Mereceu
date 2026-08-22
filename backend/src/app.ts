@@ -11,13 +11,25 @@ const app = express();
 
 app.use(
   cors({
-    origin: env.CORS_ORIGIN,
+    origin(origin, callback) {
+      if (!origin || env.CORS_ORIGIN.includes(origin)) {
+        return callback(null, true);
+      }
+      return callback(new Error('Origem não permitida pelo CORS.'));
+    },
   }),
 );
 
 app.use(express.json({ limit: '1mb' }));
-app.use(pinoHttp({ logger, autoLogging: true }));
 
+app.use(
+  pinoHttp({
+    logger,
+    autoLogging: {
+      ignore: (req) => req.url === '/health',
+    },
+  }),
+);
 app.use('/', router);
 
 app.use(notFound);

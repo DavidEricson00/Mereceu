@@ -7,6 +7,7 @@ import {
   findChildById,
   findResponsibleById,
 } from '@repositories/auth.repository.js';
+import { meResponseSchema } from '@validations/auth/response.schema.js';
 
 export async function getCurrentUser(userId: string, role: AuthRole) {
   if (role === AUTH_ROLES.CHILD) {
@@ -20,10 +21,10 @@ export async function getCurrentUser(userId: string, role: AuthRole) {
       );
     }
 
-    return {
+    return meResponseSchema.parse({
       role,
       user: child,
-    };
+    });
   }
 
   const responsible = await findResponsibleById(userId);
@@ -36,8 +37,8 @@ export async function getCurrentUser(userId: string, role: AuthRole) {
     );
   }
 
-  return {
+  return meResponseSchema.parse({
     role,
     user: responsible,
-  };
+  });
 }

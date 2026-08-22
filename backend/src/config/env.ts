@@ -7,7 +7,11 @@ const envSchema = z.object({
 
   JWT_SECRET: z.string().min(32),
 
-  CORS_ORIGIN: z.string().url().default('http://localhost:3000'),
+  CORS_ORIGIN: z
+    .string()
+    .min(1)
+    .default('http://localhost:8081')
+    .transform((value) => value.split(',').map((origin) => origin.trim())),
 
   NODE_ENV: z
     .enum(['development', 'test', 'production'])

@@ -10,8 +10,13 @@ import { generateLoginCode } from '@utils/loginCode.js';
 
 import { AUTH_ROLES } from '@/constants/auth.js';
 import { generateAccessToken } from '@/utils/jwt.js';
+import { sanitizeChild } from '@/utils/sanitize-child.js';
 import type { LoginChildInput } from '@/validations/child/login.schema.js';
 import type { RegisterChildInput } from '@/validations/child/register.schema.js';
+import {
+  childCreatedResponseSchema,
+  loginChildResponseSchema,
+} from '@/validations/child/response.schema.js';
 
 async function gerarLoginCodeUnico(): Promise<string> {
   const MAX_TENTATIVAS = 10;
@@ -46,7 +51,7 @@ export async function registerChild(data: RegisterChildInput) {
 
   const loginCode = await gerarLoginCodeUnico();
 
-  return createChild({
+  const child = await createChild({
     name: data.name,
     username: data.username,
     loginCode,
@@ -54,6 +59,8 @@ export async function registerChild(data: RegisterChildInput) {
       photoUrl: data.photoUrl,
     }),
   });
+
+  return childCreatedResponseSchema.parse(child);
 }
 
 export async function loginChild(data: LoginChildInput) {
@@ -67,12 +74,10 @@ export async function loginChild(data: LoginChildInput) {
     );
   }
 
-  const { loginCode, ...childWithoutLoginCode } = child;
-
   const accessToken = generateAccessToken(child.id, AUTH_ROLES.CHILD);
 
-  return {
+  return loginChildResponseSchema.parse({
     accessToken,
-    user: childWithoutLoginCode,
-  };
+    user: sanitizeChild(child),
+  });
 }

@@ -8,7 +8,6 @@ export async function findChildById(id: string) {
       name: true,
       username: true,
       photoUrl: true,
-      points: true,
       createdAt: true,
     },
   });

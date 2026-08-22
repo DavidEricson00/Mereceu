@@ -1,75 +1,57 @@
-// =============================================================
-// services/authService.ts
-// Funções de autenticação — prontas para conectar ao backend
-// =============================================================
+import { apiClient } from '@/api/client';
+import { parseResponse, validateInput } from '@/api/validate';
+import type { ApiSuccessBody } from '@/api/types';
+import {
+  loginResponsibleResponseSchema,
+  registerResponsibleResponseSchema,
+  loginChildResponseSchema,
+  type LoginResponsibleResponse,
+  type LoginChildResponse,
+} from '@/schemas/auth/auth-response.schema';
+import { loginResponsibleSchema, type LoginResponsibleInput } from '@/schemas/auth/login-responsible.schema';
+import { loginChildSchema, type LoginChildInput } from '@/schemas/auth/login-child.schema';
+import { meResponseSchema, type MeResponse } from '@/schemas/auth/me.schema';
+import {
+  registerResponsibleSchema,
+  type RegisterResponsibleInput,
+} from '@/schemas/auth/register-responsible.schema';
+import type { Responsible } from '@/schemas/responsible.schema';
+import { tokenStorage } from '@/storage/tokenStorage';
 
-export interface LoginPayload {
-  email: string;
-  password: string;
+const ENDPOINTS = {
+  REGISTER_RESPONSIBLE: '/auth/responsible/register',
+  LOGIN_RESPONSIBLE: '/auth/responsible/login',
+  LOGIN_CHILD: '/auth/child/login',
+  ME: '/auth/me',
+} as const;
+
+export async function registerResponsible(input: RegisterResponsibleInput): Promise<Responsible> {
+  const payload = validateInput(registerResponsibleSchema, input);
+  const { data } = await apiClient.post<ApiSuccessBody<unknown>>(ENDPOINTS.REGISTER_RESPONSIBLE, payload);
+  return parseResponse(registerResponsibleResponseSchema, data.data);
 }
 
-export interface FamilyLoginPayload {
-  username: string;
-  code: string;
+export async function loginResponsible(input: LoginResponsibleInput): Promise<LoginResponsibleResponse> {
+  const payload = validateInput(loginResponsibleSchema, input);
+  const { data } = await apiClient.post<ApiSuccessBody<unknown>>(ENDPOINTS.LOGIN_RESPONSIBLE, payload);
+  const result = parseResponse(loginResponsibleResponseSchema, data.data);
+  await tokenStorage.setToken(result.accessToken);
+  return result;
 }
 
-export interface AuthResponse {
-  token: string;
-  user: {
-    id: string;
-    name: string;
-    role: 'parent' | 'child';
-  };
+export async function loginChild(input: LoginChildInput): Promise<LoginChildResponse> {
+  const payload = validateInput(loginChildSchema, input);
+  const { data } = await apiClient.post<ApiSuccessBody<unknown>>(ENDPOINTS.LOGIN_CHILD, payload);
+  const result = parseResponse(loginChildResponseSchema, data.data);
+  await tokenStorage.setToken(result.accessToken);
+  return result;
 }
 
-// Login do pai com e-mail e senha
-export async function loginWithEmail(payload: LoginPayload): Promise<AuthResponse> {
-  // TODO: trocar pela URL real quando o backend estiver pronto
-  // const response = await fetch('https://sua-api.com/auth/login', {
-  //   method: 'POST',
-  //   headers: { 'Content-Type': 'application/json' },
-  //   body: JSON.stringify(payload),
-  // });
-  // return response.json();
-
-  console.log('[authService] loginWithEmail:', payload);
-  return Promise.resolve({
-    token: 'mock-token-pai',
-    user: { id: '1', name: 'Pai Teste', role: 'parent' },
-  });
+export async function getMe(): Promise<MeResponse> {
+  const { data } = await apiClient.get<ApiSuccessBody<unknown>>(ENDPOINTS.ME);
+  return parseResponse(meResponseSchema, data.data);
 }
 
-// Login do filho com nome de usuário + código familiar
-export async function loginWithFamilyCode(payload: FamilyLoginPayload): Promise<AuthResponse> {
-  // TODO: trocar pela URL real quando o backend estiver pronto
-  // const response = await fetch('https://sua-api.com/auth/family-login', {
-  //   method: 'POST',
-  //   headers: { 'Content-Type': 'application/json' },
-  //   body: JSON.stringify(payload),
-  // });
-  // return response.json();
-
-  console.log('[authService] loginWithFamilyCode:', payload);
-  return Promise.resolve({
-    token: 'mock-token-filho',
-    user: { id: '2', name: payload.username, role: 'child' },
-  });
-}
-
-// Login com Google (OAuth) — integrar SDK futuramente
-export async function loginWithGoogle(): Promise<AuthResponse> {
-  console.log('[authService] loginWithGoogle');
-  return Promise.resolve({
-    token: 'mock-token-google',
-    user: { id: '3', name: 'Usuário Google', role: 'parent' },
-  });
-}
-
-// Login com Apple (OAuth) — integrar SDK futuramente
-export async function loginWithApple(): Promise<AuthResponse> {
-  console.log('[authService] loginWithApple');
-  return Promise.resolve({
-    token: 'mock-token-apple',
-    user: { id: '4', name: 'Usuário Apple', role: 'parent' },
-  });
+export async function logout(): Promise<void> {
+  await tokenStorage.clearToken();
 }
