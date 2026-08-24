@@ -16,7 +16,6 @@ const envSchema = z.object({
   NODE_ENV: z
     .enum(['development', 'test', 'production'])
     .default('development'),
-  CORS_ORIGIN: z.string().min(1),
-  });
+});
 
 export const env = envSchema.parse(process.env);

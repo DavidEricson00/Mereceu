@@ -1,8 +1,8 @@
 import authRoute from '@routes/auth.route.js';
 import childAuthRoute from '@routes/childAuth.route.js';
+import familyRoute from '@routes/family.route.js';
 import healthRouter from '@routes/health.route.js';
 import responsibleAuthRoute from '@routes/responsibleAuth.route.js';
-import familyRoute from '@routes/family.route.js';
 import { Router } from 'express';
 
 const router = Router();

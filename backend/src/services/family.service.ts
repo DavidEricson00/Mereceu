@@ -1,6 +1,5 @@
-import { HTTP_STATUS } from '@/constants/http-status.js';
-import { ERROR_CODES } from '@/constants/error-codes.js';
 import { randomInt } from 'node:crypto';
+
 import {
   create,
   findByInviteCode,
@@ -10,6 +9,9 @@ import {
   addChildToFamily as vincularCrianca,
   removeChildFromFamily as removerVinculoCrianca,
 } from '../repositories/family.repository.js';
+
+import { ERROR_CODES } from '@/constants/error-codes.js';
+import { HTTP_STATUS } from '@/constants/http-status.js';
 import { AppError } from '@/errors/app-error.js';
 
 const CARACTERES_VALIDOS =
@@ -52,10 +54,9 @@ export async function createFamily(
 }
 
 export async function joinFamilyByInviteCode(
-  inviteCode: string, 
+  inviteCode: string,
   responsibleId: string,
 ) {
-
   const family = await findByInviteCode(inviteCode);
 
   if (!family) {
@@ -79,11 +80,11 @@ export async function joinFamilyByInviteCode(
 }
 
 export async function removeResponsibleFromFamily(
-  familyId: string, 
-  responsibleIdToRemove: string, 
+  familyId: string,
+  responsibleIdToRemove: string,
   requesterId: string,
-){
-  const EhFamiliar = await findResponsibleLink(familyId, requesterId)
+) {
+  const EhFamiliar = await findResponsibleLink(familyId, requesterId);
 
   if (!EhFamiliar) {
     throw new AppError(
@@ -94,11 +95,11 @@ export async function removeResponsibleFromFamily(
   }
 
   await removerVinculoResponsavel(familyId, responsibleIdToRemove);
-  }
+}
 
 export async function addChildToFamily(
   familyId: string,
-  childId: string, 
+  childId: string,
   requesterId: string,
 ) {
   const ehMembro = await findResponsibleLink(familyId, requesterId);
@@ -111,12 +112,12 @@ export async function addChildToFamily(
     );
   }
 
-  await vincularCrianca(familyId, childId)
+  await vincularCrianca(familyId, childId);
 }
 
 export async function removeChildFromFamily(
   familyId: string,
-  childId: string, 
+  childId: string,
   requesterId: string,
 ) {
   const ehMembro = await findResponsibleLink(familyId, requesterId);

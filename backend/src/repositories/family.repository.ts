@@ -1,4 +1,5 @@
 import prisma from '@config/prisma.js';
+
 import type { Family, FamilyResponsible, FamilyChild } from '../generated/prisma/client.js';
 
 export async function create(data: {
@@ -22,7 +23,6 @@ export async function findByInviteCode(inviteCode: string): Promise<Family | nul
   });
 }
 
-// Usada pra checar se um responsável já é membro (regra de permissão)
 export async function findResponsibleLink(
   familyId: string,
   responsibleId: string,
