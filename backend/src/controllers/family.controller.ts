@@ -109,7 +109,11 @@ export async function removeChild(
     const requesterId = req.user.id;
     const { familyId, childId } = req.params;
 
-    await removeChildFromFamily(familyId as string, childId as string, requesterId);
+    await removeChildFromFamily(
+      familyId as string,
+      childId as string,
+      requesterId,
+    );
 
     return res
       .status(HTTP_STATUS.OK)
