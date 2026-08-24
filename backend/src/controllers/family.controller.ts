@@ -60,8 +60,8 @@ export async function removeResponsible(
     const { familyId, responsibleIdToRemove } = req.params;
 
     await removeResponsibleFromFamily(
-      familyId,
-      responsibleIdToRemove,
+      familyId as string,
+      responsibleIdToRemove as string,
       requesterId,
     );
 
@@ -88,7 +88,7 @@ export async function addChild(
     const { familyId } = req.params;
     const { childId } = req.body;
 
-    await addChildToFamily(familyId, childId, requesterId);
+    await addChildToFamily(familyId as string, childId as string, requesterId);
 
     return res
       .status(HTTP_STATUS.CREATED)
@@ -109,7 +109,7 @@ export async function removeChild(
     const requesterId = req.user.id;
     const { familyId, childId } = req.params;
 
-    await removeChildFromFamily(familyId, childId, requesterId);
+    await removeChildFromFamily(familyId as string, childId as string, requesterId);
 
     return res
       .status(HTTP_STATUS.OK)
