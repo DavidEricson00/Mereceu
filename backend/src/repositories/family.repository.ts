@@ -1,4 +1,4 @@
-import prisma from '../lib/prisma.js';
+import prisma from '@config/prisma.js';
 import type { Family, FamilyResponsible, FamilyChild } from '../generated/prisma/client.js';
 
 export async function create(data: {
