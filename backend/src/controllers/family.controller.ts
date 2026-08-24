@@ -18,7 +18,13 @@ export async function create(req: Request, res: Response, next: NextFunction) {
 
     return res
       .status(HTTP_STATUS.CREATED)
-      .json(successResponse(SUCCESS_CODES.CREATED, 'Família criada com sucesso.', family));
+      .json(
+        successResponse(
+          SUCCESS_CODES.CREATED,
+          'Família criada com sucesso.',
+          family,
+        ),
+      );
   } catch (error) {
     next(error);
   }
@@ -33,28 +39,50 @@ export async function join(req: Request, res: Response, next: NextFunction) {
 
     return res
       .status(HTTP_STATUS.OK)
-      .json(successResponse(SUCCESS_CODES.UPDATED, 'Você entrou na família com sucesso.'));
+      .json(
+        successResponse(
+          SUCCESS_CODES.UPDATED,
+          'Você entrou na família com sucesso.',
+        ),
+      );
   } catch (error) {
     next(error);
   }
 }
 
-export async function removeResponsible(req: Request, res: Response, next: NextFunction) {
+export async function removeResponsible(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
   try {
     const requesterId = req.user.id;
     const { familyId, responsibleIdToRemove } = req.params;
 
-    await removeResponsibleFromFamily(familyId, responsibleIdToRemove, requesterId);
+    await removeResponsibleFromFamily(
+      familyId,
+      responsibleIdToRemove,
+      requesterId,
+    );
 
     return res
       .status(HTTP_STATUS.OK)
-      .json(successResponse(SUCCESS_CODES.DELETED, 'Responsável removido da família.'));
+      .json(
+        successResponse(
+          SUCCESS_CODES.DELETED,
+          'Responsável removido da família.',
+        ),
+      );
   } catch (error) {
     next(error);
   }
 }
 
-export async function addChild(req: Request, res: Response, next: NextFunction) {
+export async function addChild(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
   try {
     const requesterId = req.user.id;
     const { familyId } = req.params;
@@ -64,13 +92,19 @@ export async function addChild(req: Request, res: Response, next: NextFunction) 
 
     return res
       .status(HTTP_STATUS.CREATED)
-      .json(successResponse(SUCCESS_CODES.UPDATED, 'Criança adicionada à família.'));
+      .json(
+        successResponse(SUCCESS_CODES.UPDATED, 'Criança adicionada à família.'),
+      );
   } catch (error) {
     next(error);
   }
 }
 
-export async function removeChild(req: Request, res: Response, next: NextFunction) {
+export async function removeChild(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
   try {
     const requesterId = req.user.id;
     const { familyId, childId } = req.params;
@@ -79,7 +113,9 @@ export async function removeChild(req: Request, res: Response, next: NextFunctio
 
     return res
       .status(HTTP_STATUS.OK)
-      .json(successResponse(SUCCESS_CODES.DELETED, 'Criança removida da família.'));
+      .json(
+        successResponse(SUCCESS_CODES.DELETED, 'Criança removida da família.'),
+      );
   } catch (error) {
     next(error);
   }
