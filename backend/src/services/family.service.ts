@@ -1,6 +1,10 @@
 import { randomInt } from 'node:crypto';
 
 import {
+  findById as findChildById,
+  update as updateChildRecord,
+} from '../repositories/childAuth.repository.js';
+import {
   create,
   findByInviteCode,
   findResponsibleLink,
@@ -8,6 +12,8 @@ import {
   removeResponsibleFromFamily as removerVinculoResponsavel,
   addChildToFamily as vincularCrianca,
   removeChildFromFamily as removerVinculoCrianca,
+  findChildLink,
+  listChildrenByFamily,
 } from '../repositories/family.repository.js';
 
 import { ERROR_CODES } from '@/constants/error-codes.js';
@@ -132,3 +138,77 @@ export async function removeChildFromFamily(
 
   await removerVinculoCrianca(familyId, childId);
 }
+
+export async function listFamilyChildren(
+  familyId: string,
+  requesterId: string,
+) {
+  const ehMembro = await findResponsibleLink(familyId, requesterId);
+
+  if (!ehMembro) {
+    throw new AppError(
+      HTTP_STATUS.FORBIDDEN,
+      ERROR_CODES.FORBIDDEN,
+      'Você não faz parte dessa família.',
+    );
+  }
+
+  return listChildrenByFamily(familyId);
+}
+
+export async function getFamilyChild(
+  familyId: string,
+  childId: string,
+  requesterId: string,
+) {
+
+  const ehMembro = await findResponsibleLink(familyId, requesterId);
+
+  if (!ehMembro) {
+    throw new AppError(
+      HTTP_STATUS.FORBIDDEN,
+      ERROR_CODES.FORBIDDEN,
+      'Você não faz parte dessa família.',
+    );
+  }
+
+  const vinculo = await findChildLink(familyId, childId);
+
+  if (!vinculo){
+    throw new AppError(
+      HTTP_STATUS.FORBIDDEN,
+      ERROR_CODES.FORBIDDEN,
+      'Essa criança não pertence a essa família',
+    );
+  }
+  return findChildById(childId);
+}
+
+export async function updateFamilyChild(
+  familyId: string,
+  childId: string,
+  requesterId: string,
+  data: { name?: string; photoUrl?: string },
+) {
+  const ehMembro = await findResponsibleLink(familyId, requesterId);
+
+  if (!ehMembro) {
+    throw new AppError(
+      HTTP_STATUS.FORBIDDEN,
+      ERROR_CODES.FORBIDDEN,
+      'Você não faz parte dessa família.',
+    );
+  }
+  const vinculo = await findChildLink(familyId, childId);
+
+  if (!vinculo) {
+    throw new AppError(
+      HTTP_STATUS.NOT_FOUND,
+      ERROR_CODES.RESOURCE_NOT_FOUND,
+      'Essa criança não pertence a essa família.',
+    );
+  }
+
+  return updateChildRecord(childId, data);
+}
+

@@ -53,3 +53,19 @@ export async function createChild(data: {
     data,
   });
 }
+
+export async function findById(id: string): Promise<Child | null> {
+  return prisma.child.findUnique({
+    where: { id },
+  });
+}
+
+export async function update(
+  id: string,
+  data: { name?: string; photoUrl?: string },
+): Promise<Child> {
+  return prisma.child.update({
+    where: { id },
+    data,
+  });
+}
