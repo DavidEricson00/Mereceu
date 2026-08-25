@@ -134,7 +134,7 @@ export async function listChildren(
   res: Response,
   next: NextFunction,
 ) {
-  try{
+  try {
     const requesterId = req.user.id;
     const { familyId } = req.params;
 
@@ -143,7 +143,12 @@ export async function listChildren(
     return res
       .status(HTTP_STATUS.OK)
       .json(
-        successResponse(SUCCESS_CODES.FETCHED, 'Crinças Listadas com sucesso', children));
+        successResponse(
+          SUCCESS_CODES.FETCHED,
+          'Crinças Listadas com sucesso',
+          children,
+        ),
+      );
   } catch (error) {
     next(error);
   }
@@ -154,7 +159,7 @@ export async function getChild(
   res: Response,
   next: NextFunction,
 ) {
-  try{
+  try {
     const requesterId = req.user.id;
     const { familyId, childId } = req.params;
 
@@ -163,7 +168,8 @@ export async function getChild(
     return res
       .status(HTTP_STATUS.OK)
       .json(
-        successResponse(SUCCESS_CODES.FETCHED, 'Criança encontrada', child));
+        successResponse(SUCCESS_CODES.FETCHED, 'Criança encontrada', child),
+      );
   } catch (error) {
     next(error);
   }
@@ -174,7 +180,7 @@ export async function updateChild(
   res: Response,
   next: NextFunction,
 ) {
-  try{
+  try {
     const requesterId = req.user.id;
     const { familyId, childId } = req.params;
     const data = req.body;
@@ -184,7 +190,8 @@ export async function updateChild(
     return res
       .status(HTTP_STATUS.OK)
       .json(
-        successResponse(SUCCESS_CODES.UPDATED, 'Criança Atualizada', child));
+        successResponse(SUCCESS_CODES.UPDATED, 'Criança Atualizada', child),
+      );
   } catch (error) {
     next(error);
   }

@@ -32,11 +32,7 @@ router.delete(
   removeResponsible,
 );
 
-router.post(
-  '/:familyId/children',
-  validate(addChildToFamilySchema),
-  addChild,
-);
+router.post('/:familyId/children', validate(addChildToFamilySchema), addChild);
 
 router.delete('/:familyId/children/:childId', removeChild);
 

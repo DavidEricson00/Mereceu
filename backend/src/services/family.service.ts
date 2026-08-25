@@ -161,7 +161,6 @@ export async function getFamilyChild(
   childId: string,
   requesterId: string,
 ) {
-
   const ehMembro = await findResponsibleLink(familyId, requesterId);
 
   if (!ehMembro) {
@@ -174,7 +173,7 @@ export async function getFamilyChild(
 
   const vinculo = await findChildLink(familyId, childId);
 
-  if (!vinculo){
+  if (!vinculo) {
     throw new AppError(
       HTTP_STATUS.FORBIDDEN,
       ERROR_CODES.FORBIDDEN,
@@ -211,4 +210,3 @@ export async function updateFamilyChild(
 
   return updateChildRecord(childId, data);
 }
-
