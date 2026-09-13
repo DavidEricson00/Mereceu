@@ -60,12 +60,15 @@ export async function findById(id: string): Promise<Child | null> {
   });
 }
 
-export async function update(
-  id: string,
-  data: { name?: string; photoUrl?: string },
-): Promise<Child> {
-  return prisma.child.update({
-    where: { id },
-    data,
+export async function listByFamily(
+  familyId: string,
+) {
+  const links = await prisma.familyChild.findMany({
+    where: { familyId },
+    include: {
+      child: true,
+    },
   });
+
+  return links.map((link) => link.child);
 }
