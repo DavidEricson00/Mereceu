@@ -11,13 +11,13 @@ import { ERROR_CODES } from '@/constants/error-codes.js';
 import { HTTP_STATUS } from '@/constants/http-status.js';
 import { AppError } from '@/errors/app-error.js';
 
-export async function listChildrenInFamily(
+async function validateResponsibleAccess(
   familyId: string,
-  requesterId: string,
+  responsibleId: string,
 ) {
   const responsibleLink = await findResponsibleLink(
     familyId,
-    requesterId,
+    responsibleId,
   );
 
   if (!responsibleLink) {
@@ -27,6 +27,38 @@ export async function listChildrenInFamily(
       'Você não faz parte dessa família.',
     );
   }
+
+  return responsibleLink;
+}
+
+async function validateChildInFamily(
+  familyId: string,
+  childId: string,
+) {
+  const childLink = await findChildLink(
+    familyId,
+    childId,
+  );
+
+  if (!childLink) {
+    throw new AppError(
+      HTTP_STATUS.NOT_FOUND,
+      ERROR_CODES.RESOURCE_NOT_FOUND,
+      'Essa criança não pertence a essa família.',
+    );
+  }
+
+  return childLink;
+}
+
+export async function listChildrenInFamily(
+  familyId: string,
+  requesterId: string,
+) {
+  await validateResponsibleAccess(
+    familyId,
+    requesterId,
+  );
 
   return listByFamily(familyId);
 }
@@ -36,28 +68,15 @@ export async function getChildInFamily(
   childId: string,
   requesterId: string,
 ) {
-  const responsibleLink = await findResponsibleLink(
+  await validateResponsibleAccess(
     familyId,
     requesterId,
   );
 
-  if (!responsibleLink) {
-    throw new AppError(
-      HTTP_STATUS.FORBIDDEN,
-      ERROR_CODES.FORBIDDEN,
-      'Você não faz parte dessa família.',
-    );
-  }
-
-  const childLink = await findChildLink(familyId, childId);
-
-  if (!childLink) {
-    throw new AppError(
-      HTTP_STATUS.NOT_FOUND,
-      ERROR_CODES.RESOURCE_NOT_FOUND,
-      'Essa criança não pertence a essa família.',
-    );
-  }
+  await validateChildInFamily(
+    familyId,
+    childId,
+  );
 
   const child = await findChildById(childId);
 
