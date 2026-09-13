@@ -35,6 +35,82 @@ async function generateUniqueInviteCode(): Promise<string> {
   );
 }
 
+async function validateResponsibleAccess(
+  familyId: string,
+  responsibleId: string,
+) {
+  const responsibleLink = await findResponsibleLink(
+    familyId,
+    responsibleId,
+  );
+
+  if (!responsibleLink) {
+    throw new AppError(
+      HTTP_STATUS.FORBIDDEN,
+      ERROR_CODES.FORBIDDEN,
+      'Você não faz parte dessa família.',
+    );
+  }
+
+  return responsibleLink;
+}
+
+async function validateResponsibleNotInFamily(
+  familyId: string,
+  responsibleId: string,
+) {
+  const responsibleLink = await findResponsibleLink(
+    familyId,
+    responsibleId,
+  );
+
+  if (responsibleLink) {
+    throw new AppError(
+      HTTP_STATUS.CONFLICT,
+      ERROR_CODES.CONFLICT,
+      'Você já faz parte dessa família.',
+    );
+  }
+}
+
+async function validateChildInFamily(
+  familyId: string,
+  childId: string,
+) {
+  const childLink = await findChildLink(
+    familyId,
+    childId,
+  );
+
+  if (!childLink) {
+    throw new AppError(
+      HTTP_STATUS.NOT_FOUND,
+      ERROR_CODES.RESOURCE_NOT_FOUND,
+      'Essa criança não pertence a essa família.',
+    );
+  }
+
+  return childLink;
+}
+
+async function validateChildNotInFamily(
+  familyId: string,
+  childId: string,
+) {
+  const childLink = await findChildLink(
+    familyId,
+    childId,
+  );
+
+  if (childLink) {
+    throw new AppError(
+      HTTP_STATUS.CONFLICT,
+      ERROR_CODES.CONFLICT,
+      'Essa criança já pertence a essa família.',
+    );
+  }
+}
+
 export async function createFamily(
   data: { name: string },
   responsibleId: string,
@@ -68,18 +144,10 @@ export async function joinFamilyByInviteCode(
     );
   }
 
-  const existingLink = await findResponsibleLink(
+  await validateResponsibleNotInFamily(
     family.id,
     responsibleId,
   );
-
-  if (existingLink) {
-    throw new AppError(
-      HTTP_STATUS.CONFLICT,
-      ERROR_CODES.CONFLICT,
-      'Você já faz parte dessa família.',
-    );
-  }
 
   await addResponsibleToFamily(
     family.id,
@@ -92,31 +160,15 @@ export async function removeResponsibleFromFamily(
   responsibleIdToRemove: string,
   requesterId: string,
 ) {
-  const requesterLink = await findResponsibleLink(
+  await validateResponsibleAccess(
     familyId,
     requesterId,
   );
 
-  if (!requesterLink) {
-    throw new AppError(
-      HTTP_STATUS.FORBIDDEN,
-      ERROR_CODES.FORBIDDEN,
-      'Você não faz parte dessa família.',
-    );
-  }
-
-  const targetLink = await findResponsibleLink(
+  await validateResponsibleAccess(
     familyId,
     responsibleIdToRemove,
   );
-
-  if (!targetLink) {
-    throw new AppError(
-      HTTP_STATUS.NOT_FOUND,
-      ERROR_CODES.RESOURCE_NOT_FOUND,
-      'Responsável não pertence a essa família.',
-    );
-  }
 
   await removeResponsibleLink(
     familyId,
@@ -129,18 +181,10 @@ export async function addChildToFamily(
   childId: string,
   requesterId: string,
 ) {
-  const requesterLink = await findResponsibleLink(
+  await validateResponsibleAccess(
     familyId,
     requesterId,
   );
-
-  if (!requesterLink) {
-    throw new AppError(
-      HTTP_STATUS.FORBIDDEN,
-      ERROR_CODES.FORBIDDEN,
-      'Você não faz parte dessa família.',
-    );
-  }
 
   const child = await findChildById(childId);
 
@@ -152,18 +196,10 @@ export async function addChildToFamily(
     );
   }
 
-  const existingLink = await findChildLink(
+  await validateChildNotInFamily(
     familyId,
     childId,
   );
-
-  if (existingLink) {
-    throw new AppError(
-      HTTP_STATUS.CONFLICT,
-      ERROR_CODES.CONFLICT,
-      'Essa criança já pertence a essa família.',
-    );
-  }
 
   await addChildLink(
     familyId,
@@ -176,31 +212,15 @@ export async function removeChildFromFamily(
   childId: string,
   requesterId: string,
 ) {
-  const requesterLink = await findResponsibleLink(
+  await validateResponsibleAccess(
     familyId,
     requesterId,
   );
 
-  if (!requesterLink) {
-    throw new AppError(
-      HTTP_STATUS.FORBIDDEN,
-      ERROR_CODES.FORBIDDEN,
-      'Você não faz parte dessa família.',
-    );
-  }
-
-  const childLink = await findChildLink(
+  await validateChildInFamily(
     familyId,
     childId,
   );
-
-  if (!childLink) {
-    throw new AppError(
-      HTTP_STATUS.NOT_FOUND,
-      ERROR_CODES.RESOURCE_NOT_FOUND,
-      'Essa criança não pertence a essa família.',
-    );
-  }
 
   await removeChildLink(
     familyId,
