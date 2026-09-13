@@ -1,12 +1,9 @@
-import { randomInt } from 'node:crypto';
-
 import {
   findById as findChildById,
   update as updateChildRecord,
 } from '../repositories/childAuth.repository.js';
 import {
   create,
-  findByInviteCode,
   findResponsibleLink,
   addResponsibleToFamily,
   removeResponsibleFromFamily as removerVinculoResponsavel,
@@ -14,34 +11,32 @@ import {
   removeChildFromFamily as removerVinculoCrianca,
   findChildLink,
   listChildrenByFamily,
+  findFamilyByInviteCode,
 } from '../repositories/family.repository.js';
 
 import { ERROR_CODES } from '@/constants/error-codes.js';
 import { HTTP_STATUS } from '@/constants/http-status.js';
 import { AppError } from '@/errors/app-error.js';
-
-const CARACTERES_VALIDOS =
-  'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-
-function gerarCodigoAleatorio(tamanho: number): string {
-  let codigo = '';
-  for (let i = 0; i < tamanho; i++) {
-    const indice = randomInt(0, CARACTERES_VALIDOS.length);
-    codigo += CARACTERES_VALIDOS[indice];
-  }
-  return codigo;
-}
+import { generateInviteCode } from '@/utils/familyCode.js';
 
 async function gerarInviteCodeUnico(): Promise<string> {
-  let codigo: string;
-  let jaExiste;
+  const MAX_TENTATIVAS = 10;
 
-  do {
-    codigo = gerarCodigoAleatorio(6);
-    jaExiste = await findByInviteCode(codigo);
-  } while (jaExiste);
+  for (let i = 0; i < MAX_TENTATIVAS; i++) {
+    const codigo = generateInviteCode();
 
-  return codigo;
+    const jaExiste = await findFamilyByInviteCode(codigo);
+
+    if (!jaExiste) {
+      return codigo;
+    }
+  }
+
+  throw new AppError(
+    HTTP_STATUS.INTERNAL_SERVER_ERROR,
+    ERROR_CODES.INTERNAL_SERVER_ERROR,
+    'Não foi possível gerar um código de acesso único. Tente novamente.',
+  );
 }
 
 export async function createFamily(
@@ -63,7 +58,7 @@ export async function joinFamilyByInviteCode(
   inviteCode: string,
   responsibleId: string,
 ) {
-  const family = await findByInviteCode(inviteCode);
+  const family = await findFamilyByInviteCode(inviteCode);
 
   if (!family) {
     throw new AppError(

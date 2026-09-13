@@ -21,7 +21,7 @@ export async function findById(id: string): Promise<Family | null> {
   });
 }
 
-export async function findByInviteCode(
+export async function findFamilyByInviteCode(
   inviteCode: string,
 ): Promise<Family | null> {
   return prisma.family.findUnique({
