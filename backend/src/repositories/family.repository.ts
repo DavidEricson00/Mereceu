@@ -79,3 +79,23 @@ export async function removeChildFromFamily(
     },
   });
 }
+
+export async function findChildLink(
+  familyId: string,
+  childId: string,
+): Promise<FamilyChild | null> {
+  return prisma.familyChild.findUnique({
+    where: {
+      familyId_childId: { familyId, childId },
+    },
+  });
+}
+
+export async function listChildrenByFamily(familyId: string) {
+  const vinculos = await prisma.familyChild.findMany({
+    where: { familyId },
+    include: { child: true },
+  });
+
+  return vinculos.map((vinculo) => vinculo.child);
+}

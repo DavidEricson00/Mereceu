@@ -14,3 +14,12 @@ export const joinFamilySchema = z.object({
 export const addChildToFamilySchema = z.object({
   childId: z.string().uuid('childId deve ser um UUID válido.'),
 });
+
+export const updateChildSchema = z
+  .object({
+    name: z.string().min(1).optional(),
+    photoUrl: z.string().url().optional(),
+  })
+  .refine((data) => data.name !== undefined || data.photoUrl !== undefined, {
+    message: 'Envie pelo menos um campo para atualizar.',
+  });
