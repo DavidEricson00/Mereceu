@@ -48,6 +48,7 @@ export async function createChild(data: {
   username: string;
   loginCode: string;
   photoUrl?: string;
+  recoveryEmail: string;
 }): Promise<Child> {
   return prisma.child.create({
     data,

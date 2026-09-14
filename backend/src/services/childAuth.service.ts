@@ -5,7 +5,7 @@ import {
   createChild,
   findChildByLoginCode,
   findChildByUsername,
-} from '@repositories/childAuth.repository.js';
+} from '@repositories/child.repository.js';
 import { generateLoginCode } from '@utils/loginCode.js';
 
 import { AUTH_ROLES } from '@/constants/auth.js';
@@ -55,6 +55,7 @@ export async function registerChild(data: RegisterChildInput) {
     name: data.name,
     username: data.username,
     loginCode,
+    recoveryEmail: data.recoveryEmail,
     ...(data.photoUrl !== undefined && {
       photoUrl: data.photoUrl,
     }),

@@ -17,6 +17,8 @@ export const registerChildSchema = z.object({
       'Username deve conter apenas letras, números e "_".',
     ),
 
+  recoveryEmail: z.string().trim().email('Email de recuperação inválido.'),
+
   photoUrl: z.string().url('URL da foto inválida.').optional(),
 });
 

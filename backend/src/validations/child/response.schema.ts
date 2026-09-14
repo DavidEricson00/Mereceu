@@ -10,6 +10,7 @@ export const childPublicSchema = z.object({
 
 export const childCreatedResponseSchema = childPublicSchema.extend({
   loginCode: z.string(),
+  recoveryEmail: z.string().email(),
 });
 
 export const loginChildResponseSchema = z.object({
