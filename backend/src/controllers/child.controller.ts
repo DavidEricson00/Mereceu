@@ -4,49 +4,20 @@ import { successResponse } from '@utils/api-response.js';
 import type { NextFunction, Request, Response } from 'express';
 
 import {
-  listChildrenInFamily,
-  getChildInFamily,
+  deleteChild,
+  findchildById,
+  updateChild,
 } from '../services/child.service.js';
 
-export async function listChildren(
-  req: Request<{ familyId: string }>,
+export async function getMe(
+  req: Request,
   res: Response,
   next: NextFunction,
 ) {
   try {
     const requesterId = req.user.id;
-    const { familyId } = req.params;
 
-    const children = await listChildrenInFamily(familyId, requesterId);
-
-    return res
-      .status(HTTP_STATUS.OK)
-      .json(
-        successResponse(
-          SUCCESS_CODES.FETCHED,
-          'Crianças listadas com sucesso.',
-          children,
-        ),
-      );
-  } catch (error) {
-    next(error);
-  }
-}
-
-export async function getChild(
-  req: Request<{ familyId: string; childId: string }>,
-  res: Response,
-  next: NextFunction,
-) {
-  try {
-    const requesterId = req.user.id;
-    const { familyId, childId } = req.params;
-
-    const child = await getChildInFamily(
-      familyId,
-      childId,
-      requesterId,
-    );
+    const child = await findchildById(requesterId);
 
     return res
       .status(HTTP_STATUS.OK)
@@ -55,6 +26,53 @@ export async function getChild(
           SUCCESS_CODES.FETCHED,
           'Criança encontrada.',
           child,
+        ),
+      );
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function updateMe(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const requesterId = req.user.id;
+
+    const child = await updateChild(requesterId, req.body);
+
+    return res
+      .status(HTTP_STATUS.OK)
+      .json(
+        successResponse(
+          SUCCESS_CODES.UPDATED,
+          'Criança atualizada com sucesso.',
+          child,
+        ),
+      );
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function deleteMe(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const requesterId = req.user.id;
+
+    await deleteChild(requesterId);
+
+    return res
+      .status(HTTP_STATUS.OK)
+      .json(
+        successResponse(
+          SUCCESS_CODES.DELETED,
+          'Criança deletada com sucesso.',
         ),
       );
   } catch (error) {
