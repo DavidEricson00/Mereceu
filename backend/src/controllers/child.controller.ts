@@ -5,33 +5,9 @@ import type { NextFunction, Request, Response } from 'express';
 
 import {
   deleteChild,
-  findchildById,
   updateChild,
 } from '../services/child.service.js';
 
-export async function getMe(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-) {
-  try {
-    const requesterId = req.user.id;
-
-    const child = await findchildById(requesterId);
-
-    return res
-      .status(HTTP_STATUS.OK)
-      .json(
-        successResponse(
-          SUCCESS_CODES.FETCHED,
-          'Criança encontrada.',
-          child,
-        ),
-      );
-  } catch (error) {
-    next(error);
-  }
-}
 
 export async function updateMe(
   req: Request,
