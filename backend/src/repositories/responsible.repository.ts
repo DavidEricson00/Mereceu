@@ -8,6 +8,15 @@ export type ResponsibleWithOutPassword = {
   createdAt: Date;
 };
 
+export type ResponsibleWithPassword = {
+  id: string;
+  name: string;
+  email: string;
+  password: string;
+  photoUrl: string | null;
+  createdAt: Date;
+};
+
 export type UpdateResponsibleData = {
   name?: string;
   email?: string;
@@ -46,5 +55,31 @@ export async function update(
 export async function remove(id: string): Promise<void> {
   await prisma.responsible.delete({
     where: { id },
+  });
+}
+
+export async function findResponsibleByIdWithPassword(
+  id: string,
+): Promise<ResponsibleWithPassword | null> {
+  return prisma.responsible.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      password: true,
+      photoUrl: true,
+      createdAt: true,
+    },
+  });
+}
+
+export async function updatePassword(
+  id: string,
+  password: string,
+): Promise<void> {
+  await prisma.responsible.update({
+    where: { id },
+    data: { password },
   });
 }
