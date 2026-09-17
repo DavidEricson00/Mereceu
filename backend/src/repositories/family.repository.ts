@@ -4,6 +4,7 @@ import type { AuthRole } from '@/constants/auth.js';
 import {
   FamilyRole,
 } from '@/generated/prisma/client.js';
+import type { UpdateFamilyInput } from '@/validations/family/update.schema.js';
 
 export type FamilyData = {
   id: string;
@@ -217,11 +218,113 @@ export async function findDetailsById(
   });
 }
 
+export async function findById(
+  familyId: string,
+): Promise<FamilyData | null> {
+  return prisma.family.findUnique({
+    where: {
+      id: familyId,
+    },
+    select: {
+      id: true,
+      name: true,
+      inviteCode: true,
+      createdAt: true,
+    },
+  });
+}
+
+export async function update(
+  familyId: string,
+  data: UpdateFamilyInput,
+): Promise<FamilyData | null> {
+  return prisma.family.update({
+    where: {
+      id: familyId,
+    },
+    data,
+    select: {
+      id: true,
+      name: true,
+      inviteCode: true,
+      createdAt: true,
+    },
+  });
+}
+
+export async function remove(
+  familyId: string,
+): Promise<void> {
+  await prisma.family.delete({
+    where: {
+      id: familyId,
+    },
+  });
+}
+
+export async function updadateInviteCode(
+  familyId: string,
+  newInviteCode: string,
+): Promise<FamilyData | null> {
+  return prisma.family.update({
+    where: {
+      id: familyId,
+    },
+    data: {
+      inviteCode: newInviteCode,
+    },
+    select: {
+      id: true,
+      name: true,
+      inviteCode: true,
+      createdAt: true,
+    },
+  });
+}
+
+export async function updateRole(
+  familyId: string,
+  responsibleId: string,
+  newRole: FamilyRole,
+): Promise<FamilyResponsibleData> {
+  return prisma.familyResponsible.update({
+    where: {
+      familyId_responsibleId: {
+        familyId,
+        responsibleId,
+      },
+    },
+    data: {
+      role: newRole,
+    },
+    select: {
+      id: true,
+      familyId: true,
+      responsibleId: true,
+      role: true,
+      createdAt: true,
+    },
+  });
+}
+
+export async function countAdministrators(
+  familyId: string,
+): Promise<number> {
+  return prisma.familyResponsible.count({
+    where: {
+      familyId,
+      role: FamilyRole.ADMINISTRADOR,
+    },
+  });
+}
+
 export async function findByInviteCode(
   inviteCode: string,
 ): Promise<FamilyData | null> {
   return prisma.family.findUnique({
-    where: { inviteCode },
+    where: {
+      inviteCode,
+    },
     select: {
       id: true,
       name: true,
@@ -252,7 +355,7 @@ export async function findResponsibleLink(
   });
 }
 
-export async function addResponsibleToFamily(
+export async function addResponsible(
   familyId: string,
   responsibleId: string,
   role: FamilyRole = FamilyRole.RESPONSAVEL,
@@ -273,7 +376,7 @@ export async function addResponsibleToFamily(
   });
 }
 
-export async function removeResponsibleFromFamily(
+export async function removeResponsible(
   familyId: string,
   responsibleId: string,
 ): Promise<void> {
@@ -308,7 +411,7 @@ export async function findChildLink(
   });
 }
 
-export async function addChildToFamily(
+export async function addChild(
   familyId: string,
   childId: string,
 ): Promise<FamilyChildData> {

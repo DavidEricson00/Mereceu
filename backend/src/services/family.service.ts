@@ -2,13 +2,18 @@ import {
   create,
   findByInviteCode,
   findResponsibleLink,
-  addResponsibleToFamily,
-  removeResponsibleFromFamily as removeResponsibleLink,
-  addChildToFamily as addChildLink,
-  removeChildFromFamily as removeChildLink,
+  addResponsible,
+  addChild,
+  removeResponsible,
   findChildLink,
   findAllByUserId,
   findDetailsById,
+  findById,
+  update,
+  remove,
+  updadateInviteCode,
+  updateRole,
+  countAdministrators,
 } from '../repositories/family.repository.js';
 
 import { AUTH_ROLES, type AuthRole } from '@/constants/auth.js';
@@ -25,9 +30,12 @@ import {
   familyCreatedResponseSchema,
   familyDetailsPublicSchema,
   familyDetailsSchema,
+  familyPublicSchema,
   familySummaryAdminSchema,
   familySummarySchema,
 } from '@/validations/family/response.schema.js';
+import type { UpdateRoleInput } from '@/validations/family/update-role.schema.js';
+import type { UpdateFamilyInput } from '@/validations/family/update.schema.js';
 
 async function generateUniqueInviteCode(): Promise<string> {
   const MAX_ATTEMPTS = 10;
@@ -49,6 +57,20 @@ async function generateUniqueInviteCode(): Promise<string> {
   );
 }
 
+async function findFamilyOrFail(familyId: string) {
+  const family = await findById(familyId);
+
+  if (!family) {
+    throw new AppError(
+      HTTP_STATUS.NOT_FOUND,
+      ERROR_CODES.RESOURCE_NOT_FOUND,
+      'Família não encontrada.',
+    );
+  }
+
+  return family;
+}
+
 async function validateResponsibleAccess(
   familyId: string,
   responsibleId: string,
@@ -63,6 +85,26 @@ async function validateResponsibleAccess(
       HTTP_STATUS.FORBIDDEN,
       ERROR_CODES.FORBIDDEN,
       'Você não faz parte dessa família.',
+    );
+  }
+
+  return responsibleLink;
+}
+
+async function validateAdminAccess(
+  familyId: string,
+  responsibleId: string,
+) {
+  const responsibleLink = await validateResponsibleAccess(
+    familyId,
+    responsibleId,
+  );
+
+  if (responsibleLink.role !== FamilyRole.ADMINISTRADOR) {
+    throw new AppError(
+      HTTP_STATUS.FORBIDDEN,
+      ERROR_CODES.FORBIDDEN,
+      'Apenas administradores podem realizar essa operação.',
     );
   }
 
@@ -151,6 +193,22 @@ async function validateUserAccess(
   );
 }
 
+async function validateFamilyHasAnotherAdministrator(
+  familyId: string,
+) {
+  const administratorCount = await countAdministrators(
+    familyId,
+  );
+
+  if (administratorCount <= 1) {
+    throw new AppError(
+      HTTP_STATUS.CONFLICT,
+      ERROR_CODES.CONFLICT,
+      'A família precisa ter pelo menos um administrador.',
+    );
+  }
+}
+
 async function joinResponsibleToFamily(
   familyId: string,
   responsibleId: string,
@@ -160,7 +218,7 @@ async function joinResponsibleToFamily(
     responsibleId,
   );
 
-  return addResponsibleToFamily(
+  return addResponsible(
     familyId,
     responsibleId,
     FamilyRole.RESPONSAVEL,
@@ -176,7 +234,7 @@ async function joinChildToFamily(
     childId,
   );
 
-  return addChildLink(
+  return addChild(
     familyId,
     childId,
   );
@@ -193,7 +251,7 @@ export async function createFamily(
     inviteCode,
   });
 
-  const responsibleLink = await addResponsibleToFamily(
+  const responsibleLink = await addResponsible(
     family.id,
     responsibleId,
     FamilyRole.ADMINISTRADOR,
@@ -345,25 +403,153 @@ export async function joinFamilyByInviteCode(
   return family;
 }
 
+export async function updateFamily(
+  data: UpdateFamilyInput,
+  familyId: string,
+  userId: string,
+) {
+  const family = await findFamilyOrFail(familyId);
+
+  await validateAdminAccess(
+    family.id,
+    userId,
+  );
+
+  const updatedFamily = await update(
+    familyId,
+    data,
+  );
+
+  return familySummaryAdminSchema.parse(updatedFamily);
+}
+
+export async function deleteFamily(
+  familyId: string,
+  userId: string,
+) {
+  const family = await findFamilyOrFail(familyId);
+
+  await validateAdminAccess(
+    family.id,
+    userId,
+  );
+
+  await remove(familyId);
+}
+
+export async function regenerateFamilyInviteCode(
+  familyId: string,
+  userId: string,
+) {
+  const family = await findFamilyOrFail(familyId);
+
+  await validateAdminAccess(
+    family.id,
+    userId,
+  );
+
+  const newInviteCode = await generateUniqueInviteCode();
+
+  const updatedFamily = await updadateInviteCode(
+    familyId,
+    newInviteCode,
+  );
+
+  return familySummaryAdminSchema.parse(updatedFamily);
+}
+
+export async function updateResponsibleRole(
+  familyId: string,
+  responsibleIdToUpdate: string,
+  requesterId: string,
+  data: UpdateRoleInput,
+) {
+  const family = await findFamilyOrFail(familyId);
+
+  await validateAdminAccess(
+    family.id,
+    requesterId,
+  );
+
+  const responsibleLink = await validateResponsibleAccess(
+    family.id,
+    responsibleIdToUpdate,
+  );
+
+  if (responsibleLink.role === data.newRole) {
+    throw new AppError(
+      HTTP_STATUS.CONFLICT,
+      ERROR_CODES.CONFLICT,
+      'O responsável já possui essa função.',
+    );
+  }
+
+  if (
+    responsibleLink.role === FamilyRole.ADMINISTRADOR &&
+    data.newRole === FamilyRole.RESPONSAVEL
+  ) {
+    await validateFamilyHasAnotherAdministrator(
+      family.id,
+    );
+  }
+
+  return updateRole(
+    family.id,
+    responsibleIdToUpdate,
+    data.newRole,
+  );
+}
+
+export async function removeResponsibleFromFamily(
+  familyId: string,
+  responsibleIdToRemove: string,
+  requesterId: string,
+) {
+  const family = await findFamilyOrFail(familyId);
+
+  await validateAdminAccess(
+    family.id,
+    requesterId,
+  );
+
+  if (responsibleIdToRemove === requesterId) {
+    throw new AppError(
+      HTTP_STATUS.FORBIDDEN,
+      ERROR_CODES.FORBIDDEN,
+      'Você não pode remover a si mesmo por essa operação.',
+    );
+  }
+
+  const responsibleLink = await validateResponsibleAccess(
+    family.id,
+    responsibleIdToRemove,
+  );
+
+  if (
+    responsibleLink.role === FamilyRole.ADMINISTRADOR
+  ) {
+    await validateFamilyHasAnotherAdministrator(
+      family.id,
+    );
+  }
+
+  await removeResponsible(
+    family.id,
+    responsibleIdToRemove,
+  );
+}
+
 // export async function removeResponsibleFromFamily(
 //   familyId: string,
 //   responsibleIdToRemove: string,
 //   requesterId: string,
 // ) {
-//   const requesterLink = await validateResponsibleAccess(
+//   await findFamilyOrFail(familyId);
+
+//   await validateAdminAccess(
 //     familyId,
 //     requesterId,
 //   );
-
-//   if (
-//     requesterLink.role !== FamilyRole.ADMINISTRADOR
-//   ) {
-//     throw new AppError(
-//       HTTP_STATUS.FORBIDDEN,
-//       ERROR_CODES.FORBIDDEN,
-//       'Apenas administradores podem remover responsáveis.',
-//     );
-//   }
 
 //   const responsibleLink = await validateResponsibleAccess(
 //     familyId,
@@ -391,20 +577,12 @@ export async function joinFamilyByInviteCode(
 //   childId: string,
 //   requesterId: string,
 // ) {
-//   const requesterLink = await validateResponsibleAccess(
+//   await findFamilyOrFail(familyId);
+
+//   await validateAdminAccess(
 //     familyId,
 //     requesterId,
 //   );
-
-//   if (
-//     requesterLink.role !== FamilyRole.ADMINISTRADOR
-//   ) {
-//     throw new AppError(
-//       HTTP_STATUS.FORBIDDEN,
-//       ERROR_CODES.FORBIDDEN,
-//       'Apenas administradores podem adicionar crianças.',
-//     );
-//   }
 
 //   const child = await findChildById(childId);
 
@@ -432,20 +610,12 @@ export async function joinFamilyByInviteCode(
 //   childId: string,
 //   requesterId: string,
 // ) {
-//   const requesterLink = await validateResponsibleAccess(
+//   await findFamilyOrFail(familyId);
+
+//   await validateAdminAccess(
 //     familyId,
 //     requesterId,
 //   );
-
-//   if (
-//     requesterLink.role !== FamilyRole.ADMINISTRADOR
-//   ) {
-//     throw new AppError(
-//       HTTP_STATUS.FORBIDDEN,
-//       ERROR_CODES.FORBIDDEN,
-//       'Apenas administradores podem remover crianças.',
-//     );
-//   }
 
 //   await validateChildInFamily(
 //     familyId,
