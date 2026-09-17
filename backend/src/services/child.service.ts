@@ -1,92 +1,46 @@
 import {
-  findById as findChildById,
-  listByFamily,
+  findById,
+  remove,
+  update,
 } from '../repositories/child.repository.js';
-import {
-  findResponsibleLink,
-  findChildLink,
-} from '../repositories/family.repository.js';
 
 import { ERROR_CODES } from '@/constants/error-codes.js';
 import { HTTP_STATUS } from '@/constants/http-status.js';
 import { AppError } from '@/errors/app-error.js';
+import { removeUndefined } from '@/utils/remove-undefined.js';
+import type { UpdateChildInput } from '@/validations/child/update.schema.js';
 
-async function validateResponsibleAccess(
-  familyId: string,
-  responsibleId: string,
-) {
-  const responsibleLink = await findResponsibleLink(
-    familyId,
-    responsibleId,
-  );
-
-  if (!responsibleLink) {
-    throw new AppError(
-      HTTP_STATUS.FORBIDDEN,
-      ERROR_CODES.FORBIDDEN,
-      'Você não faz parte dessa família.',
-    );
-  }
-
-  return responsibleLink;
-}
-
-async function validateChildInFamily(
-  familyId: string,
-  childId: string,
-) {
-  const childLink = await findChildLink(
-    familyId,
-    childId,
-  );
-
-  if (!childLink) {
-    throw new AppError(
-      HTTP_STATUS.NOT_FOUND,
-      ERROR_CODES.RESOURCE_NOT_FOUND,
-      'Essa criança não pertence a essa família.',
-    );
-  }
-
-  return childLink;
-}
-
-export async function listChildrenInFamily(
-  familyId: string,
-  requesterId: string,
-) {
-  await validateResponsibleAccess(
-    familyId,
-    requesterId,
-  );
-
-  return listByFamily(familyId);
-}
-
-export async function getChildInFamily(
-  familyId: string,
-  childId: string,
-  requesterId: string,
-) {
-  await validateResponsibleAccess(
-    familyId,
-    requesterId,
-  );
-
-  await validateChildInFamily(
-    familyId,
-    childId,
-  );
-
-  const child = await findChildById(childId);
+async function findchildOrFail(id: string) {
+  const child = await findById(id);
 
   if (!child) {
     throw new AppError(
       HTTP_STATUS.NOT_FOUND,
-      ERROR_CODES.RESOURCE_NOT_FOUND,
+      ERROR_CODES.NOT_FOUND,
       'Criança não encontrada.',
     );
   }
 
   return child;
+}
+
+export async function findchildById(id: string) {
+  const child = await findchildOrFail(id);
+
+  return child;
+};
+
+export async function updateChild(
+  id: string,
+  data: UpdateChildInput,
+) {
+  await findchildOrFail(id);
+
+  return update(id, removeUndefined(data));
+}
+
+export async function deleteChild(id: string) {
+  await findchildOrFail(id);
+
+  return remove(id);
 }
