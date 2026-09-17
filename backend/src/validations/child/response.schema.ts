@@ -1,25 +1,18 @@
 import { z } from 'zod';
 
-export const childPublicSchema = z.object({
+export const familyPublicSchema = z.object({
   id: z.string().uuid(),
   name: z.string(),
-  username: z.string(),
-  photoUrl: z.string().url().nullable(),
+  inviteCode: z.string(),
   createdAt: z.coerce.date(),
 });
 
-export const childCreatedResponseSchema = childPublicSchema.extend({
-  loginCode: z.string(),
-  recoveryEmail: z.string().email(),
+export const familyCreatedResponseSchema = familyPublicSchema.extend({
+  role: z.enum(['ADMINISTRADOR', 'RESPONSAVEL']),
 });
 
-export const loginChildResponseSchema = z.object({
-  accessToken: z.string(),
-  user: childPublicSchema,
-});
+export type FamilyPublic = z.infer<typeof familyPublicSchema>;
 
-export type ChildPublic = z.infer<typeof childPublicSchema>;
-
-export type ChildCreatedResponse = z.infer<typeof childCreatedResponseSchema>;
-
-export type LoginChildResponse = z.infer<typeof loginChildResponseSchema>;
+export type FamilyCreatedResponse = z.infer<
+  typeof familyCreatedResponseSchema
+>;
