@@ -8,6 +8,7 @@ import {
 import bcrypt from 'bcrypt';
 
 import { AUTH_ROLES } from '@/constants/auth.js';
+import { BCRYPT_SALT_ROUNDS } from '@/constants/security.js';
 import { generateAccessToken } from '@/utils/jwt.js';
 import { sanitizeResponsible } from '@/utils/sanitize-responsible.js';
 import type { LoginResponsibleInput } from '@/validations/responsible/login.schema.js';
@@ -28,7 +29,7 @@ export async function registerResponsible(data: RegisterResponsibleInput) {
     );
   }
 
-  const passwordHash = await bcrypt.hash(data.password, 10);
+  const passwordHash = await bcrypt.hash(data.password, BCRYPT_SALT_ROUNDS);
 
   const responsible = await create({
     name: data.name,
