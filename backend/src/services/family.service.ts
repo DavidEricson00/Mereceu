@@ -1,7 +1,7 @@
 import { findById as findChildById } from '../repositories/child.repository.js';
 import {
   create,
-  findFamilyByInviteCode,
+  findByInviteCode,
   findResponsibleLink,
   addResponsibleToFamily,
   removeResponsibleFromFamily as removeResponsibleLink,
@@ -13,7 +13,10 @@ import {
 import { ERROR_CODES } from '@/constants/error-codes.js';
 import { HTTP_STATUS } from '@/constants/http-status.js';
 import { AppError } from '@/errors/app-error.js';
+import { FamilyRole } from '@/generated/prisma/browser.js';
 import { generateInviteCode } from '@/utils/familyCode.js';
+import type { CreateFamilyInput } from '@/validations/family/create.schema.js';
+import { familyCreatedResponseSchema } from '@/validations/family/response.schema.js';
 
 async function generateUniqueInviteCode(): Promise<string> {
   const MAX_ATTEMPTS = 10;
@@ -21,7 +24,7 @@ async function generateUniqueInviteCode(): Promise<string> {
   for (let i = 0; i < MAX_ATTEMPTS; i++) {
     const code = generateInviteCode();
 
-    const existingFamily = await findFamilyByInviteCode(code);
+    const existingFamily = await findByInviteCode(code);
 
     if (!existingFamily) {
       return code;
@@ -112,7 +115,7 @@ async function validateChildNotInFamily(
 }
 
 export async function createFamily(
-  data: { name: string },
+  data: CreateFamilyInput,
   responsibleId: string,
 ) {
   const inviteCode = await generateUniqueInviteCode();
@@ -122,19 +125,23 @@ export async function createFamily(
     inviteCode,
   });
 
-  await addResponsibleToFamily(
+  const responsibleLink = await addResponsibleToFamily(
     family.id,
     responsibleId,
+    FamilyRole.ADMINISTRADOR,
   );
 
-  return family;
+  return familyCreatedResponseSchema.parse({
+    ...family,
+    role: responsibleLink.role,
+  });
 }
 
 export async function joinFamilyByInviteCode(
   inviteCode: string,
   responsibleId: string,
 ) {
-  const family = await findFamilyByInviteCode(inviteCode);
+  const family = await findByInviteCode(inviteCode);
 
   if (!family) {
     throw new AppError(
