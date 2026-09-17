@@ -1,40 +1,83 @@
 import prisma from '@config/prisma.js';
 
-import type {
-  Family,
-  FamilyResponsible,
-  FamilyChild,
+import {
+  FamilyRole,
 } from '@/generated/prisma/client.js';
 
-export async function create(data: {
+export type FamilyData = {
+  id: string;
   name: string;
   inviteCode: string;
-}): Promise<Family> {
+  createdAt: Date;
+};
+
+export type CreateFamilyData = {
+  name: string;
+  inviteCode: string;
+};
+
+export type FamilyResponsibleData = {
+  id: string;
+  familyId: string;
+  responsibleId: string;
+  role: 'ADMINISTRADOR' | 'RESPONSAVEL';
+  createdAt: Date;
+};
+
+export type FamilyChildData = {
+  id: string;
+  familyId: string;
+  childId: string;
+  points: number;
+  createdAt: Date;
+};
+
+export async function create(
+  data: CreateFamilyData,
+): Promise<FamilyData> {
   return prisma.family.create({
     data,
+    select: {
+      id: true,
+      name: true,
+      inviteCode: true,
+      createdAt: true,
+    },
   });
 }
 
 export async function findById(
   id: string,
-): Promise<Family | null> {
+): Promise<FamilyData | null> {
   return prisma.family.findUnique({
     where: { id },
+    select: {
+      id: true,
+      name: true,
+      inviteCode: true,
+      createdAt: true,
+    },
   });
 }
 
-export async function findFamilyByInviteCode(
+export async function findByInviteCode(
   inviteCode: string,
-): Promise<Family | null> {
+): Promise<FamilyData | null> {
   return prisma.family.findUnique({
     where: { inviteCode },
+    select: {
+      id: true,
+      name: true,
+      inviteCode: true,
+      createdAt: true,
+    },
   });
 }
 
 export async function findResponsibleLink(
   familyId: string,
   responsibleId: string,
-): Promise<FamilyResponsible | null> {
+): Promise<FamilyResponsibleData | null> {
   return prisma.familyResponsible.findUnique({
     where: {
       familyId_responsibleId: {
@@ -42,17 +85,33 @@ export async function findResponsibleLink(
         responsibleId,
       },
     },
+    select: {
+      id: true,
+      familyId: true,
+      responsibleId: true,
+      role: true,
+      createdAt: true,
+    },
   });
 }
 
 export async function addResponsibleToFamily(
   familyId: string,
   responsibleId: string,
-): Promise<FamilyResponsible> {
+  role: FamilyRole = FamilyRole.RESPONSAVEL,
+): Promise<FamilyResponsibleData> {
   return prisma.familyResponsible.create({
     data: {
       familyId,
       responsibleId,
+      role,
+    },
+    select: {
+      id: true,
+      familyId: true,
+      responsibleId: true,
+      role: true,
+      createdAt: true,
     },
   });
 }
@@ -71,14 +130,42 @@ export async function removeResponsibleFromFamily(
   });
 }
 
+export async function findChildLink(
+  familyId: string,
+  childId: string,
+): Promise<FamilyChildData | null> {
+  return prisma.familyChild.findUnique({
+    where: {
+      familyId_childId: {
+        familyId,
+        childId,
+      },
+    },
+    select: {
+      id: true,
+      familyId: true,
+      childId: true,
+      points: true,
+      createdAt: true,
+    },
+  });
+}
+
 export async function addChildToFamily(
   familyId: string,
   childId: string,
-): Promise<FamilyChild> {
+): Promise<FamilyChildData> {
   return prisma.familyChild.create({
     data: {
       familyId,
       childId,
+    },
+    select: {
+      id: true,
+      familyId: true,
+      childId: true,
+      points: true,
+      createdAt: true,
     },
   });
 }
@@ -88,20 +175,6 @@ export async function removeChildFromFamily(
   childId: string,
 ): Promise<void> {
   await prisma.familyChild.delete({
-    where: {
-      familyId_childId: {
-        familyId,
-        childId,
-      },
-    },
-  });
-}
-
-export async function findChildLink(
-  familyId: string,
-  childId: string,
-): Promise<FamilyChild | null> {
-  return prisma.familyChild.findUnique({
     where: {
       familyId_childId: {
         familyId,
