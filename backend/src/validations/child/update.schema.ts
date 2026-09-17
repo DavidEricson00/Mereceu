@@ -26,11 +26,6 @@ export const updateChildSchema = z
       .email('Email de recuperação inválido.')
       .optional(),
 
-    photoUrl: z
-      .string()
-      .url('URL da foto inválida.')
-      .nullable()
-      .optional(),
   })
   .refine(
     (data) => Object.keys(data).length > 0,

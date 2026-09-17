@@ -13,7 +13,6 @@ export type ChildWithLoginCode = {
 export type UpdateChildData = {
   name?: string;
   username?: string;
-  photoUrl?: string | null;
   recoveryEmail?: string;
 };
 
@@ -98,6 +97,25 @@ export async function findByLoginCode(
 ): Promise<ChildWithLoginCode | null> {
   return prisma.child.findUnique({
     where: { loginCode },
+    select: {
+      id: true,
+      name: true,
+      username: true,
+      loginCode: true,
+      photoUrl: true,
+      createdAt: true,
+      recoveryEmail: true,
+    },
+  });
+}
+
+export async function updateLoginCode(
+  id: string,
+  newLoginCode: string,
+): Promise<ChildWithLoginCode> {
+  return prisma.child.update({
+    where: { id },
+    data: { loginCode: newLoginCode },
     select: {
       id: true,
       name: true,

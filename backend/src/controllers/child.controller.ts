@@ -5,6 +5,7 @@ import type { NextFunction, Request, Response } from 'express';
 
 import {
   deleteChild,
+  regenerateChildLoginCode,
   updateChild,
 } from '../services/child.service.js';
 
@@ -49,6 +50,30 @@ export async function deleteMe(
         successResponse(
           SUCCESS_CODES.DELETED,
           'Criança deletada com sucesso.',
+        ),
+      );
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function regenerateMyLoginCode(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const requesterId = req.user.id;
+
+    const newLoginCode = await regenerateChildLoginCode(requesterId);
+
+    return res
+      .status(HTTP_STATUS.OK)
+      .json(
+        successResponse(
+          SUCCESS_CODES.UPDATED,
+          'Código de acesso regenerado com sucesso.',
+          { loginCode: newLoginCode },
         ),
       );
   } catch (error) {
