@@ -47,7 +47,6 @@ export const rewardRedemptionStatusSchema = z.enum([
 export const familyPublicSchema = z.object({
   id: z.string().uuid(),
   name: z.string(),
-  inviteCode: z.string(),
   createdAt: z.coerce.date(),
 });
 
@@ -62,10 +61,13 @@ export const familySummaryAdminSchema =
     inviteCode: z.string(),
   });
 
-export const familyCreatedResponseSchema =
-  familyPublicSchema.extend({
-    role: familyRoleSchema,
-  });
+export const familyCreatedResponseSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string(),
+  inviteCode: z.string(),
+  createdAt: z.coerce.date(),
+  role: familyRoleSchema,
+});
 
 export const familyChildResponseSchema = z.object({
   id: z.string().uuid(),
