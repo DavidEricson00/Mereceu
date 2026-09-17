@@ -1,5 +1,6 @@
 import {
   findById,
+  findByUsername,
   remove,
   update,
 } from '../repositories/child.repository.js';
@@ -35,6 +36,18 @@ export async function updateChild(
   data: UpdateChildInput,
 ) {
   await findchildOrFail(id);
+
+  if (data.username !== undefined) {
+    const existingChild = await findByUsername(data.username);
+
+    if (existingChild && existingChild.id !== id) {
+      throw new AppError(
+        HTTP_STATUS.CONFLICT,
+        ERROR_CODES.INVALID_INPUT,
+        'Nome de usuário já está em uso.',
+      );
+    }
+  }
 
   return update(id, removeUndefined(data));
 }
