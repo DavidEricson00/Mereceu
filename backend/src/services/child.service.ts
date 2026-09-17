@@ -68,9 +68,9 @@ export async function updateChild(
     }
   }
 
-  const child = await update(id, removeUndefined(data));
+  const updatedChild = await update(id, removeUndefined(data));
 
-  return childPublicSchema.parse(child);
+  return childPublicSchema.parse(updatedChild);
 }
 
 export async function deleteChild(id: string) {

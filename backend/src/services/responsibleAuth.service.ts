@@ -2,8 +2,8 @@ import { ERROR_CODES } from '@constants/error-codes.js';
 import { HTTP_STATUS } from '@constants/http-status.js';
 import { AppError } from '@errors/app-error.js';
 import {
-  createResponsible,
-  findResponsibleByEmail,
+  create,
+  findByEmail,
 } from '@repositories/responsibleAuth.repository.js';
 import bcrypt from 'bcrypt';
 
@@ -18,7 +18,7 @@ import {
 } from '@/validations/responsible/response.schema.js';
 
 export async function registerResponsible(data: RegisterResponsibleInput) {
-  const responsibleExist = await findResponsibleByEmail(data.email);
+  const responsibleExist = await findByEmail(data.email);
 
   if (responsibleExist) {
     throw new AppError(
@@ -30,7 +30,7 @@ export async function registerResponsible(data: RegisterResponsibleInput) {
 
   const passwordHash = await bcrypt.hash(data.password, 10);
 
-  const responsible = await createResponsible({
+  const responsible = await create({
     name: data.name,
     email: data.email,
     password: passwordHash,
@@ -39,11 +39,11 @@ export async function registerResponsible(data: RegisterResponsibleInput) {
     }),
   });
 
-  return responsiblePublicSchema.parse(sanitizeResponsible(responsible));
+  return responsiblePublicSchema.parse(responsible);
 }
 
 export async function loginResponsible(data: LoginResponsibleInput) {
-  const responsible = await findResponsibleByEmail(data.email);
+  const responsible = await findByEmail(data.email);
 
   if (!responsible) {
     throw new AppError(
