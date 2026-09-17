@@ -1,5 +1,6 @@
 import prisma from '@config/prisma.js';
 
+import type { AuthRole } from '@/constants/auth.js';
 import {
   FamilyRole,
 } from '@/generated/prisma/client.js';
@@ -32,6 +33,66 @@ export type FamilyChildData = {
   createdAt: Date;
 };
 
+export type FamilySummary = {
+  id: string;
+  name: string;
+  inviteCode: string;
+  createdAt: Date;
+};
+
+export type FamilyDetails = {
+  id: string;
+  name: string;
+  inviteCode: string;
+  createdAt: Date;
+  children: {
+    id: string;
+    childId: string;
+    points: number;
+    createdAt: Date;
+    child: {
+      id: string;
+      name: string;
+      username: string;
+      photoUrl: string | null;
+    };
+  }[];
+  responsibles: {
+    id: string;
+    responsibleId: string;
+    role: FamilyRole;
+    createdAt: Date;
+    responsible: {
+      id: string;
+      name: string;
+      photoUrl: string | null;
+    };
+  }[];
+  tasks: {
+    id: string;
+    title: string;
+    description: string | null;
+    category: string;
+    points: number;
+    dueDate: Date | null;
+    requiredProof: boolean;
+    status: string;
+    createdAt: Date;
+  }[];
+  rewards: {
+    id: string;
+    name: string;
+    description: string | null;
+    type: string;
+    costPoints: number;
+    redemptionLimit: number | null;
+    redeemedQuantity: number;
+    imageUrl: string | null;
+    active: boolean;
+    createdAt: Date;
+  }[];
+};
+
 export async function create(
   data: CreateFamilyData,
 ): Promise<FamilyData> {
@@ -46,16 +107,112 @@ export async function create(
   });
 }
 
-export async function findById(
-  id: string,
-): Promise<FamilyData | null> {
-  return prisma.family.findUnique({
-    where: { id },
+export async function findAllByUserId(
+  userId: string,
+  userRole: AuthRole,
+): Promise<FamilySummary[]> {
+  const where =
+    userRole === 'RESPONSIBLE'
+      ? {
+        responsibles: {
+          some: {
+            responsibleId: userId,
+          },
+        },
+      }
+      : {
+        children: {
+          some: {
+            childId: userId,
+          },
+        },
+      };
+
+  return prisma.family.findMany({
+    where,
     select: {
       id: true,
       name: true,
       inviteCode: true,
       createdAt: true,
+    },
+  });
+}
+
+export async function findDetailsById(
+  familyId: string,
+): Promise<FamilyDetails | null> {
+  return prisma.family.findUnique({
+    where: {
+      id: familyId,
+    },
+    select: {
+      id: true,
+      name: true,
+      inviteCode: true,
+      createdAt: true,
+
+      children: {
+        select: {
+          id: true,
+          childId: true,
+          points: true,
+          createdAt: true,
+          child: {
+            select: {
+              id: true,
+              name: true,
+              username: true,
+              photoUrl: true,
+            },
+          },
+        },
+      },
+
+      responsibles: {
+        select: {
+          id: true,
+          responsibleId: true,
+          role: true,
+          createdAt: true,
+          responsible: {
+            select: {
+              id: true,
+              name: true,
+              photoUrl: true,
+            },
+          },
+        },
+      },
+
+      tasks: {
+        select: {
+          id: true,
+          title: true,
+          description: true,
+          category: true,
+          points: true,
+          dueDate: true,
+          requiredProof: true,
+          status: true,
+          createdAt: true,
+        },
+      },
+
+      rewards: {
+        select: {
+          id: true,
+          name: true,
+          description: true,
+          type: true,
+          costPoints: true,
+          redemptionLimit: true,
+          redeemedQuantity: true,
+          imageUrl: true,
+          active: true,
+          createdAt: true,
+        },
+      },
     },
   });
 }
