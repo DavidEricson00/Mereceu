@@ -1,17 +1,82 @@
 import prisma from '@config/prisma.js';
 
-import type { Child } from '@/generated/prisma/client.js';
-
 export type ChildWithLoginCode = {
   id: string;
   name: string;
   username: string;
   loginCode: string;
-  photoUrl: string | null;
+  photoUrl?: string | null;
   createdAt: Date;
+  recoveryEmail: string;
 };
 
-export async function findChildByUsername(
+export type UpdateChildData = {
+  name?: string;
+  username?: string;
+  photoUrl?: string | null;
+  recoveryEmail?: string;
+};
+
+export type ChildWithOutLoginCode = {
+  id: string;
+  name: string;
+  username: string;
+  photoUrl?: string | null;
+  createdAt: Date;
+  recoveryEmail: string;
+};
+
+export async function findById(id: string): Promise<ChildWithOutLoginCode | null> {
+  return prisma.child.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      name: true,
+      username: true,
+      photoUrl: true,
+      createdAt: true,
+      recoveryEmail: true,
+    },
+  });
+}
+
+export async function create(data: {
+  name: string;
+  username: string;
+  loginCode: string;
+  photoUrl?: string;
+  recoveryEmail: string;
+}): Promise<ChildWithLoginCode> {
+  return prisma.child.create({
+    data,
+  });
+}
+
+export async function update(
+  id: string,
+  data: UpdateChildData,
+): Promise<ChildWithOutLoginCode> {
+  return prisma.child.update({
+    where: { id },
+    data,
+    select: {
+      id: true,
+      name: true,
+      username: true,
+      photoUrl: true,
+      createdAt: true,
+      recoveryEmail: true,
+    },
+  });
+}
+
+export async function remove(id: string): Promise<void> {
+  await prisma.child.delete({
+    where: { id },
+  });
+}
+
+export async function findByUsername(
   username: string,
 ): Promise<ChildWithLoginCode | null> {
   return prisma.child.findUnique({
@@ -23,11 +88,12 @@ export async function findChildByUsername(
       loginCode: true,
       photoUrl: true,
       createdAt: true,
+      recoveryEmail: true,
     },
   });
 }
 
-export async function findChildByLoginCode(
+export async function findByLoginCode(
   loginCode: string,
 ): Promise<ChildWithLoginCode | null> {
   return prisma.child.findUnique({
@@ -39,37 +105,7 @@ export async function findChildByLoginCode(
       loginCode: true,
       photoUrl: true,
       createdAt: true,
+      recoveryEmail: true,
     },
   });
-}
-
-export async function createChild(data: {
-  name: string;
-  username: string;
-  loginCode: string;
-  photoUrl?: string;
-  recoveryEmail: string;
-}): Promise<Child> {
-  return prisma.child.create({
-    data,
-  });
-}
-
-export async function findById(id: string): Promise<Child | null> {
-  return prisma.child.findUnique({
-    where: { id },
-  });
-}
-
-export async function listByFamily(
-  familyId: string,
-) {
-  const links = await prisma.familyChild.findMany({
-    where: { familyId },
-    include: {
-      child: true,
-    },
-  });
-
-  return links.map((link) => link.child);
 }
