@@ -23,6 +23,7 @@ import { AppError } from '@/errors/app-error.js';
 import { FamilyRole } from '@/generated/prisma/browser.js';
 import { findById as findChildById } from '@/repositories/child.repository.js';
 import { generateInviteCode } from '@/utils/familyCode.js';
+import type { AddChildFamilyInput } from '@/validations/family/add-child.schema.js';
 import type { CreateFamilyInput } from '@/validations/family/create.schema.js';
 import type { FamilyIdParams } from '@/validations/family/family-params.schema.js';
 import type { JoinFamilyInput } from '@/validations/family/join.schema.js';
@@ -36,6 +37,7 @@ import {
 } from '@/validations/family/response.schema.js';
 import type { UpdateRoleInput } from '@/validations/family/update-role.schema.js';
 import type { UpdateFamilyInput } from '@/validations/family/update.schema.js';
+import { parse } from 'node:path';
 
 async function generateUniqueInviteCode(): Promise<string> {
   const MAX_ATTEMPTS = 10;
@@ -539,38 +541,37 @@ export async function removeResponsibleFromFamily(
   );
 }
 
-// export async function removeResponsibleFromFamily(
-//   familyId: string,
-//   responsibleIdToRemove: string,
-//   requesterId: string,
-// ) {
-//   await findFamilyOrFail(familyId);
+export async function addChildToFamily(
+  data: AddChildFamilyInput,
+  familyId: string,
+  userId: string,
+) {
+  const family = await findFamilyOrFail(familyId);
 
-//   await validateAdminAccess(
-//     familyId,
-//     requesterId,
-//   );
+  await validateAdminAccess(
+    family.id,
+    userId,
+  );
 
-//   const responsibleLink = await validateResponsibleAccess(
-//     familyId,
-//     responsibleIdToRemove,
-//   );
+  const child = await findChildById(data.username);
 
-//   if (
-//     responsibleLink.role === FamilyRole.ADMINISTRADOR
-//   ) {
-//     throw new AppError(
-//       HTTP_STATUS.FORBIDDEN,
-//       ERROR_CODES.FORBIDDEN,
-//       'Administradores não podem ser removidos por essa operação.',
-//     );
-//   }
+  if (!child) {
+    throw new AppError(
+      HTTP_STATUS.NOT_FOUND,
+      ERROR_CODES.RESOURCE_NOT_FOUND,
+      'Criança não encontrada.',
+    );
+  }
 
-//   await removeResponsibleLink(
-//     familyId,
-//     responsibleIdToRemove,
-//   );
-// }
+  await validateChildNotInFamily(
+    family.id,
+    child.id,
+  );
+
+  const addedChild = await addChild( family.id, child.id);
+
+  return parsedChildLink(addedChild, child);
+}
 
 // export async function addChildToFamily(
 //   familyId: string,
