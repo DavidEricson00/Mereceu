@@ -430,7 +430,7 @@ export async function addChild(
   });
 }
 
-export async function removeChildFromFamily(
+export async function removeChild(
   familyId: string,
   childId: string,
 ): Promise<void> {

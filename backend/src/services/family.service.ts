@@ -14,6 +14,7 @@ import {
   updadateInviteCode,
   updateRole,
   countAdministrators,
+  removeChild,
 } from '../repositories/family.repository.js';
 
 import { AUTH_ROLES, type AuthRole } from '@/constants/auth.js';
@@ -21,12 +22,13 @@ import { ERROR_CODES } from '@/constants/error-codes.js';
 import { HTTP_STATUS } from '@/constants/http-status.js';
 import { AppError } from '@/errors/app-error.js';
 import { FamilyRole } from '@/generated/prisma/browser.js';
-import { findById as findChildById, findPublicByUsername } from '@/repositories/child.repository.js';
+import { findById as findChildById, findPublicById, findPublicByUsername } from '@/repositories/child.repository.js';
 import { generateInviteCode } from '@/utils/familyCode.js';
 import type { AddChildFamilyInput } from '@/validations/family/add-child.schema.js';
 import type { CreateFamilyInput } from '@/validations/family/create.schema.js';
 import type { FamilyIdParams } from '@/validations/family/family-params.schema.js';
 import type { JoinFamilyInput } from '@/validations/family/join.schema.js';
+import type { RemoveChildFamilyInput } from '@/validations/family/remove-child.schema.js';
 import {
   familyChildResponseSchema,
   familyCreatedResponseSchema,
@@ -585,58 +587,37 @@ export async function addChildToFamily(
   });
 }
 
-// export async function addChildToFamily(
-//   familyId: string,
-//   childId: string,
-//   requesterId: string,
-// ) {
-//   await findFamilyOrFail(familyId);
+export async function removeChildFromFamily(
+  data: RemoveChildFamilyInput,
+  familyId: string,
+  userId: string,
+) {
+  const family = await findFamilyOrFail(familyId);
 
-//   await validateAdminAccess(
-//     familyId,
-//     requesterId,
-//   );
+  await validateAdminAccess(
+    family.id,
+    userId,
+  );
 
-//   const child = await findChildById(childId);
+  const child = await findPublicById(
+    data.childId,
+  );
 
-//   if (!child) {
-//     throw new AppError(
-//       HTTP_STATUS.NOT_FOUND,
-//       ERROR_CODES.RESOURCE_NOT_FOUND,
-//       'Criança não encontrada.',
-//     );
-//   }
+  if (!child) {
+    throw new AppError(
+      HTTP_STATUS.NOT_FOUND,
+      ERROR_CODES.RESOURCE_NOT_FOUND,
+      'Criança não encontrada.',
+    );
+  }
 
-//   await validateChildNotInFamily(
-//     familyId,
-//     childId,
-//   );
+  await validateChildInFamily(
+    family.id,
+    child.id,
+  );
 
-//   await addChildLink(
-//     familyId,
-//     childId,
-//   );
-// }
-
-// export async function removeChildFromFamily(
-//   familyId: string,
-//   childId: string,
-//   requesterId: string,
-// ) {
-//   await findFamilyOrFail(familyId);
-
-//   await validateAdminAccess(
-//     familyId,
-//     requesterId,
-//   );
-
-//   await validateChildInFamily(
-//     familyId,
-//     childId,
-//   );
-
-//   await removeChildLink(
-//     familyId,
-//     childId,
-//   );
-// }
+  await removeChild(
+    family.id,
+    child.id,
+  );
+}

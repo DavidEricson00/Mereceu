@@ -47,6 +47,19 @@ export async function findById(id: string): Promise<ChildWithOutLoginCode | null
   });
 }
 
+export async function findPublicById(id: string): Promise<ChildPublic | null> {
+  return prisma.child.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      name: true,
+      username: true,
+      photoUrl: true,
+      createdAt: true,
+    },
+  });
+}
+
 export async function create(data: {
   name: string;
   username: string;
