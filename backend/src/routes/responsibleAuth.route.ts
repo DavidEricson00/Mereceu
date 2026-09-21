@@ -6,8 +6,16 @@ import { Router } from 'express';
 
 const router = Router();
 
-router.post('/register', validate(registerResponsibleSchema), register);
+router.post(
+  '/register',
+  validate(registerResponsibleSchema),
+  register,
+);
 
-router.post('/login', validate(loginResponsibleSchema), login);
+router.post(
+  '/login',
+  validate(loginResponsibleSchema),
+  login,
+);
 
 export default router;
