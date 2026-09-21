@@ -59,7 +59,10 @@ export async function deleteResponsible(id: string) {
     throw new AppError(
       HTTP_STATUS.CONFLICT,
       ERROR_CODES.CONFLICT,
-      'Não é possível excluir a conta enquanto você for administrador de uma família.',
+      'Você precisa deixar de ser administrador dessas famílias antes de excluir sua conta.',
+      {
+        families: administratorFamilies,
+      },
     );
   }
 
