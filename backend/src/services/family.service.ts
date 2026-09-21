@@ -146,7 +146,7 @@ async function validateChildInFamily(
     throw new AppError(
       HTTP_STATUS.NOT_FOUND,
       ERROR_CODES.RESOURCE_NOT_FOUND,
-      'Você não faz parte dessa família.',
+      'A criança não faz parte dessa família.',
     );
   }
 

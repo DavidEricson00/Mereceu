@@ -1,9 +1,5 @@
-
 import { HTTP_STATUS } from '@constants/http-status.js';
 import { SUCCESS_CODES } from '@constants/success-codes.js';
-import { successResponse } from '@utils/api-response.js';
-import type { NextFunction, Request, Response } from 'express';
-
 import {
   addChildToFamily,
   createFamily,
@@ -17,9 +13,15 @@ import {
   removeResponsibleFromFamily,
   updateFamily,
   updateResponsibleRole as updateResponsibleRoleService,
-} from '../services/family.service.js';
-
-import type { FamilyIdParams } from '@/validations/family/family-params.schema.js';
+} from '@services/family.service.js';
+import { successResponse } from '@utils/api-response.js';
+import type { FamilyIdParams } from '@validations/family/family-params.schema.js';
+import type { RemoveChildFamilyInput } from '@validations/family/remove-child.schema.js';
+import type {
+  NextFunction,
+  Request,
+  Response,
+} from 'express';
 
 export async function create(
   req: Request,
@@ -286,9 +288,14 @@ export async function removeChild(
   try {
     const requesterId = req.user.id;
     const familyId = req.params.familyId as string;
+    const childId = req.params.childId as string;
+
+    const data: RemoveChildFamilyInput = {
+      childId,
+    };
 
     await removeChildFromFamily(
-      req.body,
+      data,
       familyId,
       requesterId,
     );
