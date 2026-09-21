@@ -21,23 +21,22 @@ import { ERROR_CODES } from '@/constants/error-codes.js';
 import { HTTP_STATUS } from '@/constants/http-status.js';
 import { AppError } from '@/errors/app-error.js';
 import { FamilyRole } from '@/generated/prisma/browser.js';
-import { findById as findChildById } from '@/repositories/child.repository.js';
+import { findById as findChildById, findPublicByUsername } from '@/repositories/child.repository.js';
 import { generateInviteCode } from '@/utils/familyCode.js';
 import type { AddChildFamilyInput } from '@/validations/family/add-child.schema.js';
 import type { CreateFamilyInput } from '@/validations/family/create.schema.js';
 import type { FamilyIdParams } from '@/validations/family/family-params.schema.js';
 import type { JoinFamilyInput } from '@/validations/family/join.schema.js';
 import {
+  familyChildResponseSchema,
   familyCreatedResponseSchema,
   familyDetailsPublicSchema,
   familyDetailsSchema,
-  familyPublicSchema,
   familySummaryAdminSchema,
   familySummarySchema,
 } from '@/validations/family/response.schema.js';
 import type { UpdateRoleInput } from '@/validations/family/update-role.schema.js';
 import type { UpdateFamilyInput } from '@/validations/family/update.schema.js';
-import { parse } from 'node:path';
 
 async function generateUniqueInviteCode(): Promise<string> {
   const MAX_ATTEMPTS = 10;
@@ -553,7 +552,9 @@ export async function addChildToFamily(
     userId,
   );
 
-  const child = await findChildById(data.username);
+  const child = await findPublicByUsername(
+    data.username,
+  );
 
   if (!child) {
     throw new AppError(
@@ -568,9 +569,20 @@ export async function addChildToFamily(
     child.id,
   );
 
-  const addedChild = await addChild( family.id, child.id);
+  const addedChild = await addChild(
+    family.id,
+    child.id,
+  );
 
-  return parsedChildLink(addedChild, child);
+  return familyChildResponseSchema.parse({
+    ...addedChild,
+    child: {
+      id: child.id,
+      name: child.name,
+      username: child.username,
+      photoUrl: child.photoUrl,
+    },
+  });
 }
 
 // export async function addChildToFamily(

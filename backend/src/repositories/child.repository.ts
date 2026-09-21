@@ -25,6 +25,14 @@ export type ChildWithOutLoginCode = {
   recoveryEmail: string;
 };
 
+export type ChildPublic = {
+  id: string;
+  name: string;
+  username: string;
+  photoUrl?: string | null;
+  createdAt: Date;
+};
+
 export async function findById(id: string): Promise<ChildWithOutLoginCode | null> {
   return prisma.child.findUnique({
     where: { id },
@@ -88,6 +96,23 @@ export async function findByUsername(
       photoUrl: true,
       createdAt: true,
       recoveryEmail: true,
+    },
+  });
+}
+
+export async function findPublicByUsername(
+  username: string,
+): Promise<ChildPublic | null> {
+  return prisma.child.findUnique({
+    where: {
+      username,
+    },
+    select: {
+      id: true,
+      name: true,
+      username: true,
+      photoUrl: true,
+      createdAt: true,
     },
   });
 }
