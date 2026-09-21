@@ -626,3 +626,52 @@ export async function removeChildFromFamily(
   );
 }
 
+export async function leaveFamily(
+  familyId: string,
+  userId: string,
+  userRole: AuthRole,
+) {
+  const family = await findFamilyOrFail(familyId);
+
+  if (userRole === AUTH_ROLES.RESPONSIBLE) {
+    const responsibleLink = await validateResponsibleAccess(
+      family.id,
+      userId,
+    );
+
+    if (
+      responsibleLink.role === FamilyRole.ADMINISTRADOR
+    ) {
+      await validateFamilyHasAnotherAdministrator(
+        family.id,
+      );
+    }
+
+    await removeResponsible(
+      family.id,
+      userId,
+    );
+
+    return;
+  }
+
+  if (userRole === AUTH_ROLES.CHILD) {
+    await validateChildInFamily(
+      family.id,
+      userId,
+    );
+
+    await removeChild(
+      family.id,
+      userId,
+    );
+
+    return;
+  }
+
+  throw new AppError(
+    HTTP_STATUS.FORBIDDEN,
+    ERROR_CODES.FORBIDDEN,
+    'Tipo de usuário não permitido.',
+  );
+}
