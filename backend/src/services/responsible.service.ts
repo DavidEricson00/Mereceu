@@ -4,6 +4,7 @@ import { ERROR_CODES } from '@/constants/error-codes.js';
 import { HTTP_STATUS } from '@/constants/http-status.js';
 import { BCRYPT_SALT_ROUNDS } from '@/constants/security.js';
 import { AppError } from '@/errors/app-error.js';
+import { findAdministratorFamilies } from '@/repositories/family.repository.js';
 import { update, findById, remove, findResponsibleByIdWithPassword, updatePassword } from '@/repositories/responsible.repository.js';
 import { findByEmail } from '@/repositories/responsibleAuth.repository.js';
 import { removeUndefined } from '@/utils/remove-undefined.js';
@@ -50,6 +51,17 @@ export async function updateResponsible(
 
 export async function deleteResponsible(id: string) {
   await findResponsibleOrFail(id);
+
+  const administratorFamilies =
+    await findAdministratorFamilies(id);
+
+  if (administratorFamilies.length > 0) {
+    throw new AppError(
+      HTTP_STATUS.CONFLICT,
+      ERROR_CODES.CONFLICT,
+      'Não é possível excluir a conta enquanto você for administrador de uma família.',
+    );
+  }
 
   await remove(id);
 }

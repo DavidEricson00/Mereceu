@@ -94,6 +94,12 @@ export type FamilyDetails = {
   }[];
 };
 
+export type AdministratorFamilyData = {
+  id: string;
+  name: string;
+  createdAt: Date;
+};
+
 export async function create(
   data: CreateFamilyData,
 ): Promise<FamilyData> {
@@ -442,4 +448,26 @@ export async function removeChild(
       },
     },
   });
+}
+
+export async function findAdministratorFamilies(
+  responsibleId: string,
+): Promise<AdministratorFamilyData[]> {
+  const links = await prisma.familyResponsible.findMany({
+    where: {
+      responsibleId,
+      role: FamilyRole.ADMINISTRADOR,
+    },
+    select: {
+      family: {
+        select: {
+          id: true,
+          name: true,
+          createdAt: true,
+        },
+      },
+    },
+  });
+
+  return links.map(({ family }) => family);
 }

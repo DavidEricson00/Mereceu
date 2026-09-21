@@ -13,6 +13,16 @@ export const loginResponsibleResponseSchema = z.object({
   user: responsiblePublicSchema,
 });
 
+export const administratorFamilySchema = z.object({
+  id: z.string().uuid(),
+  name: z.string(),
+  createdAt: z.coerce.date(),
+});
+
+export type AdministratorFamily = z.infer<
+  typeof administratorFamilySchema
+>;
+
 export type ResponsiblePublic = z.infer<typeof responsiblePublicSchema>;
 
 export type LoginResponsibleResponse = z.infer<
