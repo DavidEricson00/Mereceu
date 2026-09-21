@@ -27,10 +27,11 @@ import { Router } from 'express';
 const router = Router();
 
 // Entrada na família
+
 router.post(
   '/join',
   ...protect('RESPONSIBLE', 'CHILD'),
-  validate(joinFamilySchema),
+  validate(joinFamilySchema, 'body'),
   join,
 );
 
@@ -39,7 +40,7 @@ router.post(
 router.post(
   '/',
   ...protect('RESPONSIBLE'),
-  validate(createFamilySchema),
+  validate(createFamilySchema, 'body'),
   create,
 );
 
@@ -52,7 +53,7 @@ router.get(
 router.get(
   '/:familyId',
   ...protect('RESPONSIBLE', 'CHILD'),
-  validate(familyIdParamsSchema),
+  validate(familyIdParamsSchema, 'params'),
   findById,
 );
 
@@ -61,15 +62,15 @@ router.get(
 router.patch(
   '/:familyId',
   ...protect('RESPONSIBLE'),
-  validate(familyIdParamsSchema),
-  validate(updateFamilySchema),
+  validate(familyIdParamsSchema, 'params'),
+  validate(updateFamilySchema, 'body'),
   update,
 );
 
 router.delete(
   '/:familyId',
   ...protect('RESPONSIBLE'),
-  validate(familyIdParamsSchema),
+  validate(familyIdParamsSchema, 'params'),
   remove,
 );
 
@@ -78,7 +79,7 @@ router.delete(
 router.post(
   '/:familyId/invite-code/regenerate',
   ...protect('RESPONSIBLE'),
-  validate(familyIdParamsSchema),
+  validate(familyIdParamsSchema, 'params'),
   regenerateInviteCode,
 );
 
@@ -87,7 +88,7 @@ router.post(
 router.delete(
   '/:familyId/membership',
   ...protect('RESPONSIBLE', 'CHILD'),
-  validate(familyIdParamsSchema),
+  validate(familyIdParamsSchema, 'params'),
   leave,
 );
 
@@ -96,15 +97,15 @@ router.delete(
 router.patch(
   '/:familyId/responsibles/:responsibleId/role',
   ...protect('RESPONSIBLE'),
-  validate(familyResponsibleParamsSchema),
-  validate(updateRoleSchema),
+  validate(familyResponsibleParamsSchema, 'params'),
+  validate(updateRoleSchema, 'body'),
   updateResponsibleRole,
 );
 
 router.delete(
   '/:familyId/responsibles/:responsibleId',
   ...protect('RESPONSIBLE'),
-  validate(familyResponsibleParamsSchema),
+  validate(familyResponsibleParamsSchema, 'params'),
   removeResponsible,
 );
 
@@ -113,15 +114,15 @@ router.delete(
 router.post(
   '/:familyId/children',
   ...protect('RESPONSIBLE'),
-  validate(familyIdParamsSchema),
-  validate(addChildFamilySchema),
+  validate(familyIdParamsSchema, 'params'),
+  validate(addChildFamilySchema, 'body'),
   addChild,
 );
 
 router.delete(
   '/:familyId/children/:childId',
   ...protect('RESPONSIBLE'),
-  validate(familyChildParamsSchema),
+  validate(familyChildParamsSchema, 'params'),
   removeChild,
 );
 

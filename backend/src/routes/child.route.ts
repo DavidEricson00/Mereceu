@@ -15,7 +15,7 @@ const router = Router();
 router.patch(
   '/me',
   ...protect('CHILD'),
-  validate(updateChildSchema),
+  validate(updateChildSchema, 'body'),
   updateMe,
 );
 

@@ -8,13 +8,13 @@ const router = Router();
 
 router.post(
   '/register',
-  validate(registerResponsibleSchema),
+  validate(registerResponsibleSchema, 'body'),
   register,
 );
 
 router.post(
   '/login',
-  validate(loginResponsibleSchema),
+  validate(loginResponsibleSchema, 'body'),
   login,
 );
 

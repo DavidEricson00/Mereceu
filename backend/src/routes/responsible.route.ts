@@ -14,7 +14,7 @@ const router = Router();
 router.patch(
   '/me',
   ...protect('RESPONSIBLE'),
-  validate(updateResponsibleSchema),
+  validate(updateResponsibleSchema, 'body'),
   updateMe,
 );
 
@@ -27,7 +27,7 @@ router.delete(
 router.patch(
   '/me/password',
   ...protect('RESPONSIBLE'),
-  validate(updateResponsiblePasswordSchema),
+  validate(updateResponsiblePasswordSchema, 'body'),
   updateMyPassword,
 );
 
