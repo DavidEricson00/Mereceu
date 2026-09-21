@@ -11,7 +11,7 @@ import {
   findById,
   update,
   remove,
-  updadateInviteCode,
+  updateInviteCode,
   updateRole,
   countAdministrators,
   removeChild,
@@ -22,7 +22,7 @@ import { ERROR_CODES } from '@/constants/error-codes.js';
 import { HTTP_STATUS } from '@/constants/http-status.js';
 import { AppError } from '@/errors/app-error.js';
 import { FamilyRole } from '@/generated/prisma/browser.js';
-import { findById as findChildById, findPublicById, findPublicByUsername } from '@/repositories/child.repository.js';
+import { findPublicById, findPublicByUsername } from '@/repositories/child.repository.js';
 import { generateInviteCode } from '@/utils/familyCode.js';
 import type { AddChildFamilyInput } from '@/validations/family/add-child.schema.js';
 import type { CreateFamilyInput } from '@/validations/family/create.schema.js';
@@ -34,6 +34,7 @@ import {
   familyCreatedResponseSchema,
   familyDetailsPublicSchema,
   familyDetailsSchema,
+  familyResponsibleRoleResponseSchema,
   familySummaryAdminSchema,
   familySummarySchema,
 } from '@/validations/family/response.schema.js';
@@ -403,7 +404,7 @@ export async function joinFamilyByInviteCode(
     );
   }
 
-  return family;
+  return familySummarySchema.parse(family);
 }
 
 export async function updateFamily(
@@ -453,14 +454,13 @@ export async function regenerateFamilyInviteCode(
 
   const newInviteCode = await generateUniqueInviteCode();
 
-  const updatedFamily = await updadateInviteCode(
+  const updatedFamily = await updateInviteCode(
     familyId,
     newInviteCode,
   );
 
   return familySummaryAdminSchema.parse(updatedFamily);
 }
-
 export async function updateResponsibleRole(
   familyId: string,
   responsibleIdToUpdate: string,
@@ -496,10 +496,14 @@ export async function updateResponsibleRole(
     );
   }
 
-  return updateRole(
+  const updatedResponsible = await updateRole(
     family.id,
     responsibleIdToUpdate,
     data.newRole,
+  );
+
+  return familyResponsibleRoleResponseSchema.parse(
+    updatedResponsible,
   );
 }
 
@@ -621,3 +625,4 @@ export async function removeChildFromFamily(
     child.id,
   );
 }
+

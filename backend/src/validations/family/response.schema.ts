@@ -149,6 +149,15 @@ export const familyDetailsPublicSchema =
     inviteCode: true,
   });
 
+export const familyResponsibleRoleResponseSchema =
+z.object({
+  id: z.string().uuid(),
+  familyId: z.string().uuid(),
+  responsibleId: z.string().uuid(),
+  role: familyRoleSchema,
+  createdAt: z.coerce.date(),
+});
+
 export type FamilyPublic = z.infer<
   typeof familyPublicSchema
 >;
@@ -171,4 +180,8 @@ export type FamilyDetails = z.infer<
 
 export type FamilyDetailsPublic = z.infer<
   typeof familyDetailsPublicSchema
+>;
+
+export type FamilyResponsibleRoleResponse = z.infer<
+  typeof familyResponsibleRoleResponseSchema
 >;

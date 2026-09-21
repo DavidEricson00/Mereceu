@@ -262,7 +262,7 @@ export async function remove(
   });
 }
 
-export async function updadateInviteCode(
+export async function updateInviteCode(
   familyId: string,
   newInviteCode: string,
 ): Promise<FamilyData | null> {
