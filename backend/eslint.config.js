@@ -14,6 +14,7 @@ export default [
       'node_modules/**',
     ],
   },
+
   js.configs.recommended,
   ...tseslint.configs.recommended,
   prettier,
@@ -23,10 +24,12 @@ export default [
 
     languageOptions: {
       parser: tseslint.parser,
+
       parserOptions: {
         project: ['./tsconfig.json'],
         sourceType: 'module',
       },
+
       globals: {
         ...globals.node,
       },
@@ -37,14 +40,6 @@ export default [
     },
 
     rules: {
-      // style
-      semi: ['error', 'always'],
-      quotes: ['error', 'single'],
-      indent: ['error', 2],
-      'object-curly-spacing': ['error', 'always'],
-      'eol-last': ['error', 'always'],
-      'comma-dangle': ['error', 'always-multiline'],
-
       // TypeScript
       '@typescript-eslint/no-unused-vars': [
         'warn',
@@ -52,11 +47,14 @@ export default [
           argsIgnorePattern: '^_',
         },
       ],
+
       '@typescript-eslint/consistent-type-imports': 'error',
+
       '@typescript-eslint/no-explicit-any': 'warn',
+
       '@typescript-eslint/no-inferrable-types': 'off',
 
-      // imports
+      // Imports
       'import/order': [
         'error',
         {
@@ -68,7 +66,9 @@ export default [
             'sibling',
             'index',
           ],
+
           'newlines-between': 'always',
+
           alphabetize: {
             order: 'asc',
             caseInsensitive: true,
@@ -76,8 +76,9 @@ export default [
         },
       ],
 
-      // quality
+      // Code quality
       eqeqeq: ['error', 'always'],
+
       curly: ['error', 'all'],
     },
   },
