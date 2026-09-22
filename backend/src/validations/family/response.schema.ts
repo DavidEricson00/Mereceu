@@ -1,9 +1,6 @@
 import { z } from 'zod';
 
-export const familyRoleSchema = z.enum([
-  'ADMINISTRADOR',
-  'RESPONSAVEL',
-]);
+export const familyRoleSchema = z.enum(['ADMINISTRADOR', 'RESPONSAVEL']);
 
 export const taskCategorySchema = z.enum([
   'LEITURA',
@@ -56,10 +53,9 @@ export const familySummarySchema = z.object({
   createdAt: z.coerce.date(),
 });
 
-export const familySummaryAdminSchema =
-  familySummarySchema.extend({
-    inviteCode: z.string(),
-  });
+export const familySummaryAdminSchema = familySummarySchema.extend({
+  inviteCode: z.string(),
+});
 
 export const familyCreatedResponseSchema = z.object({
   id: z.string().uuid(),
@@ -127,30 +123,20 @@ export const familyDetailsSchema = z.object({
   inviteCode: z.string(),
   createdAt: z.coerce.date(),
 
-  children: z.array(
-    familyChildResponseSchema,
-  ),
+  children: z.array(familyChildResponseSchema),
 
-  responsibles: z.array(
-    familyResponsibleResponseSchema,
-  ),
+  responsibles: z.array(familyResponsibleResponseSchema),
 
-  tasks: z.array(
-    familyTaskResponseSchema,
-  ),
+  tasks: z.array(familyTaskResponseSchema),
 
-  rewards: z.array(
-    familyRewardResponseSchema,
-  ),
+  rewards: z.array(familyRewardResponseSchema),
 });
 
-export const familyDetailsPublicSchema =
-  familyDetailsSchema.omit({
-    inviteCode: true,
-  });
+export const familyDetailsPublicSchema = familyDetailsSchema.omit({
+  inviteCode: true,
+});
 
-export const familyResponsibleRoleResponseSchema =
-z.object({
+export const familyResponsibleRoleResponseSchema = z.object({
   id: z.string().uuid(),
   familyId: z.string().uuid(),
   responsibleId: z.string().uuid(),
@@ -158,29 +144,17 @@ z.object({
   createdAt: z.coerce.date(),
 });
 
-export type FamilyPublic = z.infer<
-  typeof familyPublicSchema
->;
+export type FamilyPublic = z.infer<typeof familyPublicSchema>;
 
-export type FamilySummary = z.infer<
-  typeof familySummarySchema
->;
+export type FamilySummary = z.infer<typeof familySummarySchema>;
 
-export type FamilySummaryAdmin = z.infer<
-  typeof familySummaryAdminSchema
->;
+export type FamilySummaryAdmin = z.infer<typeof familySummaryAdminSchema>;
 
-export type FamilyCreatedResponse = z.infer<
-  typeof familyCreatedResponseSchema
->;
+export type FamilyCreatedResponse = z.infer<typeof familyCreatedResponseSchema>;
 
-export type FamilyDetails = z.infer<
-  typeof familyDetailsSchema
->;
+export type FamilyDetails = z.infer<typeof familyDetailsSchema>;
 
-export type FamilyDetailsPublic = z.infer<
-  typeof familyDetailsPublicSchema
->;
+export type FamilyDetailsPublic = z.infer<typeof familyDetailsPublicSchema>;
 
 export type FamilyResponsibleRoleResponse = z.infer<
   typeof familyResponsibleRoleResponseSchema

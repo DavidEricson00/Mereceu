@@ -14,10 +14,6 @@ router.post(
   register,
 );
 
-router.post(
-  '/login',
-  validate(loginChildSchema, 'body'),
-  login,
-);
+router.post('/login', validate(loginChildSchema, 'body'), login);
 
 export default router;

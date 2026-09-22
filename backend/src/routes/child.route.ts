@@ -2,7 +2,6 @@ import { Router } from 'express';
 
 import {
   deleteMe,
-
   regenerateMyLoginCode,
   updateMe,
 } from '@/controllers/child.controller.js';
@@ -19,11 +18,7 @@ router.patch(
   updateMe,
 );
 
-router.delete(
-  '/me',
-  ...protect('CHILD'),
-  deleteMe,
-);
+router.delete('/me', ...protect('CHILD'), deleteMe);
 
 router.post(
   '/me/login-code/regenerate',

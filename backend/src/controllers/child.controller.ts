@@ -9,7 +9,6 @@ import {
   updateChild,
 } from '../services/child.service.js';
 
-
 export async function updateMe(
   req: Request,
   res: Response,
@@ -47,10 +46,7 @@ export async function deleteMe(
     return res
       .status(HTTP_STATUS.OK)
       .json(
-        successResponse(
-          SUCCESS_CODES.DELETED,
-          'Criança deletada com sucesso.',
-        ),
+        successResponse(SUCCESS_CODES.DELETED, 'Criança deletada com sucesso.'),
       );
   } catch (error) {
     next(error);

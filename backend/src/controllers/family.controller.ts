@@ -17,24 +17,13 @@ import {
 import { successResponse } from '@utils/api-response.js';
 import type { FamilyIdParams } from '@validations/family/family-params.schema.js';
 import type { RemoveChildFamilyInput } from '@validations/family/remove-child.schema.js';
-import type {
-  NextFunction,
-  Request,
-  Response,
-} from 'express';
+import type { NextFunction, Request, Response } from 'express';
 
-export async function create(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-) {
+export async function create(req: Request, res: Response, next: NextFunction) {
   try {
     const requesterId = req.user.id;
 
-    const family = await createFamily(
-      req.body,
-      requesterId,
-    );
+    const family = await createFamily(req.body, requesterId);
 
     return res
       .status(HTTP_STATUS.CREATED)
@@ -50,19 +39,12 @@ export async function create(
   }
 }
 
-export async function findAll(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-) {
+export async function findAll(req: Request, res: Response, next: NextFunction) {
   try {
     const requesterId = req.user.id;
     const requesterRole = req.user.role;
 
-    const families = await getUserFamilies(
-      requesterId,
-      requesterRole,
-    );
+    const families = await getUserFamilies(requesterId, requesterRole);
 
     return res
       .status(HTTP_STATUS.OK)
@@ -107,20 +89,12 @@ export async function findById(
   }
 }
 
-export async function update(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-) {
+export async function update(req: Request, res: Response, next: NextFunction) {
   try {
     const requesterId = req.user.id;
     const familyId = req.params.familyId as string;
 
-    const family = await updateFamily(
-      req.body,
-      familyId,
-      requesterId,
-    );
+    const family = await updateFamily(req.body, familyId, requesterId);
 
     return res
       .status(HTTP_STATUS.OK)
@@ -136,27 +110,17 @@ export async function update(
   }
 }
 
-export async function remove(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-) {
+export async function remove(req: Request, res: Response, next: NextFunction) {
   try {
     const requesterId = req.user.id;
     const familyId = req.params.familyId as string;
 
-    await deleteFamily(
-      familyId,
-      requesterId,
-    );
+    await deleteFamily(familyId, requesterId);
 
     return res
       .status(HTTP_STATUS.OK)
       .json(
-        successResponse(
-          SUCCESS_CODES.DELETED,
-          'Família excluída com sucesso.',
-        ),
+        successResponse(SUCCESS_CODES.DELETED, 'Família excluída com sucesso.'),
       );
   } catch (error) {
     next(error);
@@ -172,10 +136,7 @@ export async function regenerateInviteCode(
     const requesterId = req.user.id;
     const familyId = req.params.familyId as string;
 
-    const family = await regenerateFamilyInviteCode(
-      familyId,
-      requesterId,
-    );
+    const family = await regenerateFamilyInviteCode(familyId, requesterId);
 
     return res
       .status(HTTP_STATUS.OK)
@@ -232,11 +193,7 @@ export async function removeResponsible(
     const familyId = req.params.familyId as string;
     const responsibleId = req.params.responsibleId as string;
 
-    await removeResponsibleFromFamily(
-      familyId,
-      responsibleId,
-      requesterId,
-    );
+    await removeResponsibleFromFamily(familyId, responsibleId, requesterId);
 
     return res
       .status(HTTP_STATUS.OK)
@@ -260,11 +217,7 @@ export async function addChild(
     const requesterId = req.user.id;
     const familyId = req.params.familyId as string;
 
-    const child = await addChildToFamily(
-      req.body,
-      familyId,
-      requesterId,
-    );
+    const child = await addChildToFamily(req.body, familyId, requesterId);
 
     return res
       .status(HTTP_STATUS.CREATED)
@@ -294,11 +247,7 @@ export async function removeChild(
       childId,
     };
 
-    await removeChildFromFamily(
-      data,
-      familyId,
-      requesterId,
-    );
+    await removeChildFromFamily(data, familyId, requesterId);
 
     return res
       .status(HTTP_STATUS.OK)
@@ -313,11 +262,7 @@ export async function removeChild(
   }
 }
 
-export async function join(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-) {
+export async function join(req: Request, res: Response, next: NextFunction) {
   try {
     const requesterId = req.user.id;
     const requesterRole = req.user.role;
@@ -342,21 +287,13 @@ export async function join(
   }
 }
 
-export async function leave(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-) {
+export async function leave(req: Request, res: Response, next: NextFunction) {
   try {
     const requesterId = req.user.id;
     const requesterRole = req.user.role;
     const familyId = req.params.familyId as string;
 
-    await leaveFamily(
-      familyId,
-      requesterId,
-      requesterRole,
-    );
+    await leaveFamily(familyId, requesterId, requesterRole);
 
     return res
       .status(HTTP_STATUS.OK)

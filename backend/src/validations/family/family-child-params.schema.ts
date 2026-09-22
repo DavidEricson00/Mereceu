@@ -5,6 +5,4 @@ export const familyChildParamsSchema = z.object({
   childId: z.string().uuid('ID da criança inválido.'),
 });
 
-export type FamilyChildParams = z.infer<
-  typeof familyChildParamsSchema
->;
+export type FamilyChildParams = z.infer<typeof familyChildParamsSchema>;

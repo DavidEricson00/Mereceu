@@ -44,11 +44,7 @@ router.post(
   create,
 );
 
-router.get(
-  '/',
-  ...protect('RESPONSIBLE', 'CHILD'),
-  findAll,
-);
+router.get('/', ...protect('RESPONSIBLE', 'CHILD'), findAll);
 
 router.get(
   '/:familyId',

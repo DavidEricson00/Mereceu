@@ -18,11 +18,7 @@ router.patch(
   updateMe,
 );
 
-router.delete(
-  '/me',
-  ...protect('RESPONSIBLE'),
-  deleteMe,
-);
+router.delete('/me', ...protect('RESPONSIBLE'), deleteMe);
 
 router.patch(
   '/me/password',

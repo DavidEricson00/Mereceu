@@ -25,7 +25,6 @@ export const updateChildSchema = z
       .trim()
       .email('Email de recuperação inválido.')
       .optional(),
-
   })
   .refine(
     (data) => Object.keys(data).length > 0,

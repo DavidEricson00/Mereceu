@@ -33,7 +33,9 @@ export type ChildPublic = {
   createdAt: Date;
 };
 
-export async function findById(id: string): Promise<ChildWithOutLoginCode | null> {
+export async function findById(
+  id: string,
+): Promise<ChildWithOutLoginCode | null> {
   return prisma.child.findUnique({
     where: { id },
     select: {

@@ -5,7 +5,13 @@ import { HTTP_STATUS } from '@/constants/http-status.js';
 import { BCRYPT_SALT_ROUNDS } from '@/constants/security.js';
 import { AppError } from '@/errors/app-error.js';
 import { findAdministratorFamilies } from '@/repositories/family.repository.js';
-import { update, findById, remove, findResponsibleByIdWithPassword, updatePassword } from '@/repositories/responsible.repository.js';
+import {
+  update,
+  findById,
+  remove,
+  findResponsibleByIdWithPassword,
+  updatePassword,
+} from '@/repositories/responsible.repository.js';
 import { findByEmail } from '@/repositories/responsibleAuth.repository.js';
 import { removeUndefined } from '@/utils/remove-undefined.js';
 import { responsiblePublicSchema } from '@/validations/responsible/response.schema.js';
@@ -52,8 +58,7 @@ export async function updateResponsible(
 export async function deleteResponsible(id: string) {
   await findResponsibleOrFail(id);
 
-  const administratorFamilies =
-    await findAdministratorFamilies(id);
+  const administratorFamilies = await findAdministratorFamilies(id);
 
   if (administratorFamilies.length > 0) {
     throw new AppError(
@@ -96,7 +101,10 @@ export async function updateResponsiblePassword(
     );
   }
 
-  const hashedPassword = await bcrypt.hash(data.newPassword, BCRYPT_SALT_ROUNDS);
+  const hashedPassword = await bcrypt.hash(
+    data.newPassword,
+    BCRYPT_SALT_ROUNDS,
+  );
 
   await updatePassword(id, hashedPassword);
 }

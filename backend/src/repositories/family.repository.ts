@@ -1,9 +1,7 @@
 import prisma from '@config/prisma.js';
 
 import type { AuthRole } from '@/constants/auth.js';
-import {
-  FamilyRole,
-} from '@/generated/prisma/client.js';
+import { FamilyRole } from '@/generated/prisma/client.js';
 import type { UpdateFamilyInput } from '@/validations/family/update.schema.js';
 
 export type FamilyData = {
@@ -100,9 +98,7 @@ export type AdministratorFamilyData = {
   createdAt: Date;
 };
 
-export async function create(
-  data: CreateFamilyData,
-): Promise<FamilyData> {
+export async function create(data: CreateFamilyData): Promise<FamilyData> {
   return prisma.family.create({
     data,
     select: {
@@ -121,19 +117,19 @@ export async function findAllByUserId(
   const where =
     userRole === 'RESPONSIBLE'
       ? {
-        responsibles: {
-          some: {
-            responsibleId: userId,
+          responsibles: {
+            some: {
+              responsibleId: userId,
+            },
           },
-        },
-      }
+        }
       : {
-        children: {
-          some: {
-            childId: userId,
+          children: {
+            some: {
+              childId: userId,
+            },
           },
-        },
-      };
+        };
 
   return prisma.family.findMany({
     where,
@@ -224,9 +220,7 @@ export async function findDetailsById(
   });
 }
 
-export async function findById(
-  familyId: string,
-): Promise<FamilyData | null> {
+export async function findById(familyId: string): Promise<FamilyData | null> {
   return prisma.family.findUnique({
     where: {
       id: familyId,
@@ -258,9 +252,7 @@ export async function update(
   });
 }
 
-export async function remove(
-  familyId: string,
-): Promise<void> {
+export async function remove(familyId: string): Promise<void> {
   await prisma.family.delete({
     where: {
       id: familyId,
@@ -313,9 +305,7 @@ export async function updateRole(
   });
 }
 
-export async function countAdministrators(
-  familyId: string,
-): Promise<number> {
+export async function countAdministrators(familyId: string): Promise<number> {
   return prisma.familyResponsible.count({
     where: {
       familyId,

@@ -1,12 +1,7 @@
 import { z } from 'zod';
 
 export const updateRoleSchema = z.object({
-  newRole: z.enum([
-    'ADMINISTRADOR',
-    'RESPONSAVEL',
-  ]),
+  newRole: z.enum(['ADMINISTRADOR', 'RESPONSAVEL']),
 });
 
-export type UpdateRoleInput = z.infer<
-  typeof updateRoleSchema
->;
+export type UpdateRoleInput = z.infer<typeof updateRoleSchema>;

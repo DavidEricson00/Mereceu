@@ -19,9 +19,7 @@ export const administratorFamilySchema = z.object({
   createdAt: z.coerce.date(),
 });
 
-export type AdministratorFamily = z.infer<
-  typeof administratorFamilySchema
->;
+export type AdministratorFamily = z.infer<typeof administratorFamilySchema>;
 
 export type ResponsiblePublic = z.infer<typeof responsiblePublicSchema>;
 

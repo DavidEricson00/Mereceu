@@ -35,7 +35,6 @@ async function gerarLoginCodeUnico(): Promise<string> {
   );
 }
 
-
 async function findchildOrFail(id: string) {
   const child = await findById(id);
 
@@ -50,10 +49,7 @@ async function findchildOrFail(id: string) {
   return child;
 }
 
-export async function updateChild(
-  id: string,
-  data: UpdateChildInput,
-) {
+export async function updateChild(id: string, data: UpdateChildInput) {
   await findchildOrFail(id);
 
   if (data.username !== undefined) {

@@ -9,12 +9,7 @@ export const updateResponsibleSchema = z
       .max(100, 'Nome deve possuir no máximo 100 caracteres.')
       .optional(),
 
-    email: z
-      .string()
-      .trim()
-      .email('Email inválido.')
-      .optional(),
-
+    email: z.string().trim().email('Email inválido.').optional(),
   })
   .refine(
     (data) => Object.keys(data).length > 0,
