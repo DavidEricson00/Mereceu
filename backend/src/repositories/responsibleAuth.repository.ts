@@ -9,7 +9,15 @@ export type ResponsibleWithPassword = {
   createdAt: Date;
 };
 
-export async function findResponsibleByEmail(
+export type ResponsibleWithOutPassword = {
+  id: string;
+  name: string;
+  email: string;
+  photoUrl: string | null;
+  createdAt: Date;
+};
+
+export async function findByEmail(
   email: string,
 ): Promise<ResponsibleWithPassword | null> {
   return prisma.responsible.findUnique({
@@ -18,26 +26,25 @@ export async function findResponsibleByEmail(
       id: true,
       name: true,
       email: true,
-      password: true,
       photoUrl: true,
+      password: true,
       createdAt: true,
     },
   });
 }
 
-export async function createResponsible(data: {
+export async function create(data: {
   name: string;
   email: string;
   password: string;
   photoUrl?: string;
-}): Promise<ResponsibleWithPassword> {
+}): Promise<ResponsibleWithOutPassword> {
   return prisma.responsible.create({
     data,
     select: {
       id: true,
       name: true,
       email: true,
-      password: true,
       photoUrl: true,
       createdAt: true,
     },

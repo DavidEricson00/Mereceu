@@ -2,10 +2,10 @@ import { ERROR_CODES } from '@constants/error-codes.js';
 import { HTTP_STATUS } from '@constants/http-status.js';
 import { AppError } from '@errors/app-error.js';
 import {
-  createChild,
-  findChildByLoginCode,
-  findChildByUsername,
-} from '@repositories/childAuth.repository.js';
+  create,
+  findByLoginCode,
+  findByUsername,
+} from '@repositories/child.repository.js';
 import { generateLoginCode } from '@utils/loginCode.js';
 
 import { AUTH_ROLES } from '@/constants/auth.js';
@@ -24,7 +24,7 @@ async function gerarLoginCodeUnico(): Promise<string> {
   for (let i = 0; i < MAX_TENTATIVAS; i++) {
     const codigo = generateLoginCode();
 
-    const jaExiste = await findChildByLoginCode(codigo);
+    const jaExiste = await findByLoginCode(codigo);
 
     if (!jaExiste) {
       return codigo;
@@ -39,7 +39,7 @@ async function gerarLoginCodeUnico(): Promise<string> {
 }
 
 export async function registerChild(data: RegisterChildInput) {
-  const childExist = await findChildByUsername(data.username);
+  const childExist = await findByUsername(data.username);
 
   if (childExist) {
     throw new AppError(
@@ -51,10 +51,11 @@ export async function registerChild(data: RegisterChildInput) {
 
   const loginCode = await gerarLoginCodeUnico();
 
-  const child = await createChild({
+  const child = await create({
     name: data.name,
     username: data.username,
     loginCode,
+    recoveryEmail: data.recoveryEmail,
     ...(data.photoUrl !== undefined && {
       photoUrl: data.photoUrl,
     }),
@@ -64,7 +65,7 @@ export async function registerChild(data: RegisterChildInput) {
 }
 
 export async function loginChild(data: LoginChildInput) {
-  const child = await findChildByUsername(data.username);
+  const child = await findByUsername(data.username);
 
   if (!child || child.loginCode !== data.loginCode) {
     throw new AppError(

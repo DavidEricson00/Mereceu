@@ -1,4 +1,4 @@
-import type { ChildWithLoginCode } from '@repositories/childAuth.repository.js';
+import type { ChildWithLoginCode } from '@repositories/child.repository.js';
 
 export type ChildPublic = Omit<ChildWithLoginCode, 'loginCode'>;
 

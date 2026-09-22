@@ -16,11 +16,11 @@ services:
       - postgres_data:/var/lib/postgresql/data
 
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d mereceu"]
-      interval: 10s
+      test: ["CMD-SHELL", "pg_isready -U postgres -d mereceu -h 127.0.0.1"]
+      interval: 5s
       timeout: 5s
-      retries: 5
-      start_period: 5s
+      retries: 10
+      start_period: 10s
 
   backend:
     build: ./backend
@@ -44,7 +44,7 @@ services:
       - ./backend:/app
       - /app/node_modules
 
-    command: sh -c "npx prisma migrate deploy && npm run dev"
+    command: sh -c "npx prisma generate && npx prisma migrate deploy && npm run dev"
 
 volumes:
   postgres_data:

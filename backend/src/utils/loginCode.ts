@@ -1,8 +1,6 @@
 import { randomInt } from 'node:crypto';
 
-import { LOGIN_CODE_LENGTH } from '@constants/auth.js';
-
-const VALID_CHARACTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+import { LOGIN_CODE_LENGTH, VALID_CHARACTERS } from '@constants/auth.js';
 
 export function generateLoginCode(length = LOGIN_CODE_LENGTH): string {
   let code = '';

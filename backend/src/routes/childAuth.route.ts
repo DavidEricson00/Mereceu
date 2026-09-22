@@ -10,10 +10,10 @@ const router = Router();
 router.post(
   '/register',
   ...protect('RESPONSIBLE'),
-  validate(registerChildSchema),
+  validate(registerChildSchema, 'body'),
   register,
 );
 
-router.post('/login', validate(loginChildSchema), login);
+router.post('/login', validate(loginChildSchema, 'body'), login);
 
 export default router;
