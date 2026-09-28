@@ -12,6 +12,7 @@ export default [
       'prisma.config.ts',
       'dist/**',
       'node_modules/**',
+      'docs/**',
     ],
   },
 
