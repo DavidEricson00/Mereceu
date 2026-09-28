@@ -54,7 +54,8 @@
       "@types/*": ["./src/types/*"],
       "@utils/*": ["./src/utils/*"],
       "@validations/*": ["./src/validations/*"],
-      "@schemas/*": ["./src/schemas*"]
+      "@schemas/*": ["./src/schemas*"],
+      "@docs/*": ["./docs/*"]
     }
   },
   "include": ["src/**/*"]

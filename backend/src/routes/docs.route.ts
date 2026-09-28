@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import path from 'node:path';
 
 import { Router } from 'express';
 import swaggerUi from 'swagger-ui-express';
@@ -7,9 +7,7 @@ import YAML from 'yaml';
 
 const router = Router();
 
-const openapiPath = fileURLToPath(
-  new URL('../../docs/openapi.yaml', import.meta.url),
-);
+const openapiPath = path.resolve(process.cwd(), 'docs/openapi.yaml');
 
 const openapiDocument = YAML.parse(readFileSync(openapiPath, 'utf-8'));
 
