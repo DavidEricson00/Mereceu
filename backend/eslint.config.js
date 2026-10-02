@@ -27,7 +27,7 @@ export default [
       parser: tseslint.parser,
 
       parserOptions: {
-        project: ['./tsconfig.json'],
+        project: ['./tsconfig.json', './test/tsconfig.json'],
         sourceType: 'module',
       },
 

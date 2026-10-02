@@ -1,6 +1,6 @@
-/** @type {import("jest").Config} */
+import type { Config } from "jest";
 
-module.exports = {
+const config: Config = {
   preset: "ts-jest/presets/default-esm",
 
   testEnvironment: "node",
@@ -14,7 +14,7 @@ module.exports = {
       "ts-jest",
       {
         useESM: true,
-        tsconfig: "<rootDir>/tsconfig.json",
+        tsconfig: "<rootDir>/test/tsconfig.json",
       },
     ],
   },
@@ -41,10 +41,11 @@ module.exports = {
     "^@docs/(.*)\\.js$": "<rootDir>/docs/$1",
   },
 
-  setupFiles: ["<rootDir>/test/setup.cjs"],
+  setupFilesAfterEnv: ["<rootDir>/test/setup.ts"],
 
-  globalSetup: "<rootDir>/test/globalSetup.cjs",
+  globalSetup: "<rootDir>/test/globalSetup.ts",
 
   testRegex: ".*\\.e2e-spec\\.ts$",
-
 };
+
+export default config;
