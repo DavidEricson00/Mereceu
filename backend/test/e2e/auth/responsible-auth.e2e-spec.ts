@@ -4,11 +4,13 @@ import app from '../../../src/app.js';
 
 describe('Auth - Responsible', () => {
   it('deve cadastrar um responsável', async () => {
-    const response = await request(app).post('/auth/responsible/register').send({
-      name: 'Responsável Teste',
-      email: 'responsavel.teste1@example.com',
-      password: '123456',
-    });
+    const response = await request(app)
+      .post('/auth/responsible/register')
+      .send({
+        name: 'Responsável Teste',
+        email: 'responsavel.teste1@example.com',
+        password: '123456',
+      });
 
     expect(response.status).toBe(201);
     expect(response.body).not.toHaveProperty('password');
@@ -23,21 +25,25 @@ describe('Auth - Responsible', () => {
       password: '123456',
     });
 
-    const response = await request(app).post('/auth/responsible/register').send({
-      name: 'Responsável 2',
-      email,
-      password: '123456',
-    });
+    const response = await request(app)
+      .post('/auth/responsible/register')
+      .send({
+        name: 'Responsável 2',
+        email,
+        password: '123456',
+      });
 
     expect(response.status).toBe(409);
   });
 
   it('deve rejeitar cadastro com dados inválidos', async () => {
-    const response = await request(app).post('/auth/responsible/register').send({
-      name: '',
-      email: 'email-invalido',
-      password: '',
-    });
+    const response = await request(app)
+      .post('/auth/responsible/register')
+      .send({
+        name: '',
+        email: 'email-invalido',
+        password: '',
+      });
 
     expect(response.status).toBe(400);
   });

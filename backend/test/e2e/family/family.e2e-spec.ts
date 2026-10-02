@@ -1,7 +1,10 @@
 import request from 'supertest';
 
 import app from '../../../src/app.js';
-import { createAndLoginResponsible, createAndLoginChild } from '../../utils/test-helpers.js';
+import {
+  createAndLoginResponsible,
+  createAndLoginChild,
+} from '../../utils/test-helpers.js';
 
 describe('Family', () => {
   it('deve criar uma família como responsável autenticado', async () => {
@@ -46,7 +49,10 @@ describe('Family', () => {
   });
 
   it('deve rejeitar entrada em família com código de convite inválido', async () => {
-    const { token } = await createAndLoginResponsible(app, 'family-invalid-join');
+    const { token } = await createAndLoginResponsible(
+      app,
+      'family-invalid-join',
+    );
 
     const response = await request(app)
       .post('/family/join')
@@ -97,8 +103,14 @@ describe('Family', () => {
   });
 
   it('não deve expor o código de convite para membro comum', async () => {
-    const admin = await createAndLoginResponsible(app, 'family-hide-code-admin');
-    const member = await createAndLoginResponsible(app, 'family-hide-code-member');
+    const admin = await createAndLoginResponsible(
+      app,
+      'family-hide-code-admin',
+    );
+    const member = await createAndLoginResponsible(
+      app,
+      'family-hide-code-member',
+    );
 
     const familyResponse = await request(app)
       .post('/family/')
@@ -183,8 +195,14 @@ describe('Family', () => {
   });
 
   it('deve impedir membro comum de atualizar a família', async () => {
-    const admin = await createAndLoginResponsible(app, 'family-update-fail-admin');
-    const member = await createAndLoginResponsible(app, 'family-update-fail-member');
+    const admin = await createAndLoginResponsible(
+      app,
+      'family-update-fail-admin',
+    );
+    const member = await createAndLoginResponsible(
+      app,
+      'family-update-fail-member',
+    );
 
     const familyResponse = await request(app)
       .post('/family/')
@@ -220,8 +238,14 @@ describe('Family', () => {
   });
 
   it('deve impedir membro comum de excluir a família', async () => {
-    const admin = await createAndLoginResponsible(app, 'family-delete-fail-admin');
-    const member = await createAndLoginResponsible(app, 'family-delete-fail-member');
+    const admin = await createAndLoginResponsible(
+      app,
+      'family-delete-fail-admin',
+    );
+    const member = await createAndLoginResponsible(
+      app,
+      'family-delete-fail-member',
+    );
 
     const familyResponse = await request(app)
       .post('/family/')
@@ -241,7 +265,10 @@ describe('Family', () => {
   });
 
   it('deve regenerar o código de convite como administrador', async () => {
-    const { token } = await createAndLoginResponsible(app, 'family-regen-invite');
+    const { token } = await createAndLoginResponsible(
+      app,
+      'family-regen-invite',
+    );
 
     const familyResponse = await request(app)
       .post('/family/')
@@ -281,7 +308,10 @@ describe('Family', () => {
   });
 
   it('deve impedir o último administrador de sair da família', async () => {
-    const { token } = await createAndLoginResponsible(app, 'family-last-admin-leave');
+    const { token } = await createAndLoginResponsible(
+      app,
+      'family-last-admin-leave',
+    );
 
     const familyResponse = await request(app)
       .post('/family/')
@@ -314,7 +344,9 @@ describe('Family', () => {
       .set('Authorization', `Bearer ${member.token}`);
 
     const response = await request(app)
-      .patch(`/family/${familyResponse.body.data.id}/responsibles/${memberMe.body.data.user.id}/role`)
+      .patch(
+        `/family/${familyResponse.body.data.id}/responsibles/${memberMe.body.data.user.id}/role`,
+      )
       .set('Authorization', `Bearer ${admin.token}`)
       .send({ newRole: 'ADMINISTRADOR' });
 
@@ -322,8 +354,14 @@ describe('Family', () => {
   });
 
   it('deve impedir membro comum de alterar o papel de um responsável', async () => {
-    const admin = await createAndLoginResponsible(app, 'family-role-fail-admin');
-    const member = await createAndLoginResponsible(app, 'family-role-fail-member');
+    const admin = await createAndLoginResponsible(
+      app,
+      'family-role-fail-admin',
+    );
+    const member = await createAndLoginResponsible(
+      app,
+      'family-role-fail-member',
+    );
 
     const familyResponse = await request(app)
       .post('/family/')
@@ -340,7 +378,9 @@ describe('Family', () => {
       .set('Authorization', `Bearer ${member.token}`);
 
     const response = await request(app)
-      .patch(`/family/${familyResponse.body.data.id}/responsibles/${memberMe.body.data.user.id}/role`)
+      .patch(
+        `/family/${familyResponse.body.data.id}/responsibles/${memberMe.body.data.user.id}/role`,
+      )
       .set('Authorization', `Bearer ${member.token}`)
       .send({ newRole: 'ADMINISTRADOR' });
 
@@ -348,7 +388,10 @@ describe('Family', () => {
   });
 
   it('deve impedir rebaixamento do último administrador da família', async () => {
-    const { token } = await createAndLoginResponsible(app, 'family-demote-last-admin');
+    const { token } = await createAndLoginResponsible(
+      app,
+      'family-demote-last-admin',
+    );
 
     const familyResponse = await request(app)
       .post('/family/')
@@ -360,7 +403,9 @@ describe('Family', () => {
       .set('Authorization', `Bearer ${token}`);
 
     const response = await request(app)
-      .patch(`/family/${familyResponse.body.data.id}/responsibles/${meResponse.body.data.user.id}/role`)
+      .patch(
+        `/family/${familyResponse.body.data.id}/responsibles/${meResponse.body.data.user.id}/role`,
+      )
       .set('Authorization', `Bearer ${token}`)
       .send({ newRole: 'RESPONSAVEL' });
 
@@ -369,7 +414,10 @@ describe('Family', () => {
 
   it('deve permitir que o administrador remova um responsável da família', async () => {
     const admin = await createAndLoginResponsible(app, 'family-rm-resp-admin');
-    const member = await createAndLoginResponsible(app, 'family-rm-resp-member');
+    const member = await createAndLoginResponsible(
+      app,
+      'family-rm-resp-member',
+    );
 
     const familyResponse = await request(app)
       .post('/family/')
@@ -386,14 +434,19 @@ describe('Family', () => {
       .set('Authorization', `Bearer ${member.token}`);
 
     const response = await request(app)
-      .delete(`/family/${familyResponse.body.data.id}/responsibles/${memberMe.body.data.user.id}`)
+      .delete(
+        `/family/${familyResponse.body.data.id}/responsibles/${memberMe.body.data.user.id}`,
+      )
       .set('Authorization', `Bearer ${admin.token}`);
 
     expect(response.status).toBe(200);
   });
 
   it('deve impedir o único administrador de se remover da família', async () => {
-    const { token } = await createAndLoginResponsible(app, 'family-rm-last-admin');
+    const { token } = await createAndLoginResponsible(
+      app,
+      'family-rm-last-admin',
+    );
 
     const familyResponse = await request(app)
       .post('/family/')
@@ -405,7 +458,9 @@ describe('Family', () => {
       .set('Authorization', `Bearer ${token}`);
 
     const response = await request(app)
-      .delete(`/family/${familyResponse.body.data.id}/responsibles/${meResponse.body.data.user.id}`)
+      .delete(
+        `/family/${familyResponse.body.data.id}/responsibles/${meResponse.body.data.user.id}`,
+      )
       .set('Authorization', `Bearer ${token}`);
 
     expect(response.status).toBe(403);
@@ -438,7 +493,10 @@ describe('Family', () => {
   });
 
   it('deve rejeitar adição de criança que não existe na família', async () => {
-    const { token } = await createAndLoginResponsible(app, 'family-add-child-notfound');
+    const { token } = await createAndLoginResponsible(
+      app,
+      'family-add-child-notfound',
+    );
 
     const familyResponse = await request(app)
       .post('/family/')
@@ -454,7 +512,10 @@ describe('Family', () => {
   });
 
   it('deve rejeitar adição de criança que já pertence à família', async () => {
-    const { token } = await createAndLoginResponsible(app, 'family-add-child-dup');
+    const { token } = await createAndLoginResponsible(
+      app,
+      'family-add-child-dup',
+    );
 
     const familyResponse = await request(app)
       .post('/family/')
@@ -520,7 +581,10 @@ describe('Family', () => {
   });
 
   it('deve rejeitar remoção de criança que não pertence à família', async () => {
-    const { token } = await createAndLoginResponsible(app, 'family-rm-child-notlinked');
+    const { token } = await createAndLoginResponsible(
+      app,
+      'family-rm-child-notlinked',
+    );
 
     const familyResponse = await request(app)
       .post('/family/')
@@ -538,7 +602,9 @@ describe('Family', () => {
       });
 
     const response = await request(app)
-      .delete(`/family/${familyResponse.body.data.id}/children/${childResponse.body.data.id}`)
+      .delete(
+        `/family/${familyResponse.body.data.id}/children/${childResponse.body.data.id}`,
+      )
       .set('Authorization', `Bearer ${token}`);
 
     expect(response.status).toBe(404);

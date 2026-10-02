@@ -55,7 +55,10 @@ describe('Responsible', () => {
   });
 
   it('deve atualizar a senha do responsável com a senha atual correta', async () => {
-    const { token, password } = await createAndLoginResponsible(app, 'pass-update');
+    const { token, password } = await createAndLoginResponsible(
+      app,
+      'pass-update',
+    );
 
     const response = await request(app)
       .patch('/responsible/me/password')
@@ -83,12 +86,10 @@ describe('Responsible', () => {
   });
 
   it('deve rejeitar alteração de senha sem autenticação', async () => {
-    const response = await request(app)
-      .patch('/responsible/me/password')
-      .send({
-        currentPassword: '123456',
-        newPassword: '654321',
-      });
+    const response = await request(app).patch('/responsible/me/password').send({
+      currentPassword: '123456',
+      newPassword: '654321',
+    });
 
     expect(response.status).toBe(401);
   });
@@ -104,8 +105,7 @@ describe('Responsible', () => {
   });
 
   it('deve rejeitar exclusão da conta do responsável sem autenticação', async () => {
-    const response = await request(app)
-      .delete('/responsible/me');
+    const response = await request(app).delete('/responsible/me');
 
     expect(response.status).toBe(401);
   });

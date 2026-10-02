@@ -4,9 +4,5 @@
     "rootDir": "..",
     "types": ["node", "jest"]
   },
-  "include": [
-    "../src/**/*",
-    "./**/*",
-    "../jest.config.ts"
-  ]
+  "include": ["../src/**/*", "./**/*", "../jest.config.ts"]
 }

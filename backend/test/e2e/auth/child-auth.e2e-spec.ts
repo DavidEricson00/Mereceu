@@ -1,7 +1,10 @@
 import request from 'supertest';
 
 import app from '../../../src/app.js';
-import { createAndLoginResponsible, createAndLoginChild } from '../../utils/test-helpers.js';
+import {
+  createAndLoginResponsible,
+  createAndLoginChild,
+} from '../../utils/test-helpers.js';
 
 describe('Auth - Child', () => {
   it('deve cadastrar uma criança autenticado', async () => {
