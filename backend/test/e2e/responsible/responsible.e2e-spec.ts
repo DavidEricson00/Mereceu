@@ -92,4 +92,21 @@ describe('Responsible', () => {
 
     expect(response.status).toBe(401);
   });
+
+  it('deve excluir a própria conta do responsável autenticado', async () => {
+    const { token } = await createAndLoginResponsible(app, 'delete-me');
+
+    const response = await request(app)
+      .delete('/responsible/me')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(response.status).toBe(200);
+  });
+
+  it('deve rejeitar exclusão da conta do responsável sem autenticação', async () => {
+    const response = await request(app)
+      .delete('/responsible/me');
+
+    expect(response.status).toBe(401);
+  });
 });
