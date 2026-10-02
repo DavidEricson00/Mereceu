@@ -37,17 +37,13 @@ model Responsible {
 }
 
 model Child {
-  id             String @id @default(uuid()) @db.Uuid
-
+  id             String             @id @default(uuid()) @db.Uuid
   name           String
-  username       String @unique
-  loginCode      String @unique
-  recoveryEmail  String
-
+  username       String             @unique
+  loginCode      String             @unique
   photoUrl       String?
-
-  createdAt      DateTime @default(now())
-
+  createdAt      DateTime           @default(now())
+  recoveryEmail  String
   families       FamilyChild[]
   redemptions    RewardRedemption[]
   completedTasks TaskCompletion[]
@@ -72,8 +68,8 @@ model FamilyChild {
   id        String   @id @default(uuid()) @db.Uuid
   familyId  String   @db.Uuid
   childId   String   @db.Uuid
-  points    Int      @default(0)
   createdAt DateTime @default(now())
+  points    Int      @default(0)
   child     Child    @relation(fields: [childId], references: [id], onDelete: Cascade)
   family    Family   @relation(fields: [familyId], references: [id], onDelete: Cascade)
 

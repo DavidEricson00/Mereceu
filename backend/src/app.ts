@@ -25,9 +25,12 @@ app.use(express.json({ limit: '1mb' }));
 app.use(
   pinoHttp({
     logger,
-    autoLogging: {
-      ignore: (req) => req.url === '/health',
-    },
+    autoLogging:
+      env.NODE_ENV === 'test'
+        ? false
+        : {
+            ignore: (req) => req.url === '/health',
+          },
   }),
 );
 app.use('/', router);
