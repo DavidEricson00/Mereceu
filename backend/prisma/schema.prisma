@@ -20,18 +20,50 @@ model Family {
   @@map("family")
 }
 
+model File {
+  id           String   @id @default(uuid()) @db.Uuid
+  storageKey   String   @unique
+  originalName String?
+  mimeType     String
+  size         Int
+  createdAt    DateTime @default(now())
+
+  responsiblePhoto Responsible?
+  childPhoto       Child?
+  taskImage        Task?
+  rewardImage      Reward?
+  taskProof        TaskCompletion?
+  libraryImage     LibraryImage?
+
+  @@map("file")
+}
+
+model LibraryImage {
+  id        String   @id @default(uuid()) @db.Uuid
+  fileId    String   @unique @db.Uuid
+  name      String
+  createdAt DateTime @default(now())
+
+  file    File     @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  tasks   Task[]
+  rewards Reward[]
+
+  @@map("library_image")
+}
+
 model Responsible {
-  id              String              @id @default(uuid()) @db.Uuid
-  name            String
-  email           String              @unique
-  password        String
-  photoUrl        String?
-  createdAt       DateTime            @default(now())
-  families        FamilyResponsible[]
-  createdRewards  Reward[]            @relation("RewardCreatedBy")
-  approvedRewards RewardRedemption[]  @relation("RewardApprovedBy")
-  createdTasks    Task[]              @relation("TaskCreatedBy")
-  approvedTasks   TaskCompletion[]    @relation("TaskApprovedBy")
+  id                       String              @id @default(uuid()) @db.Uuid
+  name                     String
+  email                    String              @unique
+  password                 String
+  photoFileId              String?             @unique @db.Uuid
+  createdAt                DateTime            @default(now())
+  families                 FamilyResponsible[]
+  createdRewards           Reward[]            @relation("RewardCreatedBy")
+  approvedRewards          RewardRedemption[]  @relation("RewardApprovedBy")
+  createdTasks             Task[]              @relation("TaskCreatedBy")
+  approvedTaskCompletions  TaskCompletion[]    @relation("TaskApprovedBy")
+  photo                    File?               @relation(fields: [photoFileId], references: [id], onDelete: SetNull)
 
   @@map("responsible")
 }
@@ -41,12 +73,13 @@ model Child {
   name           String
   username       String             @unique
   loginCode      String             @unique
-  photoUrl       String?
+  photoFileId    String?            @unique @db.Uuid
   createdAt      DateTime           @default(now())
   recoveryEmail  String
   families       FamilyChild[]
   redemptions    RewardRedemption[]
   completedTasks TaskCompletion[]
+  photo          File?              @relation(fields: [photoFileId], references: [id], onDelete: SetNull)
 
   @@map("child")
 }
@@ -78,20 +111,25 @@ model FamilyChild {
 }
 
 model Task {
-  id            String           @id @default(uuid()) @db.Uuid
-  familyId      String           @db.Uuid
-  createdById   String           @db.Uuid
+  id            String        @id @default(uuid()) @db.Uuid
+  familyId      String        @db.Uuid
+  createdById   String        @db.Uuid
+  imageFileId   String?       @unique @db.Uuid
+  libraryImageId String?      @db.Uuid
   title         String
   description   String?
   category      TaskCategory
   points        Int
   dueDate       DateTime?
-  requiredProof Boolean          @default(false)
-  status        TaskStatus       @default(PENDENTE)
-  createdAt     DateTime         @default(now())
-  createdBy     Responsible      @relation("TaskCreatedBy", fields: [createdById], references: [id])
-  family        Family           @relation(fields: [familyId], references: [id], onDelete: Cascade)
-  completions   TaskCompletion[]
+  requiredProof Boolean       @default(false)
+  status        TaskStatus    @default(PENDENTE)
+  createdAt     DateTime      @default(now())
+
+  createdBy    Responsible   @relation("TaskCreatedBy", fields: [createdById], references: [id])
+  family       Family        @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  image        File?         @relation(fields: [imageFileId], references: [id], onDelete: SetNull)
+  libraryImage LibraryImage? @relation(fields: [libraryImageId], references: [id], onDelete: SetNull)
+  completions  TaskCompletion[]
 
   @@map("task")
 }
@@ -100,14 +138,16 @@ model TaskCompletion {
   id           String       @id @default(uuid()) @db.Uuid
   taskId       String       @db.Uuid
   childId      String       @db.Uuid
-  proofPhoto   String?
+  proofFileId  String?      @unique @db.Uuid
   status       TaskStatus   @default(EM_ANALISE)
   approvedById String?      @db.Uuid
   completedAt  DateTime?
   approvedAt   DateTime?
-  approvedBy   Responsible? @relation("TaskApprovedBy", fields: [approvedById], references: [id])
-  child        Child        @relation(fields: [childId], references: [id], onDelete: Cascade)
-  task         Task         @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  approvedBy Responsible? @relation("TaskApprovedBy", fields: [approvedById], references: [id])
+  child      Child        @relation(fields: [childId], references: [id], onDelete: Cascade)
+  task       Task         @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  proof      File?        @relation(fields: [proofFileId], references: [id], onDelete: SetNull)
 
   @@map("task_completion")
 }
@@ -116,18 +156,22 @@ model Reward {
   id               String             @id @default(uuid()) @db.Uuid
   familyId         String             @db.Uuid
   createdById      String             @db.Uuid
+  imageFileId      String?            @unique @db.Uuid
+  libraryImageId   String?            @db.Uuid
   name             String
   description      String?
   type             RewardType
   costPoints       Int
   redemptionLimit  Int?
   redeemedQuantity Int                @default(0)
-  imageUrl         String?
   active           Boolean            @default(true)
   createdAt        DateTime           @default(now())
-  createdBy        Responsible        @relation("RewardCreatedBy", fields: [createdById], references: [id])
-  family           Family             @relation(fields: [familyId], references: [id], onDelete: Cascade)
-  redemptions      RewardRedemption[]
+
+  createdBy    Responsible    @relation("RewardCreatedBy", fields: [createdById], references: [id])
+  family       Family         @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  image        File?          @relation(fields: [imageFileId], references: [id], onDelete: SetNull)
+  libraryImage LibraryImage?  @relation(fields: [libraryImageId], references: [id], onDelete: SetNull)
+  redemptions  RewardRedemption[]
 
   @@map("reward")
 }
@@ -140,9 +184,10 @@ model RewardRedemption {
   approvedById String?                @db.Uuid
   createdAt    DateTime               @default(now())
   approvedAt   DateTime?
-  approvedBy   Responsible?           @relation("RewardApprovedBy", fields: [approvedById], references: [id])
-  child        Child                  @relation(fields: [childId], references: [id], onDelete: Cascade)
-  reward       Reward                 @relation(fields: [rewardId], references: [id], onDelete: Cascade)
+
+  approvedBy Responsible? @relation("RewardApprovedBy", fields: [approvedById], references: [id])
+  child      Child        @relation(fields: [childId], references: [id], onDelete: Cascade)
+  reward     Reward       @relation(fields: [rewardId], references: [id], onDelete: Cascade)
 
   @@map("reward_redemption")
 }
