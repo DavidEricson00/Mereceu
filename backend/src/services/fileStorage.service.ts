@@ -1,7 +1,8 @@
-import { randomUUID } from "node:crypto";
-import { Readable } from "node:stream";
+import { randomUUID } from 'node:crypto';
 
-import { minioClient, storageConfig } from "@/config/storage.js";
+import { DeleteObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
+
+import { s3Client, storageConfig } from '@/config/storage.js';
 
 export class FileStorageService {
   async upload(
@@ -12,23 +13,28 @@ export class FileStorageService {
     const extension = originalName.split('.').pop();
     const storageKey = extension
       ? `${randomUUID()}.${extension}`
-      : `${randomUUID()}`;
+      : randomUUID();
 
-    await minioClient.putObject(
-      storageConfig.bucket,
-      storageKey,
-      Readable.from(file),
-      file.length,
-      {
-        'Content-Type': mimeType,
-      }
+    await s3Client.send(
+      new PutObjectCommand({
+        Bucket: storageConfig.bucket,
+        Key: storageKey,
+        Body: file,
+        ContentType: mimeType,
+        ContentLength: file.length,
+      }),
     );
 
     return { storageKey, size: file.length };
   }
 
   async delete(storageKey: string): Promise<void> {
-    await minioClient.removeObject(storageConfig.bucket, storageKey);
+    await s3Client.send(
+      new DeleteObjectCommand({
+        Bucket: storageConfig.bucket,
+        Key: storageKey,
+      }),
+    );
   }
 }
 
