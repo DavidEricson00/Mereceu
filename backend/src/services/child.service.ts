@@ -10,6 +10,7 @@ import {
 
 import { ERROR_CODES } from '@/constants/error-codes.js';
 import { HTTP_STATUS } from '@/constants/http-status.js';
+import { STORAGE_FOLDERS } from '@/constants/storage.js';
 import { AppError } from '@/errors/app-error.js';
 import {
   discardFile,
@@ -82,7 +83,9 @@ export async function updateChild(
     }
   }
 
-  const newPhoto = file ? await saveFile(file) : undefined;
+  const newPhoto = file
+    ? await saveFile(file, STORAGE_FOLDERS.CHILD_PHOTOS)
+    : undefined;
 
   let updatedChild: ChildWithOutLoginCode;
 

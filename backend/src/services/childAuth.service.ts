@@ -10,6 +10,7 @@ import {
 import { generateLoginCode } from '@utils/loginCode.js';
 
 import { AUTH_ROLES } from '@/constants/auth.js';
+import { STORAGE_FOLDERS } from '@/constants/storage.js';
 import { discardFile, saveFile, withPhotoUrl } from '@/services/file.service.js';
 import { generateAccessToken } from '@/utils/jwt.js';
 import { sanitizeChild } from '@/utils/sanitize-child.js';
@@ -56,7 +57,9 @@ export async function registerChild(
 
   const loginCode = await gerarLoginCodeUnico();
 
-  const newPhoto = file ? await saveFile(file) : undefined;
+  const newPhoto = file
+    ? await saveFile(file, STORAGE_FOLDERS.CHILD_PHOTOS)
+    : undefined;
 
   let child: ChildWithLoginCode;
 

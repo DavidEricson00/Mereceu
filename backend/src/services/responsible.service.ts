@@ -3,6 +3,7 @@ import bcrypt from 'bcrypt';
 import { ERROR_CODES } from '@/constants/error-codes.js';
 import { HTTP_STATUS } from '@/constants/http-status.js';
 import { BCRYPT_SALT_ROUNDS } from '@/constants/security.js';
+import { STORAGE_FOLDERS } from '@/constants/storage.js';
 import { AppError } from '@/errors/app-error.js';
 import { findAdministratorFamilies } from '@/repositories/family.repository.js';
 import {
@@ -65,7 +66,9 @@ export async function updateResponsible(
     }
   }
 
-  const newPhoto = file ? await saveFile(file) : undefined;
+  const newPhoto = file
+    ? await saveFile(file, STORAGE_FOLDERS.RESPONSIBLE_PHOTOS)
+    : undefined;
 
   let updatedResponsible: ResponsibleWithOutPassword;
 
