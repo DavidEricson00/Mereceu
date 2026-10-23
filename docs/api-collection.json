@@ -90,10 +90,6 @@
             "method": "POST",
             "header": [
               {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
                 "key": "Authorization",
                 "value": "Bearer {{responsibleToken}}"
               }
@@ -110,13 +106,29 @@
               ]
             },
             "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"João\",\n  \"username\": \"joao123\",\n  \"recoveryEmail\": \"responsavel@example.com\",\n  \"photoUrl\": \"https://example.com/photo.jpg\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "name",
+                  "value": "João",
+                  "type": "text"
+                },
+                {
+                  "key": "username",
+                  "value": "joao123",
+                  "type": "text"
+                },
+                {
+                  "key": "recoveryEmail",
+                  "value": "responsavel@example.com",
+                  "type": "text"
+                },
+                {
+                  "key": "photo",
+                  "type": "file",
+                  "src": []
                 }
-              }
+              ]
             }
           },
           "response": []
@@ -160,10 +172,6 @@
             "method": "PATCH",
             "header": [
               {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
                 "key": "Authorization",
                 "value": "Bearer {{childToken}}"
               }
@@ -179,13 +187,29 @@
               ]
             },
             "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"João Silva\",\n  \"username\": \"joao123\",\n  \"recoveryEmail\": \"responsavel@example.com\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "name",
+                  "value": "João Silva",
+                  "type": "text"
+                },
+                {
+                  "key": "username",
+                  "value": "joao123",
+                  "type": "text"
+                },
+                {
+                  "key": "recoveryEmail",
+                  "value": "responsavel@example.com",
+                  "type": "text"
+                },
+                {
+                  "key": "photo",
+                  "type": "file",
+                  "src": []
                 }
-              }
+              ]
             }
           },
           "response": []
@@ -247,12 +271,7 @@
           "name": "POST /auth/responsible/register",
           "request": {
             "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
+            "header": [],
             "url": {
               "raw": "{{baseUrl}}/auth/responsible/register",
               "host": [
@@ -265,13 +284,29 @@
               ]
             },
             "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"Maria Silva\",\n  \"email\": \"maria@example.com\",\n  \"password\": \"12345678\",\n  \"photoUrl\": \"https://example.com/photo.jpg\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "name",
+                  "value": "Maria Silva",
+                  "type": "text"
+                },
+                {
+                  "key": "email",
+                  "value": "maria@example.com",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "12345678",
+                  "type": "text"
+                },
+                {
+                  "key": "photo",
+                  "type": "file",
+                  "src": []
                 }
-              }
+              ]
             }
           },
           "response": []
@@ -315,10 +350,6 @@
             "method": "PATCH",
             "header": [
               {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
                 "key": "Authorization",
                 "value": "Bearer {{responsibleToken}}"
               }
@@ -334,13 +365,24 @@
               ]
             },
             "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"Maria Silva\",\n  \"email\": \"maria@example.com\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "name",
+                  "value": "Maria Silva",
+                  "type": "text"
+                },
+                {
+                  "key": "email",
+                  "value": "maria@example.com",
+                  "type": "text"
+                },
+                {
+                  "key": "photo",
+                  "type": "file",
+                  "src": []
                 }
-              }
+              ]
             }
           },
           "response": []
