@@ -18,6 +18,8 @@ import {
   removeChild,
 } from '../repositories/family.repository.js';
 
+import { withPhotoUrl } from './file.service.js';
+
 import { AUTH_ROLES, type AuthRole } from '@/constants/auth.js';
 import { ERROR_CODES } from '@/constants/error-codes.js';
 import { HTTP_STATUS } from '@/constants/http-status.js';
@@ -27,6 +29,7 @@ import {
   findPublicById,
   findPublicByUsername,
 } from '@/repositories/child.repository.js';
+import type { StoredPhoto } from '@/repositories/file.repository.js';
 import { generateInviteCode } from '@/utils/familyCode.js';
 import type { AddChildFamilyInput } from '@/validations/family/add-child.schema.js';
 import type { CreateFamilyInput } from '@/validations/family/create.schema.js';
@@ -201,6 +204,29 @@ async function joinChildToFamily(familyId: string, childId: string) {
   return addChild(familyId, childId);
 }
 
+async function withMemberPhotoUrls<
+  F extends {
+    children: { child: { photo: StoredPhoto } }[];
+    responsibles: { responsible: { photo: StoredPhoto } }[];
+  },
+>(family: F) {
+  const children = await Promise.all(
+    family.children.map(async (link) => ({
+      ...link,
+      child: await withPhotoUrl(link.child),
+    })),
+  );
+
+  const responsibles = await Promise.all(
+    family.responsibles.map(async (link) => ({
+      ...link,
+      responsible: await withPhotoUrl(link.responsible),
+    })),
+  );
+
+  return { ...family, children, responsibles };
+}
+
 export async function createFamily(
   data: CreateFamilyInput,
   responsibleId: string,
@@ -267,8 +293,10 @@ export async function getFamilyById(
 
   await validateUserAccess(family.id, userId, userRole);
 
+  const familyWithPhotos = await withMemberPhotoUrls(family);
+
   if (userRole === AUTH_ROLES.CHILD) {
-    const { inviteCode, ...familyWithoutCode } = family;
+    const { inviteCode, ...familyWithoutCode } = familyWithPhotos;
 
     return familyDetailsPublicSchema.parse(familyWithoutCode);
   }
@@ -276,12 +304,12 @@ export async function getFamilyById(
   const responsibleLink = await validateResponsibleAccess(family.id, userId);
 
   if (responsibleLink.role !== FamilyRole.ADMINISTRADOR) {
-    const { inviteCode, ...familyWithoutCode } = family;
+    const { inviteCode, ...familyWithoutCode } = familyWithPhotos;
 
     return familyDetailsPublicSchema.parse(familyWithoutCode);
   }
 
-  return familyDetailsSchema.parse(family);
+  return familyDetailsSchema.parse(familyWithPhotos);
 }
 
 export async function joinFamilyByInviteCode(
@@ -441,13 +469,15 @@ export async function addChildToFamily(
 
   const addedChild = await addChild(family.id, child.id);
 
+  const childWithPhotoUrl = await withPhotoUrl(child);
+
   return familyChildResponseSchema.parse({
     ...addedChild,
     child: {
-      id: child.id,
-      name: child.name,
-      username: child.username,
-      photoUrl: child.photoUrl,
+      id: childWithPhotoUrl.id,
+      name: childWithPhotoUrl.name,
+      username: childWithPhotoUrl.username,
+      photoUrl: childWithPhotoUrl.photoUrl,
     },
   });
 }

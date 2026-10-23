@@ -1,11 +1,16 @@
 import prisma from '@config/prisma.js';
 
+import {
+  photoSelect,
+  type StoredPhoto,
+} from '@/repositories/file.repository.js';
+
 export type ChildWithLoginCode = {
   id: string;
   name: string;
   username: string;
   loginCode: string;
-  photoUrl?: string | null;
+  photo: StoredPhoto;
   createdAt: Date;
   recoveryEmail: string;
 };
@@ -14,13 +19,14 @@ export type UpdateChildData = {
   name?: string;
   username?: string;
   recoveryEmail?: string;
+  photoFileId?: string;
 };
 
 export type ChildWithOutLoginCode = {
   id: string;
   name: string;
   username: string;
-  photoUrl?: string | null;
+  photo: StoredPhoto;
   createdAt: Date;
   recoveryEmail: string;
 };
@@ -29,7 +35,7 @@ export type ChildPublic = {
   id: string;
   name: string;
   username: string;
-  photoUrl?: string | null;
+  photo: StoredPhoto;
   createdAt: Date;
 };
 
@@ -42,7 +48,7 @@ export async function findById(
       id: true,
       name: true,
       username: true,
-      photoUrl: true,
+      photo: photoSelect,
       createdAt: true,
       recoveryEmail: true,
     },
@@ -56,7 +62,7 @@ export async function findPublicById(id: string): Promise<ChildPublic | null> {
       id: true,
       name: true,
       username: true,
-      photoUrl: true,
+      photo: photoSelect,
       createdAt: true,
     },
   });
@@ -66,11 +72,20 @@ export async function create(data: {
   name: string;
   username: string;
   loginCode: string;
-  photoUrl?: string;
   recoveryEmail: string;
+  photoFileId?: string;
 }): Promise<ChildWithLoginCode> {
   return prisma.child.create({
     data,
+    select: {
+      id: true,
+      name: true,
+      username: true,
+      loginCode: true,
+      photo: photoSelect,
+      createdAt: true,
+      recoveryEmail: true,
+    },
   });
 }
 
@@ -85,7 +100,7 @@ export async function update(
       id: true,
       name: true,
       username: true,
-      photoUrl: true,
+      photo: photoSelect,
       createdAt: true,
       recoveryEmail: true,
     },
@@ -108,7 +123,7 @@ export async function findByUsername(
       name: true,
       username: true,
       loginCode: true,
-      photoUrl: true,
+      photo: photoSelect,
       createdAt: true,
       recoveryEmail: true,
     },
@@ -119,14 +134,12 @@ export async function findPublicByUsername(
   username: string,
 ): Promise<ChildPublic | null> {
   return prisma.child.findUnique({
-    where: {
-      username,
-    },
+    where: { username },
     select: {
       id: true,
       name: true,
       username: true,
-      photoUrl: true,
+      photo: photoSelect,
       createdAt: true,
     },
   });
@@ -142,7 +155,7 @@ export async function findByLoginCode(
       name: true,
       username: true,
       loginCode: true,
-      photoUrl: true,
+      photo: photoSelect,
       createdAt: true,
       recoveryEmail: true,
     },
@@ -161,7 +174,7 @@ export async function updateLoginCode(
       name: true,
       username: true,
       loginCode: true,
-      photoUrl: true,
+      photo: photoSelect,
       createdAt: true,
       recoveryEmail: true,
     },

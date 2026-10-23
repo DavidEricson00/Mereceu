@@ -10,7 +10,7 @@ export async function register(
   next: NextFunction,
 ) {
   try {
-    const child = await registerChild(req.body);
+    const child = await registerChild(req.body, req.file);
 
     return res
       .status(HTTP_STATUS.CREATED)

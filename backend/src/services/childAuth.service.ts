@@ -5,10 +5,17 @@ import {
   create,
   findByLoginCode,
   findByUsername,
+  type ChildWithLoginCode,
 } from '@repositories/child.repository.js';
 import { generateLoginCode } from '@utils/loginCode.js';
 
 import { AUTH_ROLES } from '@/constants/auth.js';
+import { STORAGE_FOLDERS } from '@/constants/storage.js';
+import {
+  discardFile,
+  saveFile,
+  withPhotoUrl,
+} from '@/services/file.service.js';
 import { generateAccessToken } from '@/utils/jwt.js';
 import { sanitizeChild } from '@/utils/sanitize-child.js';
 import type { LoginChildInput } from '@/validations/child/login.schema.js';
@@ -38,7 +45,10 @@ async function gerarLoginCodeUnico(): Promise<string> {
   );
 }
 
-export async function registerChild(data: RegisterChildInput) {
+export async function registerChild(
+  data: RegisterChildInput,
+  file?: Express.Multer.File,
+) {
   const childExist = await findByUsername(data.username);
 
   if (childExist) {
@@ -51,17 +61,29 @@ export async function registerChild(data: RegisterChildInput) {
 
   const loginCode = await gerarLoginCodeUnico();
 
-  const child = await create({
-    name: data.name,
-    username: data.username,
-    loginCode,
-    recoveryEmail: data.recoveryEmail,
-    ...(data.photoUrl !== undefined && {
-      photoUrl: data.photoUrl,
-    }),
-  });
+  const newPhoto = file
+    ? await saveFile(file, STORAGE_FOLDERS.CHILD_PHOTOS)
+    : undefined;
 
-  return childCreatedResponseSchema.parse(child);
+  let child: ChildWithLoginCode;
+
+  try {
+    child = await create({
+      name: data.name,
+      username: data.username,
+      loginCode,
+      recoveryEmail: data.recoveryEmail,
+      ...(newPhoto ? { photoFileId: newPhoto.id } : {}),
+    });
+  } catch (error) {
+    if (newPhoto) {
+      await discardFile(newPhoto);
+    }
+
+    throw error;
+  }
+
+  return childCreatedResponseSchema.parse(await withPhotoUrl(child));
 }
 
 export async function loginChild(data: LoginChildInput) {
@@ -79,6 +101,6 @@ export async function loginChild(data: LoginChildInput) {
 
   return loginChildResponseSchema.parse({
     accessToken,
-    user: sanitizeChild(child),
+    user: await withPhotoUrl(sanitizeChild(child)),
   });
 }

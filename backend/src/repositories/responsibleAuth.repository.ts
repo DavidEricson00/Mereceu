@@ -1,11 +1,16 @@
 import prisma from '@config/prisma.js';
 
+import {
+  photoSelect,
+  type StoredPhoto,
+} from '@/repositories/file.repository.js';
+
 export type ResponsibleWithPassword = {
   id: string;
   name: string;
   email: string;
   password: string;
-  photoUrl: string | null;
+  photo: StoredPhoto;
   createdAt: Date;
 };
 
@@ -13,7 +18,7 @@ export type ResponsibleWithOutPassword = {
   id: string;
   name: string;
   email: string;
-  photoUrl: string | null;
+  photo: StoredPhoto;
   createdAt: Date;
 };
 
@@ -26,7 +31,7 @@ export async function findByEmail(
       id: true,
       name: true,
       email: true,
-      photoUrl: true,
+      photo: photoSelect,
       password: true,
       createdAt: true,
     },
@@ -37,7 +42,7 @@ export async function create(data: {
   name: string;
   email: string;
   password: string;
-  photoUrl?: string;
+  photoFileId?: string;
 }): Promise<ResponsibleWithOutPassword> {
   return prisma.responsible.create({
     data,
@@ -45,7 +50,7 @@ export async function create(data: {
       id: true,
       name: true,
       email: true,
-      photoUrl: true,
+      photo: photoSelect,
       createdAt: true,
     },
   });

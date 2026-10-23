@@ -3,7 +3,17 @@ openapi: 3.0.3
 info:
   title: Mereceu API
   version: 1.0.0
-  description: API do aplicativo Mereceu.
+  description: |
+    API do aplicativo Mereceu.
+
+    **Fotos de perfil**
+
+    - A foto é enviada via `multipart/form-data` no campo `photo`.
+    - Formatos aceitos: JPEG, PNG e WebP. Tamanho máximo: 5 MB.
+    - As respostas devolvem `photoUrl`, uma URL assinada e **temporária** (expira em 1 hora).
+      O app não deve guardá-la por tempo indefinido: busque o recurso novamente (ex.: `GET /auth/me`)
+      quando a imagem deixar de carregar.
+    - `photoUrl` é `null` quando o usuário não possui foto.
 
 servers:
   - url: http://localhost:3000
@@ -72,13 +82,23 @@ paths:
       tags:
         - Child Auth
       summary: Cadastrar criança
-      description: Cadastra uma criança. Requer autenticação de um responsável.
+      description: |
+        Cadastra uma criança. Requer autenticação de um responsável.
+
+        A foto é opcional. Para enviá-la, use `multipart/form-data` com o campo `photo`
+        (JPEG, PNG ou WebP, até 5 MB). Sem foto, também é possível enviar `application/json`.
       operationId: registerChild
       security:
         - bearerAuth: []
       requestBody:
         required: true
         content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RegisterChildMultipartRequest'
+            encoding:
+              photo:
+                contentType: image/jpeg, image/png, image/webp
           application/json:
             schema:
               $ref: '#/components/schemas/RegisterChildRequest'
@@ -86,7 +106,6 @@ paths:
               name: Maria Silva
               username: maria_silva
               recoveryEmail: maria@example.com
-              photoUrl: https://example.com/photo.jpg
       responses:
         '201':
           description: Criança cadastrada com sucesso.
@@ -95,7 +114,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ChildCreatedResponseWrapper'
         '400':
-          description: Dados de entrada inválidos.
+          description: Dados de entrada inválidos, formato de imagem não permitido ou arquivo acima do limite de 5 MB.
         '401':
           description: Token JWT ausente, inválido ou expirado.
         '403':
@@ -140,13 +159,24 @@ paths:
       tags:
         - Child
       summary: Atualizar própria conta
-      description: Atualiza os dados da criança autenticada. É necessário informar pelo menos um campo.
+      description: |
+        Atualiza os dados da criança autenticada. É necessário informar pelo menos um campo **ou** uma foto.
+
+        Para trocar a foto, use `multipart/form-data` com o campo `photo`
+        (JPEG, PNG ou WebP, até 5 MB). É possível enviar somente a foto. A foto anterior é removida
+        automaticamente depois que a nova é salva.
       operationId: updateChildMe
       security:
         - bearerAuth: []
       requestBody:
         required: true
         content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UpdateChildMultipartRequest'
+            encoding:
+              photo:
+                contentType: image/jpeg, image/png, image/webp
           application/json:
             schema:
               $ref: '#/components/schemas/UpdateChildRequest'
@@ -177,7 +207,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ChildPublicResponseWrapper'
         '400':
-          description: Dados de entrada inválidos ou nenhum campo informado.
+          description: Dados de entrada inválidos, formato de imagem não permitido, arquivo acima do limite de 5 MB ou nenhum campo/foto informado.
         '401':
           description: Token JWT ausente, inválido ou expirado.
         '403':
@@ -191,7 +221,7 @@ paths:
       tags:
         - Child
       summary: Excluir própria conta
-      description: Exclui a conta da criança autenticada.
+      description: Exclui a conta da criança autenticada, incluindo a foto de perfil.
       operationId: deleteChildMe
       security:
         - bearerAuth: []
@@ -249,11 +279,21 @@ paths:
       tags:
         - Responsible Auth
       summary: Cadastrar responsável
-      description: Cria uma nova conta de responsável.
+      description: |
+        Cria uma nova conta de responsável.
+
+        A foto é opcional. Para enviá-la, use `multipart/form-data` com o campo `photo`
+        (JPEG, PNG ou WebP, até 5 MB). Sem foto, também é possível enviar `application/json`.
       operationId: registerResponsible
       requestBody:
         required: true
         content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RegisterResponsibleMultipartRequest'
+            encoding:
+              photo:
+                contentType: image/jpeg, image/png, image/webp
           application/json:
             schema:
               $ref: '#/components/schemas/RegisterResponsibleRequest'
@@ -261,7 +301,6 @@ paths:
               name: João Silva
               email: joao@example.com
               password: senha123
-              photoUrl: https://example.com/photo.jpg
       responses:
         '201':
           description: Responsável cadastrado com sucesso.
@@ -270,7 +309,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ResponsiblePublicResponseWrapper'
         '400':
-          description: Dados de entrada inválidos.
+          description: Dados de entrada inválidos, formato de imagem não permitido ou arquivo acima do limite de 5 MB.
         '409':
           description: Email já cadastrado.
 
@@ -311,13 +350,24 @@ paths:
       tags:
         - Responsible
       summary: Atualizar própria conta
-      description: Atualiza os dados do responsável autenticado. É necessário informar pelo menos um campo.
+      description: |
+        Atualiza os dados do responsável autenticado. É necessário informar pelo menos um campo **ou** uma foto.
+
+        Para trocar a foto, use `multipart/form-data` com o campo `photo`
+        (JPEG, PNG ou WebP, até 5 MB). É possível enviar somente a foto. A foto anterior é removida
+        automaticamente depois que a nova é salva.
       operationId: updateResponsibleMe
       security:
         - bearerAuth: []
       requestBody:
         required: true
         content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UpdateResponsibleMultipartRequest'
+            encoding:
+              photo:
+                contentType: image/jpeg, image/png, image/webp
           application/json:
             schema:
               $ref: '#/components/schemas/UpdateResponsibleRequest'
@@ -343,7 +393,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ResponsiblePublicResponseWrapper'
         '400':
-          description: Dados de entrada inválidos ou nenhum campo informado.
+          description: Dados de entrada inválidos, formato de imagem não permitido, arquivo acima do limite de 5 MB ou nenhum campo/foto informado.
         '401':
           description: Token JWT ausente, inválido ou expirado.
         '403':
@@ -357,7 +407,7 @@ paths:
       tags:
         - Responsible
       summary: Excluir própria conta
-      description: Exclui a conta do responsável autenticado. O responsável não pode possuir famílias nas quais ainda seja administrador.
+      description: Exclui a conta do responsável autenticado, incluindo a foto de perfil. O responsável não pode possuir famílias nas quais ainda seja administrador.
       operationId: deleteResponsibleMe
       security:
         - bearerAuth: []
@@ -506,7 +556,7 @@ paths:
       tags:
         - Family
       summary: Obter família
-      description: Retorna os detalhes de uma família da qual o usuário autenticado participa. Administradores recebem também o código de convite.
+      description: Retorna os detalhes de uma família da qual o usuário autenticado participa. Administradores recebem também o código de convite. As fotos dos membros são devolvidas como URLs assinadas e temporárias.
       operationId: getFamilyById
       security:
         - bearerAuth: []
@@ -868,6 +918,21 @@ components:
   schemas:
 
     # ----------------------------------------------------------
+    # FILES
+    # ----------------------------------------------------------
+
+    PhotoFile:
+      type: string
+      format: binary
+      description: Imagem de perfil. Formatos aceitos JPEG, PNG ou WebP, com no máximo 5 MB.
+
+    PhotoUrl:
+      type: string
+      format: uri
+      nullable: true
+      description: URL assinada e temporária da foto (expira em 1 hora). Null quando não há foto.
+
+    # ----------------------------------------------------------
     # AUTH
     # ----------------------------------------------------------
 
@@ -889,9 +954,7 @@ components:
           type: string
           format: email
         photoUrl:
-          type: string
-          format: uri
-          nullable: true
+          $ref: '#/components/schemas/PhotoUrl'
         createdAt:
           type: string
           format: date-time
@@ -913,9 +976,7 @@ components:
         username:
           type: string
         photoUrl:
-          type: string
-          format: uri
-          nullable: true
+          $ref: '#/components/schemas/PhotoUrl'
         createdAt:
           type: string
           format: date-time
@@ -976,9 +1037,28 @@ components:
         recoveryEmail:
           type: string
           format: email
-        photoUrl:
+
+    RegisterChildMultipartRequest:
+      type: object
+      required:
+        - name
+        - username
+        - recoveryEmail
+      properties:
+        name:
           type: string
-          format: uri
+          minLength: 2
+          maxLength: 100
+        username:
+          type: string
+          minLength: 3
+          maxLength: 30
+          pattern: '^[a-zA-Z0-9_]+$'
+        recoveryEmail:
+          type: string
+          format: email
+        photo:
+          $ref: '#/components/schemas/PhotoFile'
 
     LoginChildRequest:
       type: object
@@ -996,7 +1076,7 @@ components:
 
     UpdateChildRequest:
       type: object
-      minProperties: 1
+      description: Corpo JSON (sem foto). Informe pelo menos um campo.
       properties:
         name:
           type: string
@@ -1010,6 +1090,25 @@ components:
         recoveryEmail:
           type: string
           format: email
+
+    UpdateChildMultipartRequest:
+      type: object
+      description: Todos os campos são opcionais, mas é necessário informar pelo menos um campo ou a foto.
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 100
+        username:
+          type: string
+          minLength: 3
+          maxLength: 30
+          pattern: '^[a-zA-Z0-9_]+$'
+        recoveryEmail:
+          type: string
+          format: email
+        photo:
+          $ref: '#/components/schemas/PhotoFile'
 
     ChildCreatedResponse:
       type: object
@@ -1030,9 +1129,7 @@ components:
         username:
           type: string
         photoUrl:
-          type: string
-          format: uri
-          nullable: true
+          $ref: '#/components/schemas/PhotoUrl'
         createdAt:
           type: string
           format: date-time
@@ -1075,9 +1172,27 @@ components:
           type: string
           minLength: 6
           maxLength: 100
-        photoUrl:
+
+    RegisterResponsibleMultipartRequest:
+      type: object
+      required:
+        - name
+        - email
+        - password
+      properties:
+        name:
           type: string
-          format: uri
+          minLength: 2
+          maxLength: 100
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 6
+          maxLength: 100
+        photo:
+          $ref: '#/components/schemas/PhotoFile'
 
     LoginResponsibleRequest:
       type: object
@@ -1095,7 +1210,7 @@ components:
 
     UpdateResponsibleRequest:
       type: object
-      minProperties: 1
+      description: Corpo JSON (sem foto). Informe pelo menos um campo.
       properties:
         name:
           type: string
@@ -1104,6 +1219,20 @@ components:
         email:
           type: string
           format: email
+
+    UpdateResponsibleMultipartRequest:
+      type: object
+      description: Todos os campos são opcionais, mas é necessário informar pelo menos um campo ou a foto.
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 100
+        email:
+          type: string
+          format: email
+        photo:
+          $ref: '#/components/schemas/PhotoFile'
 
     UpdateResponsiblePasswordRequest:
       type: object
@@ -1325,8 +1454,7 @@ components:
             username:
               type: string
             photoUrl:
-              type: string
-              nullable: true
+              $ref: '#/components/schemas/PhotoUrl'
 
     FamilyResponsible:
       type: object
@@ -1361,8 +1489,7 @@ components:
             name:
               type: string
             photoUrl:
-              type: string
-              nullable: true
+              $ref: '#/components/schemas/PhotoUrl'
 
     FamilyTask:
       type: object

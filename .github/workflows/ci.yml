@@ -36,6 +36,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Start LocalStack
+        env:
+          LOCALSTACK_AUTH_TOKEN: ${{ secrets.LOCALSTACK_AUTH_TOKEN }}
+        run: |
+          docker run -d --name localstack \
+            -p 4566:4566 \
+            -e LOCALSTACK_AUTH_TOKEN \
+            -e SERVICES=s3 \
+            localstack/localstack:latest
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -54,4 +64,20 @@ jobs:
 
       - run: npm run prisma:validate
 
+      - name: Wait for LocalStack
+        run: |
+          for i in $(seq 1 60); do
+            if curl -sf http://localhost:4566/_localstack/health > /dev/null; then
+              echo "LocalStack pronto"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "LocalStack não ficou pronto a tempo"
+          exit 1
+
       - run: npm test
+
+      - name: LocalStack logs
+        if: failure()
+        run: docker logs localstack || true

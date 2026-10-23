@@ -3,6 +3,7 @@ import { ERROR_CODES } from '@constants/error-codes.js';
 import { HTTP_STATUS } from '@constants/http-status.js';
 import { AppError } from '@errors/app-error.js';
 import type { NextFunction, Request, Response } from 'express';
+import multer from 'multer';
 
 import { Prisma } from '@/generated/prisma/client.js';
 
@@ -67,6 +68,32 @@ export function errorHandler(
         details: null,
       });
     }
+  }
+
+  if (error instanceof multer.MulterError) {
+    logger.warn(
+      {
+        err: error,
+        path: req.path,
+      },
+      error.message,
+    );
+
+    if (error.code === 'LIMIT_FILE_SIZE') {
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({
+        success: false,
+        code: ERROR_CODES.INVALID_INPUT,
+        message: 'Arquivo acima do limite de 5 MB.',
+        details: null,
+      });
+    }
+
+    return res.status(HTTP_STATUS.BAD_REQUEST).json({
+      success: false,
+      code: ERROR_CODES.INVALID_INPUT,
+      message: error.message,
+      details: null,
+    });
   }
 
   logger.error(

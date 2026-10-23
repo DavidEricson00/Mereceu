@@ -1,5 +1,7 @@
 import prisma from '@config/prisma.js';
 
+import { photoSelect } from '@/repositories/file.repository.js';
+
 export async function findChildById(id: string) {
   return prisma.child.findUnique({
     where: { id },
@@ -7,7 +9,7 @@ export async function findChildById(id: string) {
       id: true,
       name: true,
       username: true,
-      photoUrl: true,
+      photo: photoSelect,
       createdAt: true,
     },
   });
@@ -20,7 +22,7 @@ export async function findResponsibleById(id: string) {
       id: true,
       name: true,
       email: true,
-      photoUrl: true,
+      photo: photoSelect,
       createdAt: true,
     },
   });

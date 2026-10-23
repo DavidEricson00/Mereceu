@@ -17,7 +17,7 @@ export async function updateMe(
   try {
     const requesterId = req.user.id;
 
-    const child = await updateChild(requesterId, req.body);
+    const child = await updateChild(requesterId, req.body, req.file);
 
     return res
       .status(HTTP_STATUS.OK)

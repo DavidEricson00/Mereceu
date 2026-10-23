@@ -9,6 +9,8 @@ import {
 } from '@repositories/auth.repository.js';
 import { meResponseSchema } from '@validations/auth/response.schema.js';
 
+import { withPhotoUrl } from '@/services/file.service.js';
+
 export async function getCurrentUser(userId: string, role: AuthRole) {
   if (role === AUTH_ROLES.CHILD) {
     const child = await findChildById(userId);
@@ -23,7 +25,7 @@ export async function getCurrentUser(userId: string, role: AuthRole) {
 
     return meResponseSchema.parse({
       role,
-      user: child,
+      user: await withPhotoUrl(child),
     });
   }
 
@@ -39,6 +41,6 @@ export async function getCurrentUser(userId: string, role: AuthRole) {
 
   return meResponseSchema.parse({
     role,
-    user: responsible,
+    user: await withPhotoUrl(responsible),
   });
 }

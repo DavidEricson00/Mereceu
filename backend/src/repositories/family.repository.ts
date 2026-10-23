@@ -2,6 +2,10 @@ import prisma from '@config/prisma.js';
 
 import type { AuthRole } from '@/constants/auth.js';
 import { FamilyRole } from '@/generated/prisma/client.js';
+import {
+  photoSelect,
+  type StoredPhoto,
+} from '@/repositories/file.repository.js';
 import type { UpdateFamilyInput } from '@/validations/family/update.schema.js';
 
 export type FamilyData = {
@@ -53,7 +57,7 @@ export type FamilyDetails = {
       id: string;
       name: string;
       username: string;
-      photoUrl: string | null;
+      photo: StoredPhoto;
     };
   }[];
   responsibles: {
@@ -64,7 +68,7 @@ export type FamilyDetails = {
     responsible: {
       id: string;
       name: string;
-      photoUrl: string | null;
+      photo: StoredPhoto;
     };
   }[];
   tasks: {
@@ -145,7 +149,7 @@ export async function findAllByUserId(
 export async function findDetailsById(
   familyId: string,
 ): Promise<FamilyDetails | null> {
-  return prisma.family.findUnique({
+  const family = await prisma.family.findUnique({
     where: {
       id: familyId,
     },
@@ -166,7 +170,7 @@ export async function findDetailsById(
               id: true,
               name: true,
               username: true,
-              photoUrl: true,
+              photo: photoSelect,
             },
           },
         },
@@ -182,7 +186,7 @@ export async function findDetailsById(
             select: {
               id: true,
               name: true,
-              photoUrl: true,
+              photo: photoSelect,
             },
           },
         },
@@ -211,13 +215,24 @@ export async function findDetailsById(
           costPoints: true,
           redemptionLimit: true,
           redeemedQuantity: true,
-          imageUrl: true,
           active: true,
           createdAt: true,
         },
       },
     },
   });
+
+  if (!family) {
+    return null;
+  }
+
+  return {
+    ...family,
+    rewards: family.rewards.map((reward) => ({
+      ...reward,
+      imageUrl: null,
+    })),
+  };
 }
 
 export async function findById(familyId: string): Promise<FamilyData | null> {
