@@ -17,6 +17,7 @@ interface AuthContextValue {
   signInResponsible: (input: LoginResponsibleInput) => Promise<void>;
   registerResponsibleAccount: (input: RegisterResponsibleInput) => Promise<void>;
   signInChild: (input: LoginChildInput) => Promise<void>;
+  refreshSession: () => Promise<void>;
   signOut: () => Promise<void>;
 }
 
@@ -74,6 +75,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatus('authenticated');
   }
 
+  async function refreshSession() {
+    const me = await authService.getMe();
+    setSession(me);
+  }
+
   async function signOut() {
     await authService.logout();
     setSession(null);
@@ -88,6 +94,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         signInResponsible,
         registerResponsibleAccount,
         signInChild,
+        refreshSession,
         signOut,
       }}
     >
