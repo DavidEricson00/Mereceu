@@ -1,5 +1,6 @@
 import { logger } from '@config/logger.js';
 
+import type { StorageFolder } from '@/constants/storage.js';
 import {
   create as createFile,
   remove as removeFile,
@@ -8,14 +9,14 @@ import {
 } from '@/repositories/file.repository.js';
 import { fileStorageService } from '@/services/fileStorage.service.js';
 
-
 export async function saveFile(
   file: Express.Multer.File,
+  folder: StorageFolder,
 ): Promise<StoredFile> {
   const { storageKey, size } = await fileStorageService.upload(
     file.buffer,
     file.mimetype,
-    file.originalname,
+    folder,
   );
 
   try {
@@ -26,16 +27,16 @@ export async function saveFile(
       size,
     });
   } catch (error) {
-    try {
-      await fileStorageService.delete(storageKey);
-    } catch (cleanupError) {
-      logger.error(
-        { err: cleanupError, storageKey },
-        'Falha ao remover arquivo após erro ao salvar metadados',
-      );
-    }
-
+    await discardStorageObject(storageKey);
     throw error;
+  }
+}
+
+async function discardStorageObject(storageKey: string): Promise<void> {
+  try {
+    await fileStorageService.delete(storageKey);
+  } catch {
+    // pass
   }
 }
 
