@@ -3,10 +3,15 @@ import 'dotenv/config';
 import { env } from '@config/env.js';
 import { logger } from '@config/logger.js';
 import prisma from '@config/prisma.js';
+import { ensureBucket } from '@config/storage.js';
 
 import app from './app.js';
 
 const PORT = env.PORT;
+
+if (env.NODE_ENV !== 'production') {
+  await ensureBucket();
+}
 
 const server = app.listen(PORT, () => {
   logger.info(`Servidor rodando na porta ${PORT}`);
