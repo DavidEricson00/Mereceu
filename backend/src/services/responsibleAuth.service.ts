@@ -4,11 +4,13 @@ import { AppError } from '@errors/app-error.js';
 import {
   create,
   findByEmail,
+  type ResponsibleWithOutPassword,
 } from '@repositories/responsibleAuth.repository.js';
 import bcrypt from 'bcrypt';
 
 import { AUTH_ROLES } from '@/constants/auth.js';
 import { BCRYPT_SALT_ROUNDS } from '@/constants/security.js';
+import { discardFile, saveFile, withPhotoUrl } from '@/services/file.service.js';
 import { generateAccessToken } from '@/utils/jwt.js';
 import { sanitizeResponsible } from '@/utils/sanitize-responsible.js';
 import type { LoginResponsibleInput } from '@/validations/responsible/login.schema.js';
@@ -18,7 +20,10 @@ import {
   responsiblePublicSchema,
 } from '@/validations/responsible/response.schema.js';
 
-export async function registerResponsible(data: RegisterResponsibleInput) {
+export async function registerResponsible(
+  data: RegisterResponsibleInput,
+  file?: Express.Multer.File,
+) {
   const responsibleExist = await findByEmail(data.email);
 
   if (responsibleExist) {
@@ -31,16 +36,26 @@ export async function registerResponsible(data: RegisterResponsibleInput) {
 
   const passwordHash = await bcrypt.hash(data.password, BCRYPT_SALT_ROUNDS);
 
-  const responsible = await create({
-    name: data.name,
-    email: data.email,
-    password: passwordHash,
-    ...(data.photoUrl !== undefined && {
-      photoUrl: data.photoUrl,
-    }),
-  });
+  const newPhoto = file ? await saveFile(file) : undefined;
 
-  return responsiblePublicSchema.parse(responsible);
+  let responsible: ResponsibleWithOutPassword;
+
+  try {
+    responsible = await create({
+      name: data.name,
+      email: data.email,
+      password: passwordHash,
+      ...(newPhoto ? { photoFileId: newPhoto.id } : {}),
+    });
+  } catch (error) {
+    if (newPhoto) {
+      await discardFile(newPhoto);
+    }
+
+    throw error;
+  }
+
+  return responsiblePublicSchema.parse(await withPhotoUrl(responsible));
 }
 
 export async function loginResponsible(data: LoginResponsibleInput) {
@@ -74,6 +89,6 @@ export async function loginResponsible(data: LoginResponsibleInput) {
 
   return loginResponsibleResponseSchema.parse({
     accessToken,
-    user: sanitizeResponsible(responsible),
+    user: await withPhotoUrl(sanitizeResponsible(responsible)),
   });
 }

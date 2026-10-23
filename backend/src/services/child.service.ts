@@ -5,11 +5,17 @@ import {
   remove,
   update,
   updateLoginCode,
+  type ChildWithOutLoginCode,
 } from '../repositories/child.repository.js';
 
 import { ERROR_CODES } from '@/constants/error-codes.js';
 import { HTTP_STATUS } from '@/constants/http-status.js';
 import { AppError } from '@/errors/app-error.js';
+import {
+  discardFile,
+  saveFile,
+  withPhotoUrl,
+} from '@/services/file.service.js';
 import { generateLoginCode } from '@/utils/loginCode.js';
 import { removeUndefined } from '@/utils/remove-undefined.js';
 import { childPublicSchema } from '@/validations/child/response.schema.js';
@@ -49,8 +55,20 @@ async function findchildOrFail(id: string) {
   return child;
 }
 
-export async function updateChild(id: string, data: UpdateChildInput) {
-  await findchildOrFail(id);
+export async function updateChild(
+  id: string,
+  data: UpdateChildInput,
+  file?: Express.Multer.File,
+) {
+  const currentChild = await findchildOrFail(id);
+
+  if (Object.keys(data).length === 0 && !file) {
+    throw new AppError(
+      HTTP_STATUS.BAD_REQUEST,
+      ERROR_CODES.INVALID_INPUT,
+      'Informe pelo menos um campo ou uma foto para atualizar.',
+    );
+  }
 
   if (data.username !== undefined) {
     const existingChild = await findByUsername(data.username);
@@ -64,15 +82,38 @@ export async function updateChild(id: string, data: UpdateChildInput) {
     }
   }
 
-  const updatedChild = await update(id, removeUndefined(data));
+  const newPhoto = file ? await saveFile(file) : undefined;
 
-  return childPublicSchema.parse(updatedChild);
+  let updatedChild: ChildWithOutLoginCode;
+
+  try {
+    updatedChild = await update(id, {
+      ...removeUndefined(data),
+      ...(newPhoto ? { photoFileId: newPhoto.id } : {}),
+    });
+  } catch (error) {
+    if (newPhoto) {
+      await discardFile(newPhoto);
+    }
+
+    throw error;
+  }
+
+  if (newPhoto && currentChild.photo) {
+    await discardFile(currentChild.photo);
+  }
+
+  return childPublicSchema.parse(await withPhotoUrl(updatedChild));
 }
 
 export async function deleteChild(id: string) {
-  await findchildOrFail(id);
+  const currentChild = await findchildOrFail(id);
 
-  return remove(id);
+  await remove(id);
+
+  if (currentChild.photo) {
+    await discardFile(currentChild.photo);
+  }
 }
 
 export async function regenerateChildLoginCode(id: string) {
