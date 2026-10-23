@@ -18,8 +18,6 @@ export const registerChildSchema = z.object({
     ),
 
   recoveryEmail: z.string().trim().email('Email de recuperação inválido.'),
-
-  photoUrl: z.string().url('URL da foto inválida.').optional(),
 });
 
 export type RegisterChildInput = z.infer<typeof registerChildSchema>;
