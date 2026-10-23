@@ -125,7 +125,10 @@ describe('Responsible', () => {
 
   describe('Fotos e Upload de Arquivo do Responsável', () => {
     it('deve atualizar somente a foto do responsável', async () => {
-      const { token, user } = await createAndLoginResponsible(app, 'patch-photo-only');
+      const { token, user } = await createAndLoginResponsible(
+        app,
+        'patch-photo-only',
+      );
 
       const response = await request(app)
         .patch('/responsible/me')
@@ -148,7 +151,10 @@ describe('Responsible', () => {
     });
 
     it('deve atualizar dados textuais juntamente com a foto', async () => {
-      const { token, user } = await createAndLoginResponsible(app, 'patch-text-photo');
+      const { token, user } = await createAndLoginResponsible(
+        app,
+        'patch-text-photo',
+      );
 
       const response = await request(app)
         .patch('/responsible/me')
@@ -204,7 +210,9 @@ describe('Responsible', () => {
         .send({ name: 'Nome Atualizado Sem Mexer Na Foto' });
 
       expect(updateRes.status).toBe(200);
-      expect(updateRes.body.data.name).toBe('Nome Atualizado Sem Mexer Na Foto');
+      expect(updateRes.body.data.name).toBe(
+        'Nome Atualizado Sem Mexer Na Foto',
+      );
       expect(updateRes.body.data.photoUrl).toBeTruthy();
 
       const userInDbAfter = await prisma.responsible.findUnique({
@@ -264,16 +272,23 @@ describe('Responsible', () => {
       expect(newStorageKey).not.toBe(oldStorageKey);
 
       expect(await checkS3ObjectExists(oldStorageKey)).toBe(false);
-      const oldFileInDb = await prisma.file.findUnique({ where: { id: oldPhotoId } });
+      const oldFileInDb = await prisma.file.findUnique({
+        where: { id: oldPhotoId },
+      });
       expect(oldFileInDb).toBeNull();
 
       expect(await checkS3ObjectExists(newStorageKey)).toBe(true);
-      const newFileInDb = await prisma.file.findUnique({ where: { id: newPhotoId } });
+      const newFileInDb = await prisma.file.findUnique({
+        where: { id: newPhotoId },
+      });
       expect(newFileInDb).not.toBeNull();
     });
 
     it('deve rejeitar atualização com formato de imagem inválido (400)', async () => {
-      const { token } = await createAndLoginResponsible(app, 'patch-invalid-fmt');
+      const { token } = await createAndLoginResponsible(
+        app,
+        'patch-invalid-fmt',
+      );
 
       const response = await request(app)
         .patch('/responsible/me')
@@ -311,7 +326,9 @@ describe('Responsible', () => {
         .send({});
 
       expect(response.status).toBe(400);
-      expect(response.body.message).toContain('pelo menos um campo ou uma foto');
+      expect(response.body.message).toContain(
+        'pelo menos um campo ou uma foto',
+      );
     });
 
     it('não deve causar inconsistência caso ocorra falha no banco durante atualização de foto', async () => {
@@ -440,7 +457,9 @@ describe('Responsible', () => {
 
       expect(deleteRes.status).toBe(200);
 
-      const userInDb = await prisma.responsible.findUnique({ where: { email } });
+      const userInDb = await prisma.responsible.findUnique({
+        where: { email },
+      });
       expect(userInDb).toBeNull();
 
       const fileInDb = await prisma.file.findUnique({ where: { id: photoId } });
@@ -484,7 +503,9 @@ describe('Responsible', () => {
       expect(deleteRes.status).toBe(409);
       expect(deleteRes.body.code).toBe('CONFLICT');
 
-      const userAfter = await prisma.responsible.findUnique({ where: { email } });
+      const userAfter = await prisma.responsible.findUnique({
+        where: { email },
+      });
       expect(userAfter).not.toBeNull();
       expect(await checkS3ObjectExists(storageKey)).toBe(true);
     });
@@ -525,10 +546,12 @@ describe('Responsible', () => {
       const keyUser1 = user1!.photo!.storageKey;
       const keyUser2 = user2!.photo!.storageKey;
 
-      const loginRes1 = await request(app).post('/auth/responsible/login').send({
-        email: emailUser1,
-        password: 'password123',
-      });
+      const loginRes1 = await request(app)
+        .post('/auth/responsible/login')
+        .send({
+          email: emailUser1,
+          password: 'password123',
+        });
       const token1 = loginRes1.body.data.accessToken;
 
       const deleteRes = await request(app)
@@ -539,7 +562,9 @@ describe('Responsible', () => {
 
       expect(await checkS3ObjectExists(keyUser1)).toBe(false);
       expect(await checkS3ObjectExists(keyUser2)).toBe(true);
-      const fileUser2 = await prisma.file.findUnique({ where: { id: user2!.photoFileId! } });
+      const fileUser2 = await prisma.file.findUnique({
+        where: { id: user2!.photoFileId! },
+      });
       expect(fileUser2).not.toBeNull();
     });
   });

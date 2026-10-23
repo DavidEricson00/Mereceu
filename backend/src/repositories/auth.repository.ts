@@ -1,8 +1,6 @@
 import prisma from '@config/prisma.js';
 
-import {
-  photoSelect,
-} from '@/repositories/file.repository.js';
+import { photoSelect } from '@/repositories/file.repository.js';
 
 export async function findChildById(id: string) {
   return prisma.child.findUnique({

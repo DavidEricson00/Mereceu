@@ -56,7 +56,9 @@ export async function discardFile(file: StoredFile): Promise<void> {
   }
 }
 
-export async function resolvePhotoUrl(photo: StoredPhoto): Promise<string | null> {
+export async function resolvePhotoUrl(
+  photo: StoredPhoto,
+): Promise<string | null> {
   return photo ? fileStorageService.getUrl(photo.storageKey) : null;
 }
 

@@ -11,7 +11,11 @@ import { generateLoginCode } from '@utils/loginCode.js';
 
 import { AUTH_ROLES } from '@/constants/auth.js';
 import { STORAGE_FOLDERS } from '@/constants/storage.js';
-import { discardFile, saveFile, withPhotoUrl } from '@/services/file.service.js';
+import {
+  discardFile,
+  saveFile,
+  withPhotoUrl,
+} from '@/services/file.service.js';
 import { generateAccessToken } from '@/utils/jwt.js';
 import { sanitizeChild } from '@/utils/sanitize-child.js';
 import type { LoginChildInput } from '@/validations/child/login.schema.js';

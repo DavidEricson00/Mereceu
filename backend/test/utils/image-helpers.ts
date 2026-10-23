@@ -25,12 +25,19 @@ export const VALID_WEBP_BUFFER = Buffer.from(
 );
 
 // Invalid image file buffer (plain text)
-export const INVALID_FORMAT_BUFFER = Buffer.from('conteudo de texto nao imagem');
+export const INVALID_FORMAT_BUFFER = Buffer.from(
+  'conteudo de texto nao imagem',
+);
 
 // Buffer exceeding the 5 MB limit (5 MB + 1024 bytes)
-export const OVERSIZED_IMAGE_BUFFER = Buffer.alloc(5 * 1024 * 1024 + 1024, 0xff);
+export const OVERSIZED_IMAGE_BUFFER = Buffer.alloc(
+  5 * 1024 * 1024 + 1024,
+  0xff,
+);
 
-export async function checkS3ObjectExists(storageKey: string): Promise<boolean> {
+export async function checkS3ObjectExists(
+  storageKey: string,
+): Promise<boolean> {
   try {
     await s3Client.send(
       new HeadObjectCommand({

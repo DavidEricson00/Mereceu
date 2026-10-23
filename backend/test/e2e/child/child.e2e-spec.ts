@@ -90,7 +90,9 @@ describe('Child', () => {
         include: { photo: true },
       });
       expect(childInDb?.photo?.storageKey).toBeDefined();
-      expect(await checkS3ObjectExists(childInDb!.photo!.storageKey)).toBe(true);
+      expect(await checkS3ObjectExists(childInDb!.photo!.storageKey)).toBe(
+        true,
+      );
     });
 
     it('deve atualizar dados textuais junto com a foto', async () => {
@@ -229,11 +231,15 @@ describe('Child', () => {
       expect(newStorageKey).not.toBe(oldStorageKey);
 
       expect(await checkS3ObjectExists(oldStorageKey)).toBe(false);
-      const oldFileInDb = await prisma.file.findUnique({ where: { id: oldPhotoId } });
+      const oldFileInDb = await prisma.file.findUnique({
+        where: { id: oldPhotoId },
+      });
       expect(oldFileInDb).toBeNull();
 
       expect(await checkS3ObjectExists(newStorageKey)).toBe(true);
-      const newFileInDb = await prisma.file.findUnique({ where: { id: newPhotoId } });
+      const newFileInDb = await prisma.file.findUnique({
+        where: { id: newPhotoId },
+      });
       expect(newFileInDb).not.toBeNull();
     });
 
@@ -276,7 +282,9 @@ describe('Child', () => {
         .send({});
 
       expect(response.status).toBe(400);
-      expect(response.body.message).toContain('pelo menos um campo ou uma foto');
+      expect(response.body.message).toContain(
+        'pelo menos um campo ou uma foto',
+      );
     });
 
     it('garante que a criança não consegue atualizar a conta de outro usuário', async () => {
@@ -409,7 +417,9 @@ describe('Child', () => {
 
       expect(deleteRes.status).toBe(200);
 
-      const childInDb = await prisma.child.findUnique({ where: { id: childId } });
+      const childInDb = await prisma.child.findUnique({
+        where: { id: childId },
+      });
       expect(childInDb).toBeNull();
 
       const fileInDb = await prisma.file.findUnique({ where: { id: photoId } });

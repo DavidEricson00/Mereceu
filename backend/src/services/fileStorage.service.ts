@@ -1,12 +1,19 @@
 import { randomUUID } from 'node:crypto';
 
-import { DeleteObjectCommand, PutObjectCommand, GetObjectCommand } from '@aws-sdk/client-s3';
+import {
+  DeleteObjectCommand,
+  PutObjectCommand,
+  GetObjectCommand,
+} from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
 import { s3Client, s3PublicClient, storageConfig } from '@/config/storage.js';
 import { ERROR_CODES } from '@/constants/error-codes.js';
 import { HTTP_STATUS } from '@/constants/http-status.js';
-import { EXTENSION_BY_MIME_TYPE, type StorageFolder } from '@/constants/storage.js';
+import {
+  EXTENSION_BY_MIME_TYPE,
+  type StorageFolder,
+} from '@/constants/storage.js';
 import { AppError } from '@/errors/app-error.js';
 
 export class FileStorageService {

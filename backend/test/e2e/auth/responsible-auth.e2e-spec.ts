@@ -54,7 +54,9 @@ describe('Auth - Responsible', () => {
     expect(userInDb?.photoFileId).toBeDefined();
     expect(userInDb?.photo).not.toBeNull();
     expect(userInDb?.photo?.mimeType).toBe('image/png');
-    expect(userInDb?.photo?.storageKey).toMatch(/^profiles\/responsibles\/.+\.png$/);
+    expect(userInDb?.photo?.storageKey).toMatch(
+      /^profiles\/responsibles\/.+\.png$/,
+    );
 
     const existsInS3 = await checkS3ObjectExists(userInDb!.photo!.storageKey);
     expect(existsInS3).toBe(true);
@@ -92,7 +94,9 @@ describe('Auth - Responsible', () => {
       include: { photo: true },
     });
     expect(userInDb?.photo?.mimeType).toBe('image/webp');
-    expect(userInDb?.photo?.storageKey).toMatch(/^profiles\/responsibles\/.+\.webp$/);
+    expect(userInDb?.photo?.storageKey).toMatch(
+      /^profiles\/responsibles\/.+\.webp$/,
+    );
     expect(await checkS3ObjectExists(userInDb!.photo!.storageKey)).toBe(true);
   });
 

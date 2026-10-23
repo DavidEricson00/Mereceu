@@ -11,7 +11,11 @@ import bcrypt from 'bcrypt';
 import { AUTH_ROLES } from '@/constants/auth.js';
 import { BCRYPT_SALT_ROUNDS } from '@/constants/security.js';
 import { STORAGE_FOLDERS } from '@/constants/storage.js';
-import { discardFile, saveFile, withPhotoUrl } from '@/services/file.service.js';
+import {
+  discardFile,
+  saveFile,
+  withPhotoUrl,
+} from '@/services/file.service.js';
 import { generateAccessToken } from '@/utils/jwt.js';
 import { sanitizeResponsible } from '@/utils/sanitize-responsible.js';
 import type { LoginResponsibleInput } from '@/validations/responsible/login.schema.js';
@@ -38,8 +42,8 @@ export async function registerResponsible(
   const passwordHash = await bcrypt.hash(data.password, BCRYPT_SALT_ROUNDS);
 
   const newPhoto = file
-  ? await saveFile(file, STORAGE_FOLDERS.RESPONSIBLE_PHOTOS)
-  : undefined;
+    ? await saveFile(file, STORAGE_FOLDERS.RESPONSIBLE_PHOTOS)
+    : undefined;
 
   let responsible: ResponsibleWithOutPassword;
 

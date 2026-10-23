@@ -708,7 +708,8 @@ describe('Family', () => {
       expect(adminSig).toBe(true);
 
       const normalMember = familyData.responsibles.find(
-        (r: { responsible: { id: string } }) => r.responsible.id === memberResp.id,
+        (r: { responsible: { id: string } }) =>
+          r.responsible.id === memberResp.id,
       );
       expect(normalMember).toBeDefined();
       expect(normalMember.role).toBe('RESPONSAVEL');

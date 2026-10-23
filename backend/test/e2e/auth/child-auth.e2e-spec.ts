@@ -68,7 +68,9 @@ describe('Auth - Child', () => {
     expect(childInDb?.photoFileId).toBeDefined();
     expect(childInDb?.photo).not.toBeNull();
     expect(childInDb?.photo?.mimeType).toBe('image/png');
-    expect(childInDb?.photo?.storageKey).toMatch(/^profiles\/children\/.+\.png$/);
+    expect(childInDb?.photo?.storageKey).toMatch(
+      /^profiles\/children\/.+\.png$/,
+    );
 
     const existsInS3 = await checkS3ObjectExists(childInDb!.photo!.storageKey);
     expect(existsInS3).toBe(true);
@@ -112,7 +114,9 @@ describe('Auth - Child', () => {
       include: { photo: true },
     });
     expect(childInDb?.photo?.mimeType).toBe('image/webp');
-    expect(childInDb?.photo?.storageKey).toMatch(/^profiles\/children\/.+\.webp$/);
+    expect(childInDb?.photo?.storageKey).toMatch(
+      /^profiles\/children\/.+\.webp$/,
+    );
     expect(await checkS3ObjectExists(childInDb!.photo!.storageKey)).toBe(true);
   });
 
@@ -233,7 +237,9 @@ describe('Auth - Child', () => {
 
     jest
       .spyOn(prisma.child, 'create')
-      .mockRejectedValueOnce(new Error('Erro simulado ao criar criança no banco'));
+      .mockRejectedValueOnce(
+        new Error('Erro simulado ao criar criança no banco'),
+      );
 
     const filesCountBefore = await prisma.file.count();
 
