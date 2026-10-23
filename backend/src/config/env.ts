@@ -1,5 +1,12 @@
 import { z } from 'zod';
 
+// Vazio ou ausente = undefined (AWS real). Preenchido = precisa ser URL válida.
+const optionalUrl = z
+  .string()
+  .optional()
+  .transform((value) => (value && value.trim() !== '' ? value : undefined))
+  .pipe(z.url().optional());
+
 const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(3000),
 
@@ -17,12 +24,8 @@ const envSchema = z.object({
     .enum(['development', 'test', 'production'])
     .default('development'),
 
-  // Vazio ou ausente = AWS S3 real. Em dev local: http://localhost:4566
-  S3_ENDPOINT: z
-    .string()
-    .optional()
-    .transform((value) => (value && value.trim() !== '' ? value : undefined))
-    .pipe(z.url().optional()),
+  S3_ENDPOINT: optionalUrl,
+  S3_PUBLIC_ENDPOINT: optionalUrl,
   S3_REGION: z.string().min(1).default('us-east-1'),
   S3_ACCESS_KEY: z.string().min(1),
   S3_SECRET_KEY: z.string().min(1),
