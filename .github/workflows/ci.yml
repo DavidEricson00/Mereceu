@@ -28,15 +28,11 @@ jobs:
       localstack:
         image: localstack/localstack:latest
         env:
-          SERVICES: s3
           LOCALSTACK_AUTH_TOKEN: ${{ secrets.LOCALSTACK_AUTH_TOKEN }}
+          SERVICES: s3
         ports:
           - 4566:4566
-        options: >-
-          --health-cmd "curl -f http://localhost:4566/_localstack/health || exit 1"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
+        options: --no-healthcheck
 
     defaults:
       run:
@@ -67,4 +63,20 @@ jobs:
 
       - run: npm run prisma:validate
 
+      - name: Wait for LocalStack
+        run: |
+          for i in $(seq 1 60); do
+            if curl -sf http://localhost:4566/_localstack/health > /dev/null; then
+              echo "LocalStack pronto"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "LocalStack não ficou pronto a tempo"
+          exit 1
+
       - run: npm test
+
+      - name: LocalStack logs
+        if: failure()
+        run: docker logs $(docker ps -aq --filter ancestor=localstack/localstack:latest)
