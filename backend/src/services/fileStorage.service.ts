@@ -6,18 +6,18 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { s3Client, s3PublicClient, storageConfig } from '@/config/storage.js';
 import { ERROR_CODES } from '@/constants/error-codes.js';
 import { HTTP_STATUS } from '@/constants/http-status.js';
+import { EXTENSION_BY_MIME_TYPE, type StorageFolder } from '@/constants/storage.js';
 import { AppError } from '@/errors/app-error.js';
 
 export class FileStorageService {
   async upload(
     file: Buffer,
     mimeType: string,
-    originalName: string,
+    folder: StorageFolder,
   ): Promise<{ storageKey: string; size: number }> {
-    const extension = originalName.split('.').pop();
-    const storageKey = extension
-      ? `${randomUUID()}.${extension}`
-      : randomUUID();
+    const extension = EXTENSION_BY_MIME_TYPE[mimeType];
+    const fileName = extension ? `${randomUUID()}.${extension}` : randomUUID();
+    const storageKey = `${folder}/${fileName}`;
 
     try {
       await s3Client.send(
