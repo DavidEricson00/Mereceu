@@ -2,6 +2,11 @@ import request from 'supertest';
 
 import app from '../../../src/app.js';
 import {
+  parsePresignedUrl,
+  VALID_JPEG_BUFFER,
+  VALID_PNG_BUFFER,
+} from '../../utils/image-helpers.js';
+import {
   createAndLoginResponsible,
   createAndLoginChild,
 } from '../../utils/test-helpers.js';
@@ -608,5 +613,142 @@ describe('Family', () => {
       .set('Authorization', `Bearer ${token}`);
 
     expect(response.status).toBe(404);
+  });
+
+  describe('Fotos dos Membros da Família', () => {
+    it('deve retornar photoUrl assinada para membros com foto e null para membros sem foto em GET /family/{familyId}', async () => {
+      const adminEmail = 'admin.family.photos.inline@example.com';
+      const adminRegRes = await request(app)
+        .post('/auth/responsible/register')
+        .field('name', 'Admin Com Foto')
+        .field('email', adminEmail)
+        .field('password', 'password123')
+        .attach('photo', VALID_PNG_BUFFER, {
+          filename: 'admin.png',
+          contentType: 'image/png',
+        });
+      const adminId = adminRegRes.body.data.id;
+
+      const adminLoginRes = await request(app)
+        .post('/auth/responsible/login')
+        .send({ email: adminEmail, password: 'password123' });
+      const adminToken = adminLoginRes.body.data.accessToken;
+
+      const familyRes = await request(app)
+        .post('/family')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ name: 'Família Fotos Teste Inline' });
+      const familyId = familyRes.body.data.id;
+      const inviteCode = familyRes.body.data.inviteCode;
+
+      const { token: memberRespToken, user: memberResp } =
+        await createAndLoginResponsible(app, 'family-inline-member-nofoto');
+      await request(app)
+        .post('/family/join')
+        .set('Authorization', `Bearer ${memberRespToken}`)
+        .send({ inviteCode });
+
+      const child1Username = 'child1_inline_photo';
+      const child1RegRes = await request(app)
+        .post('/auth/child/register')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .field('name', 'Criança Com Foto')
+        .field('username', child1Username)
+        .field('recoveryEmail', 'c1inline@example.com')
+        .attach('photo', VALID_JPEG_BUFFER, {
+          filename: 'child.jpg',
+          contentType: 'image/jpeg',
+        });
+      const child1Id = child1RegRes.body.data.id;
+
+      await request(app)
+        .post(`/family/${familyId}/children`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ username: child1Username });
+
+      const child2Username = 'child2_inline_nophoto';
+      const child2RegRes = await request(app)
+        .post('/auth/child/register')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          name: 'Criança Sem Foto',
+          username: child2Username,
+          recoveryEmail: 'c2inline@example.com',
+        });
+      const child2Id = child2RegRes.body.data.id;
+
+      await request(app)
+        .post(`/family/${familyId}/children`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ username: child2Username });
+
+      const response = await request(app)
+        .get(`/family/${familyId}`)
+        .set('Authorization', `Bearer ${adminToken}`);
+
+      expect(response.status).toBe(200);
+      const familyData = response.body.data;
+
+      expect(familyData.id).toBe(familyId);
+      expect(familyData.name).toBe('Família Fotos Teste Inline');
+      expect(familyData.inviteCode).toBe(inviteCode);
+
+      const adminMember = familyData.responsibles.find(
+        (r: { responsible: { id: string } }) => r.responsible.id === adminId,
+      );
+      expect(adminMember).toBeDefined();
+      expect(adminMember.role).toBe('ADMINISTRADOR');
+      expect(adminMember.responsible.photoUrl).toBeDefined();
+      expect(typeof adminMember.responsible.photoUrl).toBe('string');
+
+      const { expiresIn: adminExp, hasSignature: adminSig } = parsePresignedUrl(
+        adminMember.responsible.photoUrl,
+      );
+      expect(adminExp).toBe(3600);
+      expect(adminSig).toBe(true);
+
+      const normalMember = familyData.responsibles.find(
+        (r: { responsible: { id: string } }) => r.responsible.id === memberResp.id,
+      );
+      expect(normalMember).toBeDefined();
+      expect(normalMember.role).toBe('RESPONSAVEL');
+      expect(normalMember.responsible.photoUrl).toBeNull();
+
+      const childWithPhoto = familyData.children.find(
+        (c: { child: { id: string } }) => c.child.id === child1Id,
+      );
+      expect(childWithPhoto).toBeDefined();
+      expect(childWithPhoto.child.photoUrl).toBeDefined();
+      expect(typeof childWithPhoto.child.photoUrl).toBe('string');
+
+      const { expiresIn: childExp, hasSignature: childSig } = parsePresignedUrl(
+        childWithPhoto.child.photoUrl,
+      );
+      expect(childExp).toBe(3600);
+      expect(childSig).toBe(true);
+
+      const childWithoutPhoto = familyData.children.find(
+        (c: { child: { id: string } }) => c.child.id === child2Id,
+      );
+      expect(childWithoutPhoto).toBeDefined();
+      expect(childWithoutPhoto.child.photoUrl).toBeNull();
+
+      const fetchAdminPhoto = await fetch(adminMember.responsible.photoUrl);
+      expect(fetchAdminPhoto.status).toBe(200);
+      const adminBuffer = Buffer.from(await fetchAdminPhoto.arrayBuffer());
+      expect(adminBuffer.equals(VALID_PNG_BUFFER)).toBe(true);
+
+      const fetchChildPhoto = await fetch(childWithPhoto.child.photoUrl);
+      expect(fetchChildPhoto.status).toBe(200);
+      const childBuffer = Buffer.from(await fetchChildPhoto.arrayBuffer());
+      expect(childBuffer.equals(VALID_JPEG_BUFFER)).toBe(true);
+
+      expect(adminMember.responsible).not.toHaveProperty('password');
+      expect(adminMember.responsible).not.toHaveProperty('storageKey');
+      expect(adminMember.responsible).not.toHaveProperty('photoFileId');
+      expect(childWithPhoto.child).not.toHaveProperty('loginCode');
+      expect(childWithPhoto.child).not.toHaveProperty('storageKey');
+      expect(childWithPhoto.child).not.toHaveProperty('photoFileId');
+    });
   });
 });
