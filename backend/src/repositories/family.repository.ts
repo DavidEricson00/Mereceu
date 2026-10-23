@@ -149,7 +149,7 @@ export async function findAllByUserId(
 export async function findDetailsById(
   familyId: string,
 ): Promise<FamilyDetails | null> {
-  return prisma.family.findUnique({
+  const family = await prisma.family.findUnique({
     where: {
       id: familyId,
     },
@@ -215,13 +215,24 @@ export async function findDetailsById(
           costPoints: true,
           redemptionLimit: true,
           redeemedQuantity: true,
-          imageUrl: true,
           active: true,
           createdAt: true,
         },
       },
     },
   });
+
+  if (!family) {
+    return null;
+  }
+
+  return {
+    ...family,
+    rewards: family.rewards.map((reward) => ({
+      ...reward,
+      imageUrl: null,
+    })),
+  };
 }
 
 export async function findById(familyId: string): Promise<FamilyData | null> {
