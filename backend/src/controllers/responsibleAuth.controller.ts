@@ -13,7 +13,7 @@ export async function register(
   next: NextFunction,
 ) {
   try {
-    const responsible = await registerResponsible(req.body);
+    const responsible = await registerResponsible(req.body, req.file);
 
     return res
       .status(HTTP_STATUS.CREATED)
