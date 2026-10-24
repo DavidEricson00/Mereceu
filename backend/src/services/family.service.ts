@@ -1,12 +1,12 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
 import {
+  addChild,
   create,
   findByInviteCode,
   findResponsibleLink,
-  addResponsible,
-  addChild,
-  removeResponsible,
   findChildLink,
+  addResponsible,
+  removeResponsible,
   findAllByUserId,
   findDetailsById,
   findById,
@@ -18,7 +18,14 @@ import {
   removeChild,
 } from '../repositories/family.repository.js';
 
+import {
+  requireFamilyAdmin,
+  requireFamilyChild,
+  requireFamilyMember,
+  requireFamilyResponsible,
+} from './family-access.service.js';
 import { withPhotoUrl } from './file.service.js';
+
 
 import { AUTH_ROLES, type AuthRole } from '@/constants/auth.js';
 import { ERROR_CODES } from '@/constants/error-codes.js';
@@ -82,40 +89,6 @@ async function findFamilyOrFail(familyId: string) {
   return family;
 }
 
-async function validateResponsibleAccess(
-  familyId: string,
-  responsibleId: string,
-) {
-  const responsibleLink = await findResponsibleLink(familyId, responsibleId);
-
-  if (!responsibleLink) {
-    throw new AppError(
-      HTTP_STATUS.FORBIDDEN,
-      ERROR_CODES.FORBIDDEN,
-      'Você não faz parte dessa família.',
-    );
-  }
-
-  return responsibleLink;
-}
-
-async function validateAdminAccess(familyId: string, responsibleId: string) {
-  const responsibleLink = await validateResponsibleAccess(
-    familyId,
-    responsibleId,
-  );
-
-  if (responsibleLink.role !== FamilyRole.ADMINISTRADOR) {
-    throw new AppError(
-      HTTP_STATUS.FORBIDDEN,
-      ERROR_CODES.FORBIDDEN,
-      'Apenas administradores podem realizar essa operação.',
-    );
-  }
-
-  return responsibleLink;
-}
-
 async function validateResponsibleNotInFamily(
   familyId: string,
   responsibleId: string,
@@ -131,20 +104,6 @@ async function validateResponsibleNotInFamily(
   }
 }
 
-async function validateChildInFamily(familyId: string, childId: string) {
-  const childLink = await findChildLink(familyId, childId);
-
-  if (!childLink) {
-    throw new AppError(
-      HTTP_STATUS.NOT_FOUND,
-      ERROR_CODES.RESOURCE_NOT_FOUND,
-      'A criança não faz parte dessa família.',
-    );
-  }
-
-  return childLink;
-}
-
 async function validateChildNotInFamily(familyId: string, childId: string) {
   const childLink = await findChildLink(familyId, childId);
 
@@ -155,26 +114,6 @@ async function validateChildNotInFamily(familyId: string, childId: string) {
       'A criança já faz parte dessa família.',
     );
   }
-}
-
-async function validateUserAccess(
-  familyId: string,
-  userId: string,
-  userRole: AuthRole,
-) {
-  if (userRole === AUTH_ROLES.RESPONSIBLE) {
-    return validateResponsibleAccess(familyId, userId);
-  }
-
-  if (userRole === AUTH_ROLES.CHILD) {
-    return validateChildInFamily(familyId, userId);
-  }
-
-  throw new AppError(
-    HTTP_STATUS.FORBIDDEN,
-    ERROR_CODES.FORBIDDEN,
-    'Tipo de usuário não permitido.',
-  );
 }
 
 async function validateFamilyHasAnotherAdministrator(familyId: string) {
@@ -291,7 +230,7 @@ export async function getFamilyById(
     );
   }
 
-  await validateUserAccess(family.id, userId, userRole);
+  await requireFamilyMember(family.id, userId, userRole);
 
   const familyWithPhotos = await withMemberPhotoUrls(family);
 
@@ -301,7 +240,7 @@ export async function getFamilyById(
     return familyDetailsPublicSchema.parse(familyWithoutCode);
   }
 
-  const responsibleLink = await validateResponsibleAccess(family.id, userId);
+  const responsibleLink = await requireFamilyResponsible(family.id, userId);
 
   if (responsibleLink.role !== FamilyRole.ADMINISTRADOR) {
     const { inviteCode, ...familyWithoutCode } = familyWithPhotos;
@@ -349,7 +288,7 @@ export async function updateFamily(
 ) {
   const family = await findFamilyOrFail(familyId);
 
-  await validateAdminAccess(family.id, userId);
+  await requireFamilyAdmin(family.id, userId);
 
   const updatedFamily = await update(familyId, data);
 
@@ -359,7 +298,7 @@ export async function updateFamily(
 export async function deleteFamily(familyId: string, userId: string) {
   const family = await findFamilyOrFail(familyId);
 
-  await validateAdminAccess(family.id, userId);
+  await requireFamilyAdmin(family.id, userId);
 
   await remove(familyId);
 }
@@ -370,7 +309,7 @@ export async function regenerateFamilyInviteCode(
 ) {
   const family = await findFamilyOrFail(familyId);
 
-  await validateAdminAccess(family.id, userId);
+  await requireFamilyAdmin(family.id, userId);
 
   const newInviteCode = await generateUniqueInviteCode();
 
@@ -378,6 +317,7 @@ export async function regenerateFamilyInviteCode(
 
   return familySummaryAdminSchema.parse(updatedFamily);
 }
+
 export async function updateResponsibleRole(
   familyId: string,
   responsibleIdToUpdate: string,
@@ -386,9 +326,9 @@ export async function updateResponsibleRole(
 ) {
   const family = await findFamilyOrFail(familyId);
 
-  await validateAdminAccess(family.id, requesterId);
+  await requireFamilyAdmin(family.id, requesterId);
 
-  const responsibleLink = await validateResponsibleAccess(
+  const responsibleLink = await requireFamilyResponsible(
     family.id,
     responsibleIdToUpdate,
   );
@@ -424,7 +364,7 @@ export async function removeResponsibleFromFamily(
 ) {
   const family = await findFamilyOrFail(familyId);
 
-  await validateAdminAccess(family.id, requesterId);
+  await requireFamilyAdmin(family.id, requesterId);
 
   if (responsibleIdToRemove === requesterId) {
     throw new AppError(
@@ -434,7 +374,7 @@ export async function removeResponsibleFromFamily(
     );
   }
 
-  const responsibleLink = await validateResponsibleAccess(
+  const responsibleLink = await requireFamilyResponsible(
     family.id,
     responsibleIdToRemove,
   );
@@ -453,7 +393,7 @@ export async function addChildToFamily(
 ) {
   const family = await findFamilyOrFail(familyId);
 
-  await validateAdminAccess(family.id, userId);
+  await requireFamilyAdmin(family.id, userId);
 
   const child = await findPublicByUsername(data.username);
 
@@ -489,7 +429,7 @@ export async function removeChildFromFamily(
 ) {
   const family = await findFamilyOrFail(familyId);
 
-  await validateAdminAccess(family.id, userId);
+  await requireFamilyAdmin(family.id, userId);
 
   const child = await findPublicById(data.childId);
 
@@ -501,7 +441,7 @@ export async function removeChildFromFamily(
     );
   }
 
-  await validateChildInFamily(family.id, child.id);
+  await requireFamilyChild(family.id, child.id);
 
   await removeChild(family.id, child.id);
 }
@@ -514,7 +454,7 @@ export async function leaveFamily(
   const family = await findFamilyOrFail(familyId);
 
   if (userRole === AUTH_ROLES.RESPONSIBLE) {
-    const responsibleLink = await validateResponsibleAccess(family.id, userId);
+    const responsibleLink = await requireFamilyResponsible(family.id, userId);
 
     if (responsibleLink.role === FamilyRole.ADMINISTRADOR) {
       await validateFamilyHasAnotherAdministrator(family.id);
@@ -526,7 +466,7 @@ export async function leaveFamily(
   }
 
   if (userRole === AUTH_ROLES.CHILD) {
-    await validateChildInFamily(family.id, userId);
+    await requireFamilyChild(family.id, userId);
 
     await removeChild(family.id, userId);
 
