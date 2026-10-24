@@ -23,7 +23,7 @@ import {
   requireFamilyChild,
   requireFamilyMember,
   requireFamilyResponsible,
-} from './family-access.service.js';
+} from './familyAccess.service.js';
 import { withPhotoUrl } from './file.service.js';
 
 import { AUTH_ROLES, type AuthRole } from '@/constants/auth.js';
