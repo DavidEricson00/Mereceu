@@ -14,6 +14,7 @@
     "format:check": "prettier . --check",
     "typecheck": "tsc --noEmit",
     "check": "npm run lint && npm run format:check && npm run typecheck && npm run prisma:validate && npm test",
+    "fix": "npm run lint:fix && npm run format",
     "check:fix": "npm run lint:fix && npm run format && npm run check",
     "prisma:validate": "prisma validate",
     "prisma:generate": "prisma generate"

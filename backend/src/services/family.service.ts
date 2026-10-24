@@ -26,7 +26,6 @@ import {
 } from './family-access.service.js';
 import { withPhotoUrl } from './file.service.js';
 
-
 import { AUTH_ROLES, type AuthRole } from '@/constants/auth.js';
 import { ERROR_CODES } from '@/constants/error-codes.js';
 import { HTTP_STATUS } from '@/constants/http-status.js';

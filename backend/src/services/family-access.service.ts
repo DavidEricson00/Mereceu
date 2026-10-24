@@ -1,4 +1,3 @@
-
 import { AUTH_ROLES, type AuthRole } from '@/constants/auth.js';
 import { ERROR_CODES } from '@/constants/error-codes.js';
 import { HTTP_STATUS } from '@/constants/http-status.js';
@@ -13,10 +12,7 @@ export async function requireFamilyResponsible(
   familyId: string,
   responsibleId: string,
 ) {
-  const responsibleLink = await findResponsibleLink(
-    familyId,
-    responsibleId,
-  );
+  const responsibleLink = await findResponsibleLink(familyId, responsibleId);
 
   if (!responsibleLink) {
     throw new AppError(
@@ -69,10 +65,7 @@ export async function requireFamilyMember(
   );
 }
 
-export async function requireFamilyChild(
-  familyId: string,
-  childId: string,
-) {
+export async function requireFamilyChild(familyId: string, childId: string) {
   const childLink = await findChildLink(familyId, childId);
 
   if (!childLink) {
