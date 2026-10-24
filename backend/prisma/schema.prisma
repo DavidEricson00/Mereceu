@@ -59,9 +59,7 @@ model Responsible {
   photoFileId              String?             @unique @db.Uuid
   createdAt                DateTime            @default(now())
   families                 FamilyResponsible[]
-  createdRewards           Reward[]            @relation("RewardCreatedBy")
   approvedRewards          RewardRedemption[]  @relation("RewardApprovedBy")
-  createdTasks             Task[]              @relation("TaskCreatedBy")
   approvedTaskCompletions  TaskCompletion[]    @relation("TaskApprovedBy")
   photo                    File?               @relation(fields: [photoFileId], references: [id], onDelete: SetNull)
 
@@ -113,7 +111,6 @@ model FamilyChild {
 model Task {
   id            String        @id @default(uuid()) @db.Uuid
   familyId      String        @db.Uuid
-  createdById   String        @db.Uuid
   imageFileId   String?       @unique @db.Uuid
   libraryImageId String?      @db.Uuid
   title         String
@@ -125,7 +122,6 @@ model Task {
   status        TaskStatus    @default(PENDENTE)
   createdAt     DateTime      @default(now())
 
-  createdBy    Responsible   @relation("TaskCreatedBy", fields: [createdById], references: [id])
   family       Family        @relation(fields: [familyId], references: [id], onDelete: Cascade)
   image        File?         @relation(fields: [imageFileId], references: [id], onDelete: SetNull)
   libraryImage LibraryImage? @relation(fields: [libraryImageId], references: [id], onDelete: SetNull)
@@ -155,7 +151,6 @@ model TaskCompletion {
 model Reward {
   id               String             @id @default(uuid()) @db.Uuid
   familyId         String             @db.Uuid
-  createdById      String             @db.Uuid
   imageFileId      String?            @unique @db.Uuid
   libraryImageId   String?            @db.Uuid
   name             String
@@ -167,7 +162,6 @@ model Reward {
   active           Boolean            @default(true)
   createdAt        DateTime           @default(now())
 
-  createdBy    Responsible    @relation("RewardCreatedBy", fields: [createdById], references: [id])
   family       Family         @relation(fields: [familyId], references: [id], onDelete: Cascade)
   image        File?          @relation(fields: [imageFileId], references: [id], onDelete: SetNull)
   libraryImage LibraryImage?  @relation(fields: [libraryImageId], references: [id], onDelete: SetNull)
