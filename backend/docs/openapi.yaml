@@ -31,6 +31,8 @@ tags:
     description: Operações da própria conta do responsável.
   - name: Family
     description: Gerenciamento e participação em famílias.
+  - name: Task
+    description: Gerenciamento de tarefas da família.
   - name: Health
     description: Verificação de disponibilidade da API e banco de dados.
 
@@ -837,6 +839,244 @@ paths:
           description: Família, criança ou vínculo não encontrado.
 
   # ============================================================
+  # TASK
+  # ============================================================
+
+  /task:
+    post:
+      tags:
+        - Task
+      summary: Criar tarefa
+      description: |
+        Cria uma tarefa para uma família. Apenas responsáveis podem realizar esta operação.
+
+        A imagem é opcional. Para enviar uma imagem, use `multipart/form-data`
+        com o campo `image` (JPEG, PNG ou WebP, até 5 MB).
+
+        Também é possível escolher uma imagem da biblioteca utilizando `libraryImageId`.
+        Não envie uma imagem e uma imagem da biblioteca ao mesmo tempo.
+      operationId: createTask
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CreateTaskMultipartRequest'
+            encoding:
+              image:
+                contentType: image/jpeg, image/png, image/webp
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTaskRequest'
+            example:
+              familyId: 550e8400-e29b-41d4-a716-446655440000
+              title: Organizar o quarto
+              description: Guardar os brinquedos e arrumar a cama.
+              category: ORGANIZACAO
+              points: 10
+              dueDate: '2026-10-25T18:00:00.000Z'
+              requiredProof: false
+      responses:
+        '201':
+          description: Tarefa criada com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskPublicResponseWrapper'
+              example:
+                success: true
+                code: CREATED
+                message: Tarefa criada com sucesso.
+                data:
+                  id: 550e8400-e29b-41d4-a716-446655440003
+                  familyId: 550e8400-e29b-41d4-a716-446655440000
+                  title: Organizar o quarto
+                  description: Guardar os brinquedos e arrumar a cama.
+                  category: ORGANIZACAO
+                  points: 10
+                  dueDate: '2026-10-25T18:00:00.000Z'
+                  requiredProof: false
+                  status: PENDENTE
+                  createdAt: '2026-09-28T12:00:00.000Z'
+                  imageUrl: null
+                  libraryImage: null
+        '400':
+          description: Dados inválidos ou imagem e imagem da biblioteca enviadas simultaneamente.
+        '401':
+          description: Token JWT ausente, inválido ou expirado.
+        '403':
+          description: O usuário autenticado não possui a função RESPONSIBLE ou não é responsável pela família.
+        '404':
+          description: Família não encontrada.
+
+  /task/{taskId}:
+    get:
+      tags:
+        - Task
+      summary: Obter tarefa
+      description: |
+        Retorna os detalhes de uma tarefa.
+        Responsáveis e crianças podem consultar tarefas, desde que pertençam à família.
+      operationId: getTaskById
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+      responses:
+        '200':
+          description: Tarefa encontrada com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskPublicResponseWrapper'
+              example:
+                success: true
+                code: FETCHED
+                message: Tarefa encontrada com sucesso.
+                data:
+                  id: 550e8400-e29b-41d4-a716-446655440003
+                  familyId: 550e8400-e29b-41d4-a716-446655440000
+                  title: Organizar o quarto
+                  description: Guardar os brinquedos e arrumar a cama.
+                  category: ORGANIZACAO
+                  points: 10
+                  dueDate: '2026-10-25T18:00:00.000Z'
+                  requiredProof: false
+                  status: PENDENTE
+                  createdAt: '2026-09-28T12:00:00.000Z'
+                  imageUrl: null
+                  libraryImage: null
+        '400':
+          description: ID da tarefa inválido.
+        '401':
+          description: Token JWT ausente, inválido ou expirado.
+        '403':
+          description: O usuário não faz parte da família.
+        '404':
+          description: Tarefa não encontrada.
+
+    patch:
+      tags:
+        - Task
+      summary: Atualizar tarefa
+      description: |
+        Atualiza os dados de uma tarefa. Apenas responsáveis da família podem realizar esta operação.
+
+        Para trocar a imagem, use `multipart/form-data` com o campo `image`
+        (JPEG, PNG ou WebP, até 5 MB).
+
+        Também é possível escolher uma imagem da biblioteca utilizando `libraryImageId`.
+        Não envie uma imagem e uma imagem da biblioteca ao mesmo tempo.
+        Informe pelo menos um campo ou uma imagem.
+      operationId: updateTask
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UpdateTaskMultipartRequest'
+            encoding:
+              image:
+                contentType: image/jpeg, image/png, image/webp
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateTaskRequest'
+            examples:
+              title:
+                summary: Atualizar título
+                value:
+                  title: Organizar o quarto
+              points:
+                summary: Atualizar pontuação
+                value:
+                  points: 15
+              status:
+                summary: Atualizar status
+                value:
+                  status: EM_ANDAMENTO
+              libraryImage:
+                summary: Escolher imagem da biblioteca
+                value:
+                  libraryImageId: 550e8400-e29b-41d4-a716-446655440001
+              multiple:
+                summary: Atualizar vários campos
+                value:
+                  title: Organizar o quarto
+                  points: 15
+                  requiredProof: true
+      responses:
+        '200':
+          description: Tarefa atualizada com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskPublicResponseWrapper'
+              example:
+                success: true
+                code: UPDATED
+                message: Tarefa atualizada com sucesso.
+                data:
+                  id: 550e8400-e29b-41d4-a716-446655440003
+                  familyId: 550e8400-e29b-41d4-a716-446655440000
+                  title: Organizar o quarto
+                  description: Guardar os brinquedos e arrumar a cama.
+                  category: ORGANIZACAO
+                  points: 15
+                  dueDate: '2026-10-25T18:00:00.000Z'
+                  requiredProof: true
+                  status: EM_ANDAMENTO
+                  createdAt: '2026-09-28T12:00:00.000Z'
+                  imageUrl: null
+                  libraryImage:
+                    id: 550e8400-e29b-41d4-a716-446655440001
+                    name: Imagem da biblioteca
+        '400':
+          description: Dados inválidos, nenhum campo informado ou imagem e imagem da biblioteca enviadas simultaneamente.
+        '401':
+          description: Token JWT ausente, inválido ou expirado.
+        '403':
+          description: O usuário autenticado não possui a função RESPONSIBLE ou não é responsável pela família.
+        '404':
+          description: Tarefa não encontrada.
+
+    delete:
+      tags:
+        - Task
+      summary: Excluir tarefa
+      description: Exclui uma tarefa. Apenas responsáveis da família podem realizar esta operação.
+      operationId: deleteTask
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+      responses:
+        '200':
+          description: Tarefa excluída com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeletedResponse'
+              example:
+                success: true
+                code: DELETED
+                message: Tarefa excluída com sucesso.
+                data: null
+        '400':
+          description: ID da tarefa inválido.
+        '401':
+          description: Token JWT ausente, inválido ou expirado.
+        '403':
+          description: O usuário autenticado não possui a função RESPONSIBLE ou não é responsável pela família.
+        '404':
+          description: Tarefa não encontrada.
+
+  # ============================================================
   # HEALTH
   # ============================================================
 
@@ -911,6 +1151,16 @@ components:
         format: uuid
       example: 550e8400-e29b-41d4-a716-446655440002
 
+    TaskId:
+      name: taskId
+      in: path
+      required: true
+      description: ID da tarefa.
+      schema:
+        type: string
+        format: uuid
+      example: 550e8400-e29b-41d4-a716-446655440003
+
   # ============================================================
   # SCHEMAS
   # ============================================================
@@ -918,7 +1168,8 @@ components:
   schemas:
 
     # ----------------------------------------------------------
-    # FILES
+    # ARQUIVOS E IMAGENS
+    # Definições para uploads binários e URLs temporárias de mídia.
     # ----------------------------------------------------------
 
     PhotoFile:
@@ -934,6 +1185,23 @@ components:
 
     # ----------------------------------------------------------
     # AUTH
+    # ----------------------------------------------------------
+
+    ImageFile:
+      type: string
+      format: binary
+      description: Arquivo de imagem enviado via multipart/form-data. Formatos aceitos JPEG, PNG ou WebP, com no máximo 5 MB.
+
+    ImageUrl:
+      type: string
+      format: uri
+      nullable: true
+      description: URL assinada e temporária da imagem (expira em 1 hora). Null quando não há imagem.
+
+
+    # ----------------------------------------------------------
+    # ENTIDADES PÚBLICAS
+    # Modelos de representação pública das principais entidades do sistema.
     # ----------------------------------------------------------
 
     ResponsiblePublic:
@@ -981,42 +1249,86 @@ components:
           type: string
           format: date-time
 
-    MeResponse:
-      oneOf:
-        - $ref: '#/components/schemas/MeResponsible'
-        - $ref: '#/components/schemas/MeChild'
-      discriminator:
-        propertyName: role
-
-    MeResponsible:
+    FamilyPublic:
       type: object
       required:
-        - role
-        - user
+        - id
+        - name
+        - createdAt
       properties:
-        role:
+        id:
           type: string
-          enum:
-            - RESPONSIBLE
-        user:
-          $ref: '#/components/schemas/ResponsiblePublic'
+          format: uuid
+        name:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
 
-    MeChild:
+    TaskPublic:
       type: object
       required:
-        - role
-        - user
+        - id
+        - familyId
+        - title
+        - description
+        - category
+        - points
+        - dueDate
+        - requiredProof
+        - status
+        - createdAt
+        - imageUrl
+        - libraryImage
       properties:
-        role:
+        id:
           type: string
-          enum:
-            - CHILD
-        user:
-          $ref: '#/components/schemas/ChildPublic'
+          format: uuid
+        familyId:
+          type: string
+          format: uuid
+        title:
+          type: string
+        description:
+          type: string
+          nullable: true
+        category:
+          $ref: '#/components/schemas/TaskCategory'
+        points:
+          type: integer
+        dueDate:
+          type: string
+          format: date-time
+          nullable: true
+        requiredProof:
+          type: boolean
+        status:
+          $ref: '#/components/schemas/TaskStatus'
+        createdAt:
+          type: string
+          format: date-time
+        imageUrl:
+          $ref: '#/components/schemas/ImageUrl'
+        libraryImage:
+          type: object
+          nullable: true
+          required:
+            - id
+            - name
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+
 
     # ----------------------------------------------------------
-    # CHILD REQUESTS / RESPONSES
+    # REQUESTS
+    # Contratos de entrada para criação e atualização dos recursos.
     # ----------------------------------------------------------
+
+    # --- Auth / Criança ---
 
     RegisterChildRequest:
       type: object
@@ -1110,49 +1422,7 @@ components:
         photo:
           $ref: '#/components/schemas/PhotoFile'
 
-    ChildCreatedResponse:
-      type: object
-      required:
-        - id
-        - name
-        - username
-        - photoUrl
-        - createdAt
-        - loginCode
-        - recoveryEmail
-      properties:
-        id:
-          type: string
-          format: uuid
-        name:
-          type: string
-        username:
-          type: string
-        photoUrl:
-          $ref: '#/components/schemas/PhotoUrl'
-        createdAt:
-          type: string
-          format: date-time
-        loginCode:
-          type: string
-        recoveryEmail:
-          type: string
-          format: email
-
-    ChildLoginResponse:
-      type: object
-      required:
-        - accessToken
-        - user
-      properties:
-        accessToken:
-          type: string
-        user:
-          $ref: '#/components/schemas/ChildPublic'
-
-    # ----------------------------------------------------------
-    # RESPONSIBLE REQUESTS / RESPONSES
-    # ----------------------------------------------------------
+    # --- Auth / Responsável ---
 
     RegisterResponsibleRequest:
       type: object
@@ -1249,20 +1519,7 @@ components:
           minLength: 6
           maxLength: 100
 
-    ResponsibleLoginResponse:
-      type: object
-      required:
-        - accessToken
-        - user
-      properties:
-        accessToken:
-          type: string
-        user:
-          $ref: '#/components/schemas/ResponsiblePublic'
-
-    # ----------------------------------------------------------
-    # FAMILY REQUESTS
-    # ----------------------------------------------------------
+    # --- Família ---
 
     JoinFamilyRequest:
       type: object
@@ -1312,6 +1569,178 @@ components:
 
     # ----------------------------------------------------------
     # FAMILY ENUMS
+    # ----------------------------------------------------------
+
+    # --- Tarefas ---
+
+    CreateTaskRequest:
+      type: object
+      description: Envio via JSON (sem upload de arquivo).
+      required:
+        - familyId
+        - title
+        - category
+        - points
+      properties:
+        familyId:
+          type: string
+          format: uuid
+          description: ID da família à qual a tarefa pertence.
+        title:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Título da tarefa.
+        description:
+          type: string
+          maxLength: 500
+          nullable: true
+          description: Descrição detalhada da tarefa.
+        category:
+          $ref: '#/components/schemas/TaskCategory'
+        points:
+          type: integer
+          minimum: 1
+          description: Quantidade de pontos atribuídos ao concluir a tarefa.
+        dueDate:
+          type: string
+          format: date-time
+          nullable: true
+          description: Data limite para conclusão da tarefa.
+        requiredProof:
+          type: boolean
+          description: Indica se a conclusão da tarefa requer comprovação por foto.
+        libraryImageId:
+          type: string
+          format: uuid
+          description: ID de uma imagem pré-definida da biblioteca.
+
+    CreateTaskMultipartRequest:
+      type: object
+      description: |
+        Envio via multipart/form-data.
+        Permite enviar arquivo de imagem ou escolher uma imagem da biblioteca via libraryImageId, mas não ambos.
+      required:
+        - familyId
+        - title
+        - category
+        - points
+      properties:
+        familyId:
+          type: string
+          format: uuid
+          description: ID da família à qual a tarefa pertence.
+        title:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Título da tarefa.
+        description:
+          type: string
+          maxLength: 500
+          nullable: true
+          description: Descrição detalhada da tarefa.
+        category:
+          $ref: '#/components/schemas/TaskCategory'
+        points:
+          type: integer
+          minimum: 1
+          description: Quantidade de pontos atribuídos ao concluir a tarefa.
+        dueDate:
+          type: string
+          format: date-time
+          nullable: true
+          description: Data limite para conclusão da tarefa.
+        requiredProof:
+          type: boolean
+          description: Indica se a conclusão da tarefa requer comprovação por foto.
+        libraryImageId:
+          type: string
+          format: uuid
+          description: ID de uma imagem pré-definida da biblioteca. Não deve ser enviado junto com o campo image.
+        image:
+          $ref: '#/components/schemas/ImageFile'
+
+    UpdateTaskRequest:
+      type: object
+      description: Corpo JSON (sem imagem). Informe pelo menos um campo para atualizar.
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Título da tarefa.
+        description:
+          type: string
+          maxLength: 500
+          nullable: true
+          description: Descrição da tarefa. Pode ser null para remover.
+        category:
+          $ref: '#/components/schemas/TaskCategory'
+        points:
+          type: integer
+          minimum: 1
+          description: Quantidade de pontos da tarefa.
+        dueDate:
+          type: string
+          format: date-time
+          nullable: true
+          description: Data limite para conclusão. Pode ser null para remover.
+        requiredProof:
+          type: boolean
+          description: Indica se requer comprovação por foto.
+        status:
+          $ref: '#/components/schemas/TaskStatus'
+        libraryImageId:
+          type: string
+          format: uuid
+          nullable: true
+          description: ID da imagem da biblioteca. Pode ser null para desvincular.
+
+    UpdateTaskMultipartRequest:
+      type: object
+      description: |
+        Envio via multipart/form-data. Informe pelo menos um campo ou imagem para atualizar.
+        Não envie image e libraryImageId simultaneamente.
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Título da tarefa.
+        description:
+          type: string
+          maxLength: 500
+          nullable: true
+          description: Descrição da tarefa. Pode ser null para remover.
+        category:
+          $ref: '#/components/schemas/TaskCategory'
+        points:
+          type: integer
+          minimum: 1
+          description: Quantidade de pontos da tarefa.
+        dueDate:
+          type: string
+          format: date-time
+          nullable: true
+          description: Data limite para conclusão. Pode ser null para remover.
+        requiredProof:
+          type: boolean
+          description: Indica se requer comprovação por foto.
+        status:
+          $ref: '#/components/schemas/TaskStatus'
+        libraryImageId:
+          type: string
+          format: uuid
+          nullable: true
+          description: ID da imagem da biblioteca. Pode ser null para desvincular. Não deve ser enviado junto com image.
+        image:
+          $ref: '#/components/schemas/ImageFile'
+
+
+    # ----------------------------------------------------------
+    # ENUMS
+    # Enumerações e valores padronizados utilizados na API.
     # ----------------------------------------------------------
 
     FamilyRole:
@@ -1367,21 +1796,115 @@ components:
     # FAMILY RESPONSES
     # ----------------------------------------------------------
 
-    FamilyPublic:
+
+    # ----------------------------------------------------------
+    # RESPONSES
+    # Cargas úteis de dados retornadas nos corpos das respostas (campo data).
+    # ----------------------------------------------------------
+
+    # --- Auth / Me ---
+
+    MeResponse:
+      oneOf:
+        - $ref: '#/components/schemas/MeResponsible'
+        - $ref: '#/components/schemas/MeChild'
+      discriminator:
+        propertyName: role
+
+    MeResponsible:
+      type: object
+      required:
+        - role
+        - user
+      properties:
+        role:
+          type: string
+          enum:
+            - RESPONSIBLE
+        user:
+          $ref: '#/components/schemas/ResponsiblePublic'
+
+    MeChild:
+      type: object
+      required:
+        - role
+        - user
+      properties:
+        role:
+          type: string
+          enum:
+            - CHILD
+        user:
+          $ref: '#/components/schemas/ChildPublic'
+
+    # ----------------------------------------------------------
+    # CHILD REQUESTS / RESPONSES
+    # ----------------------------------------------------------
+
+    # --- Criança ---
+
+    ChildCreatedResponse:
       type: object
       required:
         - id
         - name
+        - username
+        - photoUrl
         - createdAt
+        - loginCode
+        - recoveryEmail
       properties:
         id:
           type: string
           format: uuid
         name:
           type: string
+        username:
+          type: string
+        photoUrl:
+          $ref: '#/components/schemas/PhotoUrl'
         createdAt:
           type: string
           format: date-time
+        loginCode:
+          type: string
+        recoveryEmail:
+          type: string
+          format: email
+
+    ChildLoginResponse:
+      type: object
+      required:
+        - accessToken
+        - user
+      properties:
+        accessToken:
+          type: string
+        user:
+          $ref: '#/components/schemas/ChildPublic'
+
+    # ----------------------------------------------------------
+    # RESPONSIBLE REQUESTS / RESPONSES
+    # ----------------------------------------------------------
+
+    # --- Responsável ---
+
+    ResponsibleLoginResponse:
+      type: object
+      required:
+        - accessToken
+        - user
+      properties:
+        accessToken:
+          type: string
+        user:
+          $ref: '#/components/schemas/ResponsiblePublic'
+
+    # ----------------------------------------------------------
+    # FAMILY REQUESTS
+    # ----------------------------------------------------------
+
+    # --- Família ---
 
     FamilySummary:
       $ref: '#/components/schemas/FamilyPublic'
@@ -1560,8 +2083,7 @@ components:
         redeemedQuantity:
           type: integer
         imageUrl:
-          type: string
-          nullable: true
+          $ref: '#/components/schemas/ImageUrl'
         active:
           type: boolean
         createdAt:
@@ -1640,6 +2162,8 @@ components:
     # COMMON RESPONSE DATA
     # ----------------------------------------------------------
 
+    # --- Dados Comuns ---
+
     LoginCode:
       type: object
       required:
@@ -1659,6 +2183,12 @@ components:
 
     # ----------------------------------------------------------
     # COMMON WRAPPERS
+    # ----------------------------------------------------------
+
+
+    # ----------------------------------------------------------
+    # RESPONSE WRAPPERS
+    # Envelopes padronizados de resposta da API (success, code, message, data).
     # ----------------------------------------------------------
 
     MeResponseWrapper:
@@ -1932,6 +2462,25 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/LoginCode'
+
+    TaskPublicResponseWrapper:
+      type: object
+      required:
+        - success
+        - code
+        - message
+        - data
+      properties:
+        success:
+          type: boolean
+          example: true
+        code:
+          type: string
+          example: FETCHED
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/TaskPublic'
 
     UpdatedResponse:
       type: object
