@@ -6,6 +6,7 @@ import familyRoute from '@routes/family.route.js';
 import healthRouter from '@routes/health.route.js';
 import responsibleRoute from '@routes/responsible.route.js';
 import responsibleAuthRoute from '@routes/responsibleAuth.route.js';
+import taskRoute from '@routes/task.route.js';
 import { Router } from 'express';
 
 const router = Router();
@@ -18,6 +19,7 @@ router.use('/auth/responsible', responsibleAuthRoute);
 router.use('/child', childRoute);
 router.use('/responsible', responsibleRoute);
 router.use('/family', familyRoute);
+router.use('/task', taskRoute);
 
 router.use('/health', healthRouter);
 

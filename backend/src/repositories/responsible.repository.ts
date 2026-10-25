@@ -28,16 +28,25 @@ export type UpdateResponsibleData = {
   photoFileId?: string;
 };
 
-export async function findById(id: string) {
+const responsibleSelect = {
+  id: true,
+  name: true,
+  email: true,
+  photo: photoSelect,
+  createdAt: true,
+} as const;
+
+const responsibleWithPasswordSelect = {
+  ...responsibleSelect,
+  password: true,
+} as const;
+
+export async function findById(
+  id: string,
+): Promise<ResponsibleWithOutPassword | null> {
   return prisma.responsible.findUnique({
     where: { id },
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      photo: photoSelect,
-      createdAt: true,
-    },
+    select: responsibleSelect,
   });
 }
 
@@ -48,13 +57,7 @@ export async function update(
   return prisma.responsible.update({
     where: { id },
     data,
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      photo: photoSelect,
-      createdAt: true,
-    },
+    select: responsibleSelect,
   });
 }
 
@@ -69,14 +72,7 @@ export async function findResponsibleByIdWithPassword(
 ): Promise<ResponsibleWithPassword | null> {
   return prisma.responsible.findUnique({
     where: { id },
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      password: true,
-      photo: photoSelect,
-      createdAt: true,
-    },
+    select: responsibleWithPasswordSelect,
   });
 }
 

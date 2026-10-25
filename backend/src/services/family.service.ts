@@ -23,7 +23,7 @@ import {
   requireFamilyChild,
   requireFamilyMember,
   requireFamilyResponsible,
-} from './family-access.service.js';
+} from './familyAccess.service.js';
 import { withPhotoUrl } from './file.service.js';
 
 import { AUTH_ROLES, type AuthRole } from '@/constants/auth.js';
@@ -53,6 +53,11 @@ import {
 } from '@/validations/family/response.schema.js';
 import type { UpdateRoleInput } from '@/validations/family/update-role.schema.js';
 import type { UpdateFamilyInput } from '@/validations/family/update.schema.js';
+
+type Actor = {
+  id: string;
+  role: AuthRole;
+};
 
 async function generateUniqueInviteCode(): Promise<string> {
   const MAX_ATTEMPTS = 10;
@@ -165,10 +170,7 @@ async function withMemberPhotoUrls<
   return { ...family, children, responsibles };
 }
 
-export async function createFamily(
-  data: CreateFamilyInput,
-  responsibleId: string,
-) {
+export async function createFamily(data: CreateFamilyInput, actor: Actor) {
   const inviteCode = await generateUniqueInviteCode();
 
   const family = await create({
@@ -178,7 +180,7 @@ export async function createFamily(
 
   const responsibleLink = await addResponsible(
     family.id,
-    responsibleId,
+    actor.id,
     FamilyRole.ADMINISTRADOR,
   );
 
@@ -188,10 +190,10 @@ export async function createFamily(
   });
 }
 
-export async function getUserFamilies(userId: string, userRole: AuthRole) {
-  const families = await findAllByUserId(userId, userRole);
+export async function getUserFamilies(actor: Actor) {
+  const families = await findAllByUserId(actor.id, actor.role);
 
-  if (userRole === AUTH_ROLES.CHILD) {
+  if (actor.role === AUTH_ROLES.CHILD) {
     return families.map((family) => {
       const { inviteCode, ...familyWithoutCode } = family;
 
@@ -201,7 +203,7 @@ export async function getUserFamilies(userId: string, userRole: AuthRole) {
 
   return Promise.all(
     families.map(async (family) => {
-      const responsibleLink = await findResponsibleLink(family.id, userId);
+      const responsibleLink = await findResponsibleLink(family.id, actor.id);
 
       if (responsibleLink?.role !== FamilyRole.ADMINISTRADOR) {
         const { inviteCode, ...familyWithoutCode } = family;
@@ -214,11 +216,7 @@ export async function getUserFamilies(userId: string, userRole: AuthRole) {
   );
 }
 
-export async function getFamilyById(
-  userId: string,
-  userRole: AuthRole,
-  data: FamilyIdParams,
-) {
+export async function getFamilyById(actor: Actor, data: FamilyIdParams) {
   const family = await findDetailsById(data.familyId);
 
   if (!family) {
@@ -229,17 +227,17 @@ export async function getFamilyById(
     );
   }
 
-  await requireFamilyMember(family.id, userId, userRole);
+  await requireFamilyMember(family.id, actor.id, actor.role);
 
   const familyWithPhotos = await withMemberPhotoUrls(family);
 
-  if (userRole === AUTH_ROLES.CHILD) {
+  if (actor.role === AUTH_ROLES.CHILD) {
     const { inviteCode, ...familyWithoutCode } = familyWithPhotos;
 
     return familyDetailsPublicSchema.parse(familyWithoutCode);
   }
 
-  const responsibleLink = await requireFamilyResponsible(family.id, userId);
+  const responsibleLink = await requireFamilyResponsible(family.id, actor.id);
 
   if (responsibleLink.role !== FamilyRole.ADMINISTRADOR) {
     const { inviteCode, ...familyWithoutCode } = familyWithPhotos;
@@ -252,8 +250,7 @@ export async function getFamilyById(
 
 export async function joinFamilyByInviteCode(
   data: JoinFamilyInput,
-  userId: string,
-  userRole: AuthRole,
+  actor: Actor,
 ) {
   const family = await findByInviteCode(data.inviteCode);
 
@@ -265,10 +262,10 @@ export async function joinFamilyByInviteCode(
     );
   }
 
-  if (userRole === AUTH_ROLES.RESPONSIBLE) {
-    await joinResponsibleToFamily(family.id, userId);
-  } else if (userRole === AUTH_ROLES.CHILD) {
-    await joinChildToFamily(family.id, userId);
+  if (actor.role === AUTH_ROLES.RESPONSIBLE) {
+    await joinResponsibleToFamily(family.id, actor.id);
+  } else if (actor.role === AUTH_ROLES.CHILD) {
+    await joinChildToFamily(family.id, actor.id);
   } else {
     throw new AppError(
       HTTP_STATUS.FORBIDDEN,
@@ -283,32 +280,32 @@ export async function joinFamilyByInviteCode(
 export async function updateFamily(
   data: UpdateFamilyInput,
   familyId: string,
-  userId: string,
+  actor: Actor,
 ) {
   const family = await findFamilyOrFail(familyId);
 
-  await requireFamilyAdmin(family.id, userId);
+  await requireFamilyAdmin(family.id, actor.id);
 
   const updatedFamily = await update(familyId, data);
 
   return familySummaryAdminSchema.parse(updatedFamily);
 }
 
-export async function deleteFamily(familyId: string, userId: string) {
+export async function deleteFamily(familyId: string, actor: Actor) {
   const family = await findFamilyOrFail(familyId);
 
-  await requireFamilyAdmin(family.id, userId);
+  await requireFamilyAdmin(family.id, actor.id);
 
   await remove(familyId);
 }
 
 export async function regenerateFamilyInviteCode(
   familyId: string,
-  userId: string,
+  actor: Actor,
 ) {
   const family = await findFamilyOrFail(familyId);
 
-  await requireFamilyAdmin(family.id, userId);
+  await requireFamilyAdmin(family.id, actor.id);
 
   const newInviteCode = await generateUniqueInviteCode();
 
@@ -320,12 +317,12 @@ export async function regenerateFamilyInviteCode(
 export async function updateResponsibleRole(
   familyId: string,
   responsibleIdToUpdate: string,
-  requesterId: string,
+  actor: Actor,
   data: UpdateRoleInput,
 ) {
   const family = await findFamilyOrFail(familyId);
 
-  await requireFamilyAdmin(family.id, requesterId);
+  await requireFamilyAdmin(family.id, actor.id);
 
   const responsibleLink = await requireFamilyResponsible(
     family.id,
@@ -359,13 +356,13 @@ export async function updateResponsibleRole(
 export async function removeResponsibleFromFamily(
   familyId: string,
   responsibleIdToRemove: string,
-  requesterId: string,
+  actor: Actor,
 ) {
   const family = await findFamilyOrFail(familyId);
 
-  await requireFamilyAdmin(family.id, requesterId);
+  await requireFamilyAdmin(family.id, actor.id);
 
-  if (responsibleIdToRemove === requesterId) {
+  if (responsibleIdToRemove === actor.id) {
     throw new AppError(
       HTTP_STATUS.FORBIDDEN,
       ERROR_CODES.FORBIDDEN,
@@ -388,11 +385,11 @@ export async function removeResponsibleFromFamily(
 export async function addChildToFamily(
   data: AddChildFamilyInput,
   familyId: string,
-  userId: string,
+  actor: Actor,
 ) {
   const family = await findFamilyOrFail(familyId);
 
-  await requireFamilyAdmin(family.id, userId);
+  await requireFamilyAdmin(family.id, actor.id);
 
   const child = await findPublicByUsername(data.username);
 
@@ -424,11 +421,11 @@ export async function addChildToFamily(
 export async function removeChildFromFamily(
   data: RemoveChildFamilyInput,
   familyId: string,
-  userId: string,
+  actor: Actor,
 ) {
   const family = await findFamilyOrFail(familyId);
 
-  await requireFamilyAdmin(family.id, userId);
+  await requireFamilyAdmin(family.id, actor.id);
 
   const child = await findPublicById(data.childId);
 
@@ -445,29 +442,25 @@ export async function removeChildFromFamily(
   await removeChild(family.id, child.id);
 }
 
-export async function leaveFamily(
-  familyId: string,
-  userId: string,
-  userRole: AuthRole,
-) {
+export async function leaveFamily(familyId: string, actor: Actor) {
   const family = await findFamilyOrFail(familyId);
 
-  if (userRole === AUTH_ROLES.RESPONSIBLE) {
-    const responsibleLink = await requireFamilyResponsible(family.id, userId);
+  if (actor.role === AUTH_ROLES.RESPONSIBLE) {
+    const responsibleLink = await requireFamilyResponsible(family.id, actor.id);
 
     if (responsibleLink.role === FamilyRole.ADMINISTRADOR) {
       await validateFamilyHasAnotherAdministrator(family.id);
     }
 
-    await removeResponsible(family.id, userId);
+    await removeResponsible(family.id, actor.id);
 
     return;
   }
 
-  if (userRole === AUTH_ROLES.CHILD) {
-    await requireFamilyChild(family.id, userId);
+  if (actor.role === AUTH_ROLES.CHILD) {
+    await requireFamilyChild(family.id, actor.id);
 
-    await removeChild(family.id, userId);
+    await removeChild(family.id, actor.id);
 
     return;
   }

@@ -805,6 +805,192 @@
       ]
     },
     {
+      "name": "Task",
+      "item": [
+        {
+          "name": "POST /task",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{responsibleToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/task",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "task"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "familyId",
+                  "value": "{{familyId}}",
+                  "type": "text"
+                },
+                {
+                  "key": "title",
+                  "value": "Arrumar o quarto",
+                  "type": "text"
+                },
+                {
+                  "key": "description",
+                  "value": "Guardar os brinquedos e organizar a cama.",
+                  "type": "text"
+                },
+                {
+                  "key": "category",
+                  "value": "CASA",
+                  "type": "text"
+                },
+                {
+                  "key": "points",
+                  "value": "20",
+                  "type": "text"
+                },
+                {
+                  "key": "dueDate",
+                  "value": "2026-10-30T23:59:59.000Z",
+                  "type": "text"
+                },
+                {
+                  "key": "requiredProof",
+                  "value": "true",
+                  "type": "text"
+                },
+                {
+                  "key": "image",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /task/:taskId",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{responsibleToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/task/{{taskId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "task",
+                "{{taskId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "PATCH /task/:taskId",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{responsibleToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/task/{{taskId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "task",
+                "{{taskId}}"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "title",
+                  "value": "Arrumar o quarto e a sala",
+                  "type": "text"
+                },
+                {
+                  "key": "description",
+                  "value": "Organizar os brinquedos e limpar a sala.",
+                  "type": "text"
+                },
+                {
+                  "key": "category",
+                  "value": "CASA",
+                  "type": "text"
+                },
+                {
+                  "key": "points",
+                  "value": "30",
+                  "type": "text"
+                },
+                {
+                  "key": "dueDate",
+                  "value": "2026-10-31T23:59:59.000Z",
+                  "type": "text"
+                },
+                {
+                  "key": "requiredProof",
+                  "value": "false",
+                  "type": "text"
+                },
+                {
+                  "key": "status",
+                  "value": "PENDENTE",
+                  "type": "text"
+                },
+                {
+                  "key": "image",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /task/:taskId",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{responsibleToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/task/{{taskId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "task",
+                "{{taskId}}"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
       "name": "Health",
       "item": [
         {

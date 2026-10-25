@@ -39,32 +39,37 @@ export type ChildPublic = {
   createdAt: Date;
 };
 
+const childSelect = {
+  id: true,
+  name: true,
+  username: true,
+  photo: photoSelect,
+  createdAt: true,
+} as const;
+
+const childWithRecoveryEmailSelect = {
+  ...childSelect,
+  recoveryEmail: true,
+} as const;
+
+const childWithLoginCodeSelect = {
+  ...childWithRecoveryEmailSelect,
+  loginCode: true,
+} as const;
+
 export async function findById(
   id: string,
 ): Promise<ChildWithOutLoginCode | null> {
   return prisma.child.findUnique({
     where: { id },
-    select: {
-      id: true,
-      name: true,
-      username: true,
-      photo: photoSelect,
-      createdAt: true,
-      recoveryEmail: true,
-    },
+    select: childWithRecoveryEmailSelect,
   });
 }
 
 export async function findPublicById(id: string): Promise<ChildPublic | null> {
   return prisma.child.findUnique({
     where: { id },
-    select: {
-      id: true,
-      name: true,
-      username: true,
-      photo: photoSelect,
-      createdAt: true,
-    },
+    select: childSelect,
   });
 }
 
@@ -77,15 +82,7 @@ export async function create(data: {
 }): Promise<ChildWithLoginCode> {
   return prisma.child.create({
     data,
-    select: {
-      id: true,
-      name: true,
-      username: true,
-      loginCode: true,
-      photo: photoSelect,
-      createdAt: true,
-      recoveryEmail: true,
-    },
+    select: childWithLoginCodeSelect,
   });
 }
 
@@ -96,14 +93,7 @@ export async function update(
   return prisma.child.update({
     where: { id },
     data,
-    select: {
-      id: true,
-      name: true,
-      username: true,
-      photo: photoSelect,
-      createdAt: true,
-      recoveryEmail: true,
-    },
+    select: childWithRecoveryEmailSelect,
   });
 }
 
@@ -118,15 +108,7 @@ export async function findByUsername(
 ): Promise<ChildWithLoginCode | null> {
   return prisma.child.findUnique({
     where: { username },
-    select: {
-      id: true,
-      name: true,
-      username: true,
-      loginCode: true,
-      photo: photoSelect,
-      createdAt: true,
-      recoveryEmail: true,
-    },
+    select: childWithLoginCodeSelect,
   });
 }
 
@@ -135,13 +117,7 @@ export async function findPublicByUsername(
 ): Promise<ChildPublic | null> {
   return prisma.child.findUnique({
     where: { username },
-    select: {
-      id: true,
-      name: true,
-      username: true,
-      photo: photoSelect,
-      createdAt: true,
-    },
+    select: childSelect,
   });
 }
 
@@ -150,15 +126,7 @@ export async function findByLoginCode(
 ): Promise<ChildWithLoginCode | null> {
   return prisma.child.findUnique({
     where: { loginCode },
-    select: {
-      id: true,
-      name: true,
-      username: true,
-      loginCode: true,
-      photo: photoSelect,
-      createdAt: true,
-      recoveryEmail: true,
-    },
+    select: childWithLoginCodeSelect,
   });
 }
 
@@ -169,14 +137,6 @@ export async function updateLoginCode(
   return prisma.child.update({
     where: { id },
     data: { loginCode: newLoginCode },
-    select: {
-      id: true,
-      name: true,
-      username: true,
-      loginCode: true,
-      photo: photoSelect,
-      createdAt: true,
-      recoveryEmail: true,
-    },
+    select: childWithLoginCodeSelect,
   });
 }

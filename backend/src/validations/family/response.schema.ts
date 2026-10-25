@@ -1,45 +1,11 @@
 import { z } from 'zod';
 
-export const familyRoleSchema = z.enum(['ADMINISTRADOR', 'RESPONSAVEL']);
-
-export const taskCategorySchema = z.enum([
-  'LEITURA',
-  'LIMPEZA',
-  'ORGANIZACAO',
-  'ESTUDO',
-  'ATIVIDADE_FISICA',
-  'BANHO',
-  'HIGIENE',
-  'ALIMENTACAO',
-  'COMPORTAMENTO',
-  'RESPONSABILIDADE',
-  'AJUDA_DOMESTICA',
-  'PET',
-  'OUTRO',
-]);
-
-export const taskStatusSchema = z.enum([
-  'PENDENTE',
-  'EM_ANDAMENTO',
-  'EM_ANALISE',
-  'APROVADA',
-  'RECUSADA',
-]);
-
-export const rewardTypeSchema = z.enum([
-  'ITEM',
-  'PRIVILEGIO',
-  'DINHEIRO',
-  'PASSEIO',
-  'TEMPO_TELA',
-  'OUTRO',
-]);
-
-export const rewardRedemptionStatusSchema = z.enum([
-  'PENDENTE',
-  'APROVADO',
-  'RECUSADO',
-]);
+import {
+  familyRoleSchema,
+  rewardTypeSchema,
+  taskCategorySchema,
+  taskStatusSchema,
+} from '@/validations/shared/enums.schema.js';
 
 export const familyPublicSchema = z.object({
   id: z.string().uuid(),
