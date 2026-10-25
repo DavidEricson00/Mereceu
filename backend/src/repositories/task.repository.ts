@@ -1,9 +1,6 @@
 import prisma from '@config/prisma.js';
 
-import type {
-  TaskCategory,
-  TaskStatus,
-} from '@/generated/prisma/enums.js';
+import type { TaskCategory, TaskStatus } from '@/generated/prisma/enums.js';
 import {
   photoSelect,
   type StoredFile,

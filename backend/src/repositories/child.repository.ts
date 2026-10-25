@@ -66,9 +66,7 @@ export async function findById(
   });
 }
 
-export async function findPublicById(
-  id: string,
-): Promise<ChildPublic | null> {
+export async function findPublicById(id: string): Promise<ChildPublic | null> {
   return prisma.child.findUnique({
     where: { id },
     select: childSelect,

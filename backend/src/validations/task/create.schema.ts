@@ -3,8 +3,12 @@ import { z } from 'zod';
 import { taskCategorySchema } from '@/validations/shared/enums.schema.js';
 
 export const booleanFromForm = z.preprocess((value) => {
-  if (value === 'true') { return true };
-  if (value === 'false') { return false };
+  if (value === 'true') {
+    return true;
+  }
+  if (value === 'false') {
+    return false;
+  }
 
   return value;
 }, z.boolean());

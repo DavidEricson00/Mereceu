@@ -76,10 +76,7 @@ export async function findById(
       role: req.user.role,
     };
 
-    const family = await getFamilyById(
-      actor,
-      req.params as FamilyIdParams,
-    );
+    const family = await getFamilyById(actor, req.params as FamilyIdParams);
 
     return res
       .status(HTTP_STATUS.OK)

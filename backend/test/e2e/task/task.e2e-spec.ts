@@ -244,14 +244,17 @@ describe('Task', () => {
       expect(response.body.data.title).toBe('Ação de limpeza 🧹');
     });
 
-    it.each(TASK_CATEGORIES)('deve aceitar a categoria %s', async (category) => {
-      const { admin, familyId } = await setupFamily();
+    it.each(TASK_CATEGORIES)(
+      'deve aceitar a categoria %s',
+      async (category) => {
+        const { admin, familyId } = await setupFamily();
 
-      const response = await createTask(admin.token, familyId, { category });
+        const response = await createTask(admin.token, familyId, { category });
 
-      expect(response.status).toBe(201);
-      expect(response.body.data.category).toBe(category);
-    });
+        expect(response.status).toBe(201);
+        expect(response.body.data.category).toBe(category);
+      },
+    );
 
     it('deve aceitar os valores limite de título, descrição e pontos', async () => {
       const { admin, familyId } = await setupFamily();
@@ -329,10 +332,7 @@ describe('Task', () => {
 
     it('deve impedir responsável que não é da família de criar tarefa', async () => {
       const { familyId } = await setupFamily();
-      const outsider = await createAndLoginResponsible(
-        app,
-        unique('outsider'),
-      );
+      const outsider = await createAndLoginResponsible(app, unique('outsider'));
 
       const response = await createTask(outsider.token, familyId);
 
@@ -364,7 +364,10 @@ describe('Task', () => {
       ['título vazio', { title: '' }],
       ['título só com espaços', { title: '   ' }],
       ['título com mais de 100 caracteres', { title: 'a'.repeat(101) }],
-      ['descrição com mais de 500 caracteres', { description: 'a'.repeat(501) }],
+      [
+        'descrição com mais de 500 caracteres',
+        { description: 'a'.repeat(501) },
+      ],
       ['categoria ausente', { category: undefined }],
       ['categoria inválida', { category: 'INEXISTENTE' }],
       ['pontos ausentes', { points: undefined }],
@@ -437,9 +440,9 @@ describe('Task', () => {
         const download = await fetch(response.body.data.imageUrl);
 
         expect(download.status).toBe(200);
-        expect(
-          Buffer.from(await download.arrayBuffer()).equals(buffer),
-        ).toBe(true);
+        expect(Buffer.from(await download.arrayBuffer()).equals(buffer)).toBe(
+          true,
+        );
       },
     );
 
@@ -463,10 +466,10 @@ describe('Task', () => {
     it('deve interpretar requiredProof "false" do formulário como falso', async () => {
       const { admin, familyId } = await setupFamily();
 
-      const response = await createTaskWithImage(
-        admin.token,
-        familyId,
-      ).field('requiredProof', 'false');
+      const response = await createTaskWithImage(admin.token, familyId).field(
+        'requiredProof',
+        'false',
+      );
 
       expect(response.status).toBe(201);
       expect(response.body.data.requiredProof).toBe(false);
@@ -497,10 +500,10 @@ describe('Task', () => {
       const library = await createLibraryImage();
       const before = await countTaskImages();
 
-      const response = await createTaskWithImage(
-        admin.token,
-        familyId,
-      ).field('libraryImageId', library.id);
+      const response = await createTaskWithImage(admin.token, familyId).field(
+        'libraryImageId',
+        library.id,
+      );
 
       expect(response.status).toBe(400);
       expect(await countTaskImages()).toBe(before);
@@ -566,10 +569,10 @@ describe('Task', () => {
       const { admin, familyId } = await setupFamily();
       const before = await countTaskImages();
 
-      const response = await createTaskWithImage(
-        admin.token,
-        familyId,
-      ).field('points', '0');
+      const response = await createTaskWithImage(admin.token, familyId).field(
+        'points',
+        '0',
+      );
 
       expect(response.status).toBe(400);
       expect(await countTaskImages()).toBe(before);
@@ -678,10 +681,7 @@ describe('Task', () => {
       );
       const created = await createTask(admin.token, familyId);
 
-      const response = await getTask(
-        outsiderChild.token,
-        created.body.data.id,
-      );
+      const response = await getTask(outsiderChild.token, created.body.data.id);
 
       expect(response.status).toBe(404);
     });
@@ -854,7 +854,10 @@ describe('Task', () => {
     it.each([
       ['título vazio', { title: '' }],
       ['título com mais de 100 caracteres', { title: 'a'.repeat(101) }],
-      ['descrição com mais de 500 caracteres', { description: 'a'.repeat(501) }],
+      [
+        'descrição com mais de 500 caracteres',
+        { description: 'a'.repeat(501) },
+      ],
       ['categoria inválida', { category: 'INEXISTENTE' }],
       ['pontos zero', { points: 0 }],
       ['pontos decimais', { points: 2.5 }],
@@ -1223,8 +1226,9 @@ describe('Task', () => {
       const response = await deleteTask(member.token, created.body.data.id);
 
       expect(response.status).toBe(200);
-      expect(await prisma.task.findUnique({ where: { id: created.body.data.id } }))
-        .toBeNull();
+      expect(
+        await prisma.task.findUnique({ where: { id: created.body.data.id } }),
+      ).toBeNull();
     });
 
     it('deve remover a tarefa dos detalhes da família', async () => {
@@ -1293,9 +1297,9 @@ describe('Task', () => {
       const response = await deleteTask(child.token, created.body.data.id);
 
       expect(response.status).toBe(403);
-      expect(
-        (await getTask(admin.token, created.body.data.id)).status,
-      ).toBe(200);
+      expect((await getTask(admin.token, created.body.data.id)).status).toBe(
+        200,
+      );
     });
 
     it('deve impedir responsável de fora da família de excluir a tarefa', async () => {
@@ -1310,9 +1314,9 @@ describe('Task', () => {
       const response = await deleteTask(outsider.token, created.body.data.id);
 
       expect(response.status).toBe(403);
-      expect(
-        (await getTask(admin.token, created.body.data.id)).status,
-      ).toBe(200);
+      expect((await getTask(admin.token, created.body.data.id)).status).toBe(
+        200,
+      );
       expect(await checkS3ObjectExists(image!.storageKey)).toBe(true);
     });
 
