@@ -82,8 +82,17 @@ export default function ChildHomeScreen() {
           </Text>
         ) : (
           families.map((family) => (
-            <FamilyCard key={family.id} family={family} />
-          ))
+          <FamilyCard
+            key={family.id}
+            family={family}
+            onPress={() =>
+              router.push({
+                pathname: '/(protected)/(child)/family/[familyId]',
+                params: { familyId: family.id },
+              })
+            }
+          />
+        ))
         )}
       </View>
 
