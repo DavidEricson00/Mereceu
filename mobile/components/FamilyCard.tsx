@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Colors } from '@/constants/colors';
 import type {
@@ -8,21 +8,26 @@ import type {
 
 interface FamilyCardProps {
   family: FamilySummary | FamilySummaryAdmin;
+  onPress?: () => void;
 }
 
-export function FamilyCard({ family }: FamilyCardProps) {
+export function FamilyCard({ family, onPress }: FamilyCardProps) {
   return (
-    <View style={styles.card}>
+    <Pressable
+      disabled={!onPress}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.card,
+        pressed && onPress ? styles.cardPressed : null,
+      ]}
+    >
       <Text style={styles.name}>{family.name}</Text>
       <Text style={styles.description}>Família vinculada</Text>
 
-      {'inviteCode' in family && (
-        <View style={styles.inviteContainer}>
-          <Text style={styles.inviteLabel}>Código de convite</Text>
-          <Text style={styles.inviteCode}>{family.inviteCode}</Text>
-        </View>
-      )}
-    </View>
+      <View style={styles.accessContainer}>
+        <Text style={styles.accessText}>Acessar família</Text>
+      </View>
+    </Pressable>
   );
 }
 
@@ -35,6 +40,9 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: 16,
   },
+  cardPressed: {
+    opacity: 0.7,
+  },
   name: {
     color: Colors.textDark,
     fontSize: 18,
@@ -45,20 +53,15 @@ const styles = StyleSheet.create({
     fontSize: 14,
     marginTop: 4,
   },
-  inviteContainer: {
-  marginTop: 14,
-  paddingTop: 12,
-  borderTopWidth: 1,
-  borderTopColor: Colors.border,
+  accessContainer: {
+    marginTop: 14,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: Colors.border,
   },
-  inviteLabel: {
-    color: Colors.textGray,
-    fontSize: 12,
-    marginBottom: 4,
-  },
-  inviteCode: {
+  accessText: {
     color: Colors.primary,
-    fontSize: 17,
-    fontWeight: '700',
+    fontSize: 14,
+    fontWeight: '600',
   },
 });

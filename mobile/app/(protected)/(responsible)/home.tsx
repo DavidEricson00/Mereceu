@@ -1,5 +1,5 @@
-import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -25,15 +25,19 @@ export default function ResponsibleHomeScreen() {
   const { session, signOut } = useResponsibleSession();
 
   const [families, setFamilies] = useState<
-  (FamilySummary | FamilySummaryAdmin)[]
->([]);
+    (FamilySummary | FamilySummaryAdmin)[]
+  >([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [isCreateModalVisible, setIsCreateModalVisible] = useState(false);
-  const [isJoinModalVisible, setIsJoinModalVisible] = useState(false);
+  const [isCreateModalVisible, setIsCreateModalVisible] =
+    useState(false);
+  const [isJoinModalVisible, setIsJoinModalVisible] =
+    useState(false);
 
-  useEffect(() => {
-    loadFamilies();
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      loadFamilies();
+    }, []),
+  );
 
   async function loadFamilies() {
     try {
@@ -54,17 +58,24 @@ export default function ResponsibleHomeScreen() {
   }
 
   async function handleSignOut() {
-    Alert.alert('Sair', 'Deseja realmente sair da sua conta?', [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Sair',
-        style: 'destructive',
-        onPress: async () => {
-          await signOut();
-          router.replace('/welcome');
+    Alert.alert(
+      'Sair',
+      'Deseja realmente sair da sua conta?',
+      [
+        {
+          text: 'Cancelar',
+          style: 'cancel',
         },
-      },
-    ]);
+        {
+          text: 'Sair',
+          style: 'destructive',
+          onPress: async () => {
+            await signOut();
+            router.replace('/welcome');
+          },
+        },
+      ],
+    );
   }
 
   return (
@@ -72,52 +83,75 @@ export default function ResponsibleHomeScreen() {
       style={styles.screen}
       contentContainerStyle={styles.container}
     >
-      <Text style={styles.greeting}>Olá, {session.user.name} 👋</Text>
+      <Text style={styles.greeting}>
+        Olá, {session.user.name} 👋
+      </Text>
+
       <Text style={styles.subtitle}>Suas famílias</Text>
 
       <View style={styles.familyList}>
         {isLoading ? (
-          <ActivityIndicator size="large" color={Colors.primary} />
+          <ActivityIndicator
+            size="large"
+            color={Colors.primary}
+          />
         ) : families.length === 0 ? (
           <Text style={styles.emptyText}>
             Você ainda não está vinculado a nenhuma família.
           </Text>
         ) : (
           families.map((family) => (
-            <FamilyCard key={family.id} family={family} />
+            <FamilyCard
+              key={family.id}
+              family={family}
+              onPress={() =>
+                router.push({
+                  pathname:
+                    '/(protected)/(responsible)/family/[familyId]',
+                  params: {
+                    familyId: family.id,
+                  },
+                })
+              }
+            />
           ))
         )}
       </View>
 
-        <TouchableOpacity
-          style={styles.createButton}
-          onPress={() => setIsCreateModalVisible(true)}
-          >
-          <Text style={styles.createButtonText}>Criar Nova Família</Text>
-        </TouchableOpacity>
-        
-        <TouchableOpacity
-          style={styles.joinButton}
-          onPress={() => setIsJoinModalVisible(true)}
-        >
-          <Text style={styles.joinButtonText}>
-            Entrar em uma Família (via Código)
-          </Text>
-        </TouchableOpacity>
+      <TouchableOpacity
+        style={styles.createButton}
+        onPress={() => setIsCreateModalVisible(true)}
+      >
+        <Text style={styles.createButtonText}>
+          Criar Nova Família
+        </Text>
+      </TouchableOpacity>
 
-        <CreateFamilyModal
-          visible={isCreateModalVisible}
-          onClose={() => setIsCreateModalVisible(false)}
-          onCreated={loadFamilies}
-        />
+      <TouchableOpacity
+        style={styles.joinButton}
+        onPress={() => setIsJoinModalVisible(true)}
+      >
+        <Text style={styles.joinButtonText}>
+          Entrar em uma Família (via Código)
+        </Text>
+      </TouchableOpacity>
 
-        <JoinFamilyModal
-          visible={isJoinModalVisible}
-          onClose={() => setIsJoinModalVisible(false)}
-          onJoined={loadFamilies}
-        />
+      <CreateFamilyModal
+        visible={isCreateModalVisible}
+        onClose={() => setIsCreateModalVisible(false)}
+        onCreated={loadFamilies}
+      />
 
-      <TouchableOpacity style={styles.logoutButton} onPress={handleSignOut}>
+      <JoinFamilyModal
+        visible={isJoinModalVisible}
+        onClose={() => setIsJoinModalVisible(false)}
+        onJoined={loadFamilies}
+      />
+
+      <TouchableOpacity
+        style={styles.logoutButton}
+        onPress={handleSignOut}
+      >
         <Text style={styles.logoutText}>Sair</Text>
       </TouchableOpacity>
     </ScreenScrollView>
@@ -125,31 +159,6 @@ export default function ResponsibleHomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  createButton: {
-    backgroundColor: Colors.primary,
-    borderRadius: 28,
-    paddingVertical: 15,
-    alignItems: 'center',
-    marginTop: 24,
-  },
-  createButtonText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  joinButton: {
-    borderWidth: 1,
-    borderColor: Colors.primary,
-    borderRadius: 28,
-    paddingVertical: 15,
-    alignItems: 'center',
-    marginTop: 12,
-  },
-  joinButtonText: {
-    color: Colors.primary,
-    fontSize: 15,
-    fontWeight: '700',
-  },
   screen: {
     flex: 1,
     backgroundColor: Colors.background,
@@ -178,6 +187,31 @@ const styles = StyleSheet.create({
     fontSize: 15,
     textAlign: 'center',
     paddingVertical: 32,
+  },
+  createButton: {
+    backgroundColor: Colors.primary,
+    borderRadius: 28,
+    paddingVertical: 15,
+    alignItems: 'center',
+    marginTop: 24,
+  },
+  createButtonText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  joinButton: {
+    borderWidth: 1,
+    borderColor: Colors.primary,
+    borderRadius: 28,
+    paddingVertical: 15,
+    alignItems: 'center',
+    marginTop: 12,
+  },
+  joinButtonText: {
+    color: Colors.primary,
+    fontSize: 15,
+    fontWeight: '700',
   },
   logoutButton: {
     alignSelf: 'center',
