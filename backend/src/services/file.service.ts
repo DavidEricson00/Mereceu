@@ -69,3 +69,11 @@ export async function withPhotoUrl<T extends { photo: StoredPhoto }>(
 
   return { ...rest, photoUrl: await resolvePhotoUrl(photo) };
 }
+
+export async function withImageUrl<T extends { image: StoredPhoto }>(
+  entity: T,
+) {
+  const { image, ...rest } = entity;
+
+  return { ...rest, imageUrl: await resolvePhotoUrl(image) };
+}
