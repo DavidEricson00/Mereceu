@@ -144,7 +144,7 @@ export default function FamilyScreen() {
 
       await leaveFamily(familyId);
 
-      router.replace('/(protected)/(responsible)/home');
+      router.replace('/(protected)/(responsible)/(main)/home');
     } catch (error) {
       Alert.alert(
         'Erro',

@@ -40,7 +40,7 @@ export default function ChildLoginScreen() {
         username: username.trim(),
         loginCode: loginCode.trim().toUpperCase(),
       });
-      router.replace('/(protected)/(child)/home');
+      router.replace('/(protected)/(child)/(main)/home');
     } catch (error) {
       const apiError = ApiError.from(error);
       Alert.alert('Erro', apiError.displayMessage ?? 'Usuário ou código inválidos. Verifique com seu responsável.');

@@ -24,7 +24,7 @@ export default function ResponsibleLoginScreen() {
     try {
       setLoading(true);
       await signInResponsible({ email: email.trim(), password });
-      router.replace('/(protected)/(responsible)/home');
+      router.replace('/(protected)/(responsible)/(main)/home');
     } catch (error) {
       const apiError = ApiError.from(error);
       const fieldMessage = apiError.fieldError('email') ?? apiError.fieldError('password');

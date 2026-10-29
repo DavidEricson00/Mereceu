@@ -494,7 +494,7 @@ export default function ManageFamilyScreen() {
       await deleteFamily(familyId);
 
       router.replace(
-        '/(protected)/(responsible)/home',
+        '/(protected)/(responsible)/(main)/home',
       );
     } catch (error) {
       Alert.alert(

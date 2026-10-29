@@ -1,11 +1,71 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Tabs } from 'expo-router';
+import { router, Tabs, useGlobalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { Pressable } from 'react-native';
+
+import { Colors } from '@/constants/colors';
+import { getFamilyById } from '@/services/familyService';
 
 export default function ChildFamilyLayout() {
+  const { familyId } = useGlobalSearchParams<{ familyId: string }>();
+  const [familyName, setFamilyName] = useState('Família');
+
+  useEffect(() => {
+    if (!familyId) {
+      return;
+    }
+
+    let isMounted = true;
+
+    async function loadFamilyName() {
+      try {
+        const family = await getFamilyById(familyId);
+
+        if (isMounted) {
+          setFamilyName(family.name);
+        }
+      } catch {
+        // As próprias telas tratam erros ao carregar a família.
+      }
+    }
+
+    loadFamilyName();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [familyId]);
+
+  function handleBackToHome() {
+    router.replace('/(protected)/(child)/(main)/home');
+  }
+
   return (
     <Tabs
       screenOptions={{
-        headerShown: false,
+        headerShown: true,
+        headerTitle: familyName,
+        headerTitleAlign: 'left',
+        headerStyle: {
+          backgroundColor: '#FFFFFF',
+        },
+        headerShadowVisible: true,
+        headerTintColor: Colors.textDark,
+        headerLeft: () => (
+          <Pressable
+            onPress={handleBackToHome}
+            hitSlop={12}
+            accessibilityRole="button"
+            accessibilityLabel="Voltar para a página inicial"
+            style={{ marginLeft: 16, marginRight: 12 }}
+          >
+            <Ionicons
+              name="arrow-back"
+              size={24}
+              color={Colors.textDark}
+            />
+          </Pressable>
+        ),
         tabBarActiveTintColor: '#004AC6',
         tabBarInactiveTintColor: '#737686',
         tabBarStyle: {

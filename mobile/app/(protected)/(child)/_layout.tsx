@@ -7,7 +7,9 @@ export default function ChildLayout() {
   const { session } = useAuth();
 
   if (session?.role !== AUTH_ROLES.CHILD) {
-    return <Redirect href="/(protected)/(responsible)/home" />;
+    return (
+  <Redirect href="/(protected)/(responsible)/(main)/home" />
+  );
   }
 
   return <Stack screenOptions={{ headerShown: false }} />;
