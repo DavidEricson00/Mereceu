@@ -21,7 +21,10 @@ export const descriptionField = z.preprocess(
   z
     .string()
     .trim()
-    .max(DESCRIPTION_MAX, `A descrição deve ter no máximo ${DESCRIPTION_MAX} caracteres.`)
+    .max(
+      DESCRIPTION_MAX,
+      `A descrição deve ter no máximo ${DESCRIPTION_MAX} caracteres.`,
+    )
     .nullable()
     .optional(),
 );
@@ -34,7 +37,10 @@ export const costPointsField = z.coerce
   .number({ error: 'Custo em pontos deve ser um número.' })
   .int('Custo em pontos deve ser um número inteiro.')
   .min(1, 'Custo em pontos deve ser no mínimo 1.')
-  .max(COST_POINTS_MAX, `Custo em pontos deve ser no máximo ${COST_POINTS_MAX}.`);
+  .max(
+    COST_POINTS_MAX,
+    `Custo em pontos deve ser no máximo ${COST_POINTS_MAX}.`,
+  );
 
 export const redemptionLimitField = z.preprocess(
   emptyToNull,
@@ -47,6 +53,9 @@ export const redemptionLimitField = z.preprocess(
 );
 
 export const booleanField = z.union(
-  [z.boolean(), z.enum(['true', 'false']).transform((value) => value === 'true')],
+  [
+    z.boolean(),
+    z.enum(['true', 'false']).transform((value) => value === 'true'),
+  ],
   { error: 'Valor inválido: use true ou false.' },
 );

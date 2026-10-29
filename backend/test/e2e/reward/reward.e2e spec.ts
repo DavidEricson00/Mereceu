@@ -339,10 +339,10 @@ describe('Reward', () => {
     it('deve aceitar multipart com active=false', async () => {
       const { admin, familyId } = await setupFamily();
 
-      const response = await createRewardWithImage(
-        admin.token,
-        familyId,
-      ).field('active', 'false');
+      const response = await createRewardWithImage(admin.token, familyId).field(
+        'active',
+        'false',
+      );
 
       expect(response.status).toBe(201);
       expect(response.body.data.active).toBe(false);
@@ -351,10 +351,10 @@ describe('Reward', () => {
     it('deve aceitar multipart com active=true', async () => {
       const { admin, familyId } = await setupFamily();
 
-      const response = await createRewardWithImage(
-        admin.token,
-        familyId,
-      ).field('active', 'true');
+      const response = await createRewardWithImage(admin.token, familyId).field(
+        'active',
+        'true',
+      );
 
       expect(response.status).toBe(201);
       expect(response.body.data.active).toBe(true);
@@ -434,7 +434,10 @@ describe('Reward', () => {
       const familyA = await setupFamily('Família A');
       const familyB = await setupFamily('Família B');
 
-      const response = await createReward(familyA.admin.token, familyB.familyId);
+      const response = await createReward(
+        familyA.admin.token,
+        familyB.familyId,
+      );
 
       expect(response.status).toBe(403);
       expect(await countRewards(familyB.familyId)).toBe(0);
@@ -577,10 +580,10 @@ describe('Reward', () => {
       const { admin, familyId } = await setupFamily();
       const before = await countRewardImages();
 
-      const response = await createRewardWithImage(
-        admin.token,
-        familyId,
-      ).field('costPoints', '0');
+      const response = await createRewardWithImage(admin.token, familyId).field(
+        'costPoints',
+        '0',
+      );
 
       expect(response.status).toBe(400);
       expect(await countRewardImages()).toBe(before);
@@ -732,7 +735,11 @@ describe('Reward', () => {
       const { admin, familyId } = await setupFamily();
       const created = await createReward(admin.token, familyId);
 
-      const invalidReward = await getReward(admin.token, familyId, 'nao-e-uuid');
+      const invalidReward = await getReward(
+        admin.token,
+        familyId,
+        'nao-e-uuid',
+      );
       const invalidFamily = await getReward(
         admin.token,
         'nao-e-uuid',
@@ -1748,10 +1755,10 @@ describe('Reward', () => {
     it('deve retornar recompensas ativas e inativas com imageUrl real no GET da família para o responsável', async () => {
       const { admin, familyId } = await setupFamily();
       const active = await createRewardWithImage(admin.token, familyId);
-      const inactive = await createRewardWithImage(
-        admin.token,
-        familyId,
-      ).field('active', 'false');
+      const inactive = await createRewardWithImage(admin.token, familyId).field(
+        'active',
+        'false',
+      );
 
       const response = await getFamily(admin.token, familyId);
 
@@ -1838,7 +1845,9 @@ describe('Reward', () => {
 
       expect(response.status).toBe(200);
       expect(
-        await prisma.reward.findUnique({ where: { id: withoutImage.body.data.id } }),
+        await prisma.reward.findUnique({
+          where: { id: withoutImage.body.data.id },
+        }),
       ).toBeNull();
       expect(await checkS3ObjectExists(firstImage!.storageKey)).toBe(false);
       expect(await checkS3ObjectExists(secondImage!.storageKey)).toBe(false);

@@ -43,11 +43,7 @@ export async function create(req: Request, res: Response, next: NextFunction) {
   }
 }
 
-export async function getById(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-) {
+export async function getById(req: Request, res: Response, next: NextFunction) {
   try {
     const { familyId, rewardId } = rewardParamsSchema.parse(req.params);
 
