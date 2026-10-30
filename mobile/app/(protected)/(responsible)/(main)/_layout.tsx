@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
+import { Image } from 'react-native';
 
 export default function ResponsibleMainLayout() {
   return (
@@ -18,6 +19,21 @@ export default function ResponsibleMainLayout() {
         name="home"
         options={{
           title: 'Famílias',
+          headerShown: true,
+          headerTitle: () => (
+            <Image
+              source={require('@/assets/images/logo.png')}
+              style={{
+                width: 120,
+                height: 40,
+              }}
+              resizeMode="contain"
+            />
+          ),
+          headerStyle: {
+            backgroundColor: '#FFFFFF',
+          },
+          headerShadowVisible: true,
           tabBarIcon: ({ color, size }) => (
             <Ionicons
               name="people-outline"

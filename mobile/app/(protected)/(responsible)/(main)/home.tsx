@@ -22,7 +22,7 @@ import type {
 import { getFamilies } from '@/services/familyService';
 
 export default function ResponsibleHomeScreen() {
-  const { session, signOut } = useResponsibleSession();
+  const { session } = useResponsibleSession();
 
   const [families, setFamilies] = useState<
     (FamilySummary | FamilySummaryAdmin)[]
@@ -55,27 +55,6 @@ export default function ResponsibleHomeScreen() {
     } finally {
       setIsLoading(false);
     }
-  }
-
-  async function handleSignOut() {
-    Alert.alert(
-      'Sair',
-      'Deseja realmente sair da sua conta?',
-      [
-        {
-          text: 'Cancelar',
-          style: 'cancel',
-        },
-        {
-          text: 'Sair',
-          style: 'destructive',
-          onPress: async () => {
-            await signOut();
-            router.replace('/welcome');
-          },
-        },
-      ],
-    );
   }
 
   return (
@@ -147,13 +126,6 @@ export default function ResponsibleHomeScreen() {
         onClose={() => setIsJoinModalVisible(false)}
         onJoined={loadFamilies}
       />
-
-      <TouchableOpacity
-        style={styles.logoutButton}
-        onPress={handleSignOut}
-      >
-        <Text style={styles.logoutText}>Sair</Text>
-      </TouchableOpacity>
     </ScreenScrollView>
   );
 }
@@ -212,19 +184,5 @@ const styles = StyleSheet.create({
     color: Colors.primary,
     fontSize: 15,
     fontWeight: '700',
-  },
-  logoutButton: {
-    alignSelf: 'center',
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 28,
-    paddingVertical: 14,
-    paddingHorizontal: 40,
-    marginTop: 32,
-  },
-  logoutText: {
-    color: Colors.textDark,
-    fontWeight: '700',
-    fontSize: 15,
   },
 });
