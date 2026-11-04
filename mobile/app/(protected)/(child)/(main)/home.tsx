@@ -21,7 +21,7 @@ import type {
 import { getFamilies } from '@/services/familyService';
 
 export default function ChildHomeScreen() {
-  const { session, signOut } = useChildSession();
+  const { session } = useChildSession();
 
   const [families, setFamilies] = useState<
     (FamilySummary | FamilySummaryAdmin)[]
@@ -51,20 +51,6 @@ export default function ChildHomeScreen() {
     }
   }
 
-  async function handleSignOut() {
-    Alert.alert('Sair', 'Deseja realmente sair?', [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Sair',
-        style: 'destructive',
-        onPress: async () => {
-          await signOut();
-          router.replace('/welcome');
-        },
-      },
-    ]);
-  }
-
   return (
     <ScreenScrollView
       style={styles.screen}
@@ -82,8 +68,17 @@ export default function ChildHomeScreen() {
           </Text>
         ) : (
           families.map((family) => (
-            <FamilyCard key={family.id} family={family} />
-          ))
+          <FamilyCard
+            key={family.id}
+            family={family}
+            onPress={() =>
+              router.push({
+                pathname: '/(protected)/(child)/family/[familyId]',
+                params: { familyId: family.id },
+              })
+            }
+          />
+        ))
         )}
       </View>
 
@@ -99,10 +94,6 @@ export default function ChildHomeScreen() {
         onClose={() => setIsJoinModalVisible(false)}
         onJoined={loadFamilies}
       />
-
-      <TouchableOpacity style={styles.logoutButton} onPress={handleSignOut}>
-        <Text style={styles.logoutText}>Sair</Text>
-      </TouchableOpacity>
     </ScreenScrollView>
   );
 }
@@ -148,19 +139,5 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 16,
     fontWeight: '700',
-  },
-  logoutButton: {
-    alignSelf: 'center',
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 28,
-    paddingVertical: 14,
-    paddingHorizontal: 40,
-    marginTop: 32,
-  },
-  logoutText: {
-    color: Colors.textDark,
-    fontWeight: '700',
-    fontSize: 15,
   },
 });

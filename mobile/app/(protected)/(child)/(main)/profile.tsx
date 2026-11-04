@@ -107,6 +107,27 @@ export default function ChildProfileScreen() {
     );
   }
 
+  function handleSignOut() {
+    Alert.alert(
+      'Sair da conta',
+      'Deseja realmente sair da sua conta?',
+      [
+        {
+          text: 'Cancelar',
+          style: 'cancel',
+        },
+        {
+          text: 'Sair',
+          style: 'destructive',
+          onPress: async () => {
+            await signOut();
+            router.replace('/welcome');
+          },
+        },
+      ],
+    );
+  }
+
   function handleDeleteAccount() {
     Alert.alert(
       'Excluir conta',
@@ -234,6 +255,12 @@ export default function ChildProfileScreen() {
       </ProfileSection>
 
       <ProfileSection title="Conta">
+        <ProfileButton
+          title="Sair da conta"
+          variant="outline"
+          disabled={isBusy}
+          onPress={handleSignOut}
+        />
         <ProfileButton
           title="Excluir minha conta"
           variant="danger"

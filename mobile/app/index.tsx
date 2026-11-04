@@ -18,8 +18,8 @@ export default function Index() {
 
   if (status === 'authenticated' && session) {
     return session.role === AUTH_ROLES.RESPONSIBLE
-      ? <Redirect href="/(protected)/(responsible)/home" />
-      : <Redirect href="/(protected)/(child)/home" />;
+      ? <Redirect href="/(protected)/(responsible)/(main)/home" />
+      : <Redirect href="/(protected)/(child)/(main)/home" />;
   }
 
   return <Redirect href="/welcome" />;
