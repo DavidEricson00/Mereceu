@@ -8,9 +8,12 @@ import {
 import { router } from 'expo-router';
 import { useAuth } from '@/context/AuthContext';
 import { ApiError } from '@/errors/ApiError';
+import ProfilePhotoPicker from '@/components/ProfilePhotoPicker';
+import type { UploadImage } from '@/types/upload';
 
 export default function ResponsibleRegisterScreen() {
   const { registerResponsibleAccount } = useAuth();
+  const [photo, setPhoto] = useState<UploadImage | null>(null);
   const [name, setName] = useState<string>('');
   const [email, setEmail] = useState<string>('');
   const [password, setPassword] = useState<string>('');
@@ -30,7 +33,14 @@ export default function ResponsibleRegisterScreen() {
     }
     try {
       setLoading(true);
-      await registerResponsibleAccount({ name: name.trim(), email: email.trim(), password });
+      await registerResponsibleAccount(
+        {
+          name: name.trim(),
+          email: email.trim(),
+          password,
+        },
+        photo ?? undefined,
+      );
       Alert.alert('Conta criada!', 'Agora faça login para continuar.', [
         { text: 'OK', onPress: () => router.replace('/auth/responsible-login') },
       ]);
@@ -49,6 +59,12 @@ export default function ResponsibleRegisterScreen() {
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
           <Text style={styles.subtitle}>Crie sua conta para começar</Text>
+          <ProfilePhotoPicker
+            currentPhotoUrl={null}
+            selectedPhoto={photo}
+            onPhotoSelected={setPhoto}
+            disabled={loading}
+          />
 
           <Text style={styles.label}>Nome completo</Text>
           <View style={styles.inputWrapper}>
@@ -138,7 +154,7 @@ export default function ResponsibleRegisterScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: Colors.background },
   flex: { flex: 1 },
-  container: { paddingHorizontal: 28, paddingTop: 24, paddingBottom: 32 },
+  container: { paddingHorizontal: 28, paddingTop: 24, paddingBottom: 32, gap: 16 },
   subtitle: { fontSize: 14, color: Colors.textGray, textAlign: 'center', marginBottom: 28 },
   label: { fontSize: 13, color: Colors.textDark, fontWeight: '600', marginBottom: 6 },
   inputWrapper: {

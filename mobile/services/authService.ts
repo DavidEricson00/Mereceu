@@ -1,6 +1,8 @@
 import { apiClient } from '@/api/client';
 import { parseResponse, validateInput } from '@/api/validate';
 import type { ApiSuccessBody } from '@/api/types';
+import type { UploadImage } from '@/types/upload';
+import { appendImageToFormData } from '@/utils/formData';
 import {
   loginResponsibleResponseSchema,
   registerResponsibleResponseSchema,
@@ -25,9 +27,27 @@ const ENDPOINTS = {
   ME: '/auth/me',
 } as const;
 
-export async function registerResponsible(input: RegisterResponsibleInput): Promise<Responsible> {
+export async function registerResponsible(
+  input: RegisterResponsibleInput,
+  photo?: UploadImage,
+): Promise<Responsible> {
   const payload = validateInput(registerResponsibleSchema, input);
-  const { data } = await apiClient.post<ApiSuccessBody<unknown>>(ENDPOINTS.REGISTER_RESPONSIBLE, payload);
+
+  const formData = new FormData();
+
+  formData.append('name', payload.name);
+  formData.append('email', payload.email);
+  formData.append('password', payload.password);
+
+  if (photo) {
+    appendImageToFormData(formData, 'photo', photo);
+  }
+
+  const { data } = await apiClient.post<ApiSuccessBody<unknown>>(
+    ENDPOINTS.REGISTER_RESPONSIBLE,
+    formData,
+  );
+
   return parseResponse(registerResponsibleResponseSchema, data.data);
 }
 

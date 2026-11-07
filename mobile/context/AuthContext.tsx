@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-
+import type { UploadImage } from '@/types/upload';
 import { AUTH_ROLES } from '@/constants/auth';
 import { ApiError } from '@/errors/ApiError';
 import type { LoginResponsibleInput } from '@/schemas/auth/login-responsible.schema';
@@ -15,7 +15,7 @@ interface AuthContextValue {
   status: AuthStatus;
   session: MeResponse | null;
   signInResponsible: (input: LoginResponsibleInput) => Promise<void>;
-  registerResponsibleAccount: (input: RegisterResponsibleInput) => Promise<void>;
+  registerResponsibleAccount: (input: RegisterResponsibleInput, photo?: UploadImage,) => Promise<void>;
   signInChild: (input: LoginChildInput) => Promise<void>;
   refreshSession: () => Promise<void>;
   signOut: () => Promise<void>;
@@ -65,8 +65,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatus('authenticated');
   }
 
-  async function registerResponsibleAccount(input: RegisterResponsibleInput) {
-    await authService.registerResponsible(input);
+  async function registerResponsibleAccount(
+    input: RegisterResponsibleInput,
+    photo?: UploadImage,
+  ) {
+    await authService.registerResponsible(input, photo);
   }
 
   async function signInChild(input: LoginChildInput) {
