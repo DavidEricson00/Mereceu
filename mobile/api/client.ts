@@ -11,9 +11,6 @@ const API_URL = env.API_URL;
 export const apiClient = axios.create({
   baseURL: API_URL,
   timeout: 15000,
-  headers: {
-    'Content-Type': 'application/json',
-  },
 });
 
 apiClient.interceptors.request.use(async (config) => {
