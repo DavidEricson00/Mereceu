@@ -2,6 +2,8 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Text } from 'react-native';
+import ProfilePhotoPicker from '@/components/ProfilePhotoPicker';
+import type { UploadImage } from '@/types/upload';
 
 import {
   getProfileErrorMessage,
@@ -29,6 +31,7 @@ export default function ChildProfileScreen() {
     session.user.recoveryEmail ?? '',
   );
   const [isEditing, setIsEditing] = useState(false);
+  const [photo, setPhoto] = useState<UploadImage | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
   const isBusy = busy !== null;
@@ -51,15 +54,16 @@ export default function ChildProfileScreen() {
       payload.recoveryEmail = recoveryEmail.trim();
     }
 
-    if (Object.keys(payload).length === 0) {
+    if (Object.keys(payload).length === 0 && !photo) {
       setIsEditing(false);
       return;
     }
 
     try {
       setBusy('profile');
-      await updateChild(payload);
+      await updateChild(payload, photo ?? undefined);
       await refreshSession();
+      setPhoto(null);
       setIsEditing(false);
       Alert.alert('Sucesso', 'Perfil atualizado com sucesso.');
     } catch (error) {
@@ -167,6 +171,13 @@ export default function ChildProfileScreen() {
       keyboardShouldPersistTaps="handled"
     >
       <ProfileSection title="Meu perfil">
+        <ProfilePhotoPicker
+          currentPhotoUrl={session.user.photoUrl}
+          selectedPhoto={photo}
+          onPhotoSelected={setPhoto}
+          disabled={isBusy || !isEditing}
+        />
+
         {isEditing ? (
           <>
             <ProfileInput
@@ -203,6 +214,7 @@ export default function ChildProfileScreen() {
                 setName(session.user.name);
                 setUsername(session.user.username);
                 setRecoveryEmail(session.user.recoveryEmail ?? '');
+                setPhoto(null);
                 setIsEditing(false);
               }}
             />
