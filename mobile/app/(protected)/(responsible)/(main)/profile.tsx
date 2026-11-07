@@ -2,6 +2,8 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert } from 'react-native';
+import ProfilePhotoPicker from '@/components/ProfilePhotoPicker';
+import type { UploadImage } from '@/types/upload';
 
 import {
   getProfileErrorMessage,
@@ -27,6 +29,7 @@ export default function ResponsibleProfileScreen() {
   const [name, setName] = useState(session.user.name);
   const [email, setEmail] = useState(session.user.email);
   const [isEditing, setIsEditing] = useState(false);
+  const [photo, setPhoto] = useState<UploadImage | null>(null);
 
   const [showPasswordForm, setShowPasswordForm] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
@@ -37,6 +40,7 @@ export default function ResponsibleProfileScreen() {
   const [childName, setChildName] = useState('');
   const [childUsername, setChildUsername] = useState('');
   const [childRecoveryEmail, setChildRecoveryEmail] = useState('');
+  const [childPhoto, setChildPhoto] = useState<UploadImage | null>(null);
 
   const [busy, setBusy] = useState<string | null>(null);
   const isBusy = busy !== null;
@@ -52,15 +56,16 @@ export default function ResponsibleProfileScreen() {
       payload.email = email.trim();
     }
 
-    if (Object.keys(payload).length === 0) {
+    if (Object.keys(payload).length === 0 && !photo) {
       setIsEditing(false);
       return;
     }
 
     try {
       setBusy('profile');
-      await updateResponsible(payload);
+      await updateResponsible(payload, photo ?? undefined);
       await refreshSession();
+      setPhoto(null);
       setIsEditing(false);
       Alert.alert('Sucesso', 'Perfil atualizado com sucesso.');
     } catch (error) {
@@ -107,15 +112,19 @@ export default function ResponsibleProfileScreen() {
     try {
       setBusy('child');
 
-      const child = await createChild({
-        name: childName,
-        username: childUsername,
-        recoveryEmail: childRecoveryEmail,
-      });
+      const child = await createChild(
+        {
+          name: childName,
+          username: childUsername,
+          recoveryEmail: childRecoveryEmail,
+        },
+        childPhoto ?? undefined,
+      );
 
       setChildName('');
       setChildUsername('');
       setChildRecoveryEmail('');
+      setChildPhoto(null);
       setShowChildForm(false);
 
       Alert.alert(
@@ -192,6 +201,13 @@ export default function ResponsibleProfileScreen() {
       keyboardShouldPersistTaps="handled"
     >
       <ProfileSection title="Meu perfil">
+        <ProfilePhotoPicker
+          currentPhotoUrl={session.user.photoUrl}
+          selectedPhoto={photo}
+          onPhotoSelected={setPhoto}
+          disabled={isBusy || !isEditing}
+        />
+
         {isEditing ? (
           <>
             <ProfileInput
@@ -220,6 +236,7 @@ export default function ResponsibleProfileScreen() {
               onPress={() => {
                 setName(session.user.name);
                 setEmail(session.user.email);
+                setPhoto(null);
                 setIsEditing(false);
               }}
             />
@@ -289,6 +306,12 @@ export default function ResponsibleProfileScreen() {
 
         {showChildForm && (
           <>
+            <ProfilePhotoPicker
+              selectedPhoto={childPhoto}
+              onPhotoSelected={setChildPhoto}
+              disabled={isBusy}
+            />
+
             <ProfileInput
               label="Nome da criança"
               value={childName}
