@@ -1,3 +1,4 @@
+
 import { router, useGlobalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
@@ -9,6 +10,7 @@ import {
   View,
 } from 'react-native';
 
+import FamilyMemberCard from '@/components/FamilyMemberCard';
 import ScreenScrollView from '@/components/Screen';
 import { Colors } from '@/constants/colors';
 import { useChildSession } from '@/hooks/use-child-session';
@@ -147,17 +149,16 @@ export default function ChildFamilyScreen() {
         </Text>
       ) : (
         family.responsibles.map((item) => (
-          <View key={item.id} style={styles.memberCard}>
-            <Text style={styles.memberName}>
-              {item.responsible.name}
-            </Text>
-
-            <Text style={styles.memberInfo}>
-              {item.role === 'ADMINISTRADOR'
+          <FamilyMemberCard
+            key={item.id}
+            name={item.responsible.name}
+            photoUrl={item.responsible.photoUrl}
+            subtitle={
+              item.role === 'ADMINISTRADOR'
                 ? 'Administrador'
-                : 'Responsável'}
-            </Text>
-          </View>
+                : 'Responsável'
+            }
+          />
         ))
       )}
 
@@ -171,19 +172,13 @@ export default function ChildFamilyScreen() {
         </Text>
       ) : (
         otherChildren.map((item) => (
-          <View key={item.id} style={styles.memberCard}>
-            <Text style={styles.memberName}>
-              {item.child.name}
-            </Text>
-
-            <Text style={styles.memberInfo}>
-              @{item.child.username}
-            </Text>
-
-            <Text style={styles.memberPoints}>
-              {item.points} pontos
-            </Text>
-          </View>
+          <FamilyMemberCard
+            key={item.id}
+            name={item.child.name}
+            photoUrl={item.child.photoUrl}
+            subtitle={`@${item.child.username}`}
+            points={item.points}
+          />
         ))
       )}
 
@@ -214,11 +209,13 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.background,
   },
+
   container: {
     flexGrow: 1,
     padding: 24,
     paddingBottom: 40,
   },
+
   centerContainer: {
     flex: 1,
     alignItems: 'center',
@@ -226,12 +223,14 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background,
     padding: 24,
   },
+
   title: {
     color: Colors.textDark,
     fontSize: 26,
     fontWeight: '700',
     marginBottom: 20,
   },
+
   pointsCard: {
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
@@ -240,16 +239,19 @@ const styles = StyleSheet.create({
     padding: 18,
     marginBottom: 16,
   },
+
   pointsLabel: {
     color: Colors.textGray,
     fontSize: 14,
   },
+
   pointsValue: {
     color: Colors.primary,
     fontSize: 28,
     fontWeight: '700',
     marginTop: 4,
   },
+
   sectionTitle: {
     color: Colors.textDark,
     fontSize: 18,
@@ -257,37 +259,16 @@ const styles = StyleSheet.create({
     marginTop: 16,
     marginBottom: 12,
   },
-  memberCard: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 10,
-  },
-  memberName: {
-    color: Colors.textDark,
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  memberInfo: {
-    color: Colors.textGray,
-    fontSize: 14,
-    marginTop: 4,
-  },
-  memberPoints: {
-    color: Colors.primary,
-    fontSize: 14,
-    fontWeight: '600',
-    marginTop: 8,
-  },
+
   emptyText: {
     color: Colors.textGray,
     fontSize: 14,
   },
+
   leaveSection: {
     marginTop: 32,
   },
+
   leaveButton: {
     borderWidth: 1,
     borderColor: '#C62828',
@@ -295,14 +276,17 @@ const styles = StyleSheet.create({
     paddingVertical: 15,
     alignItems: 'center',
   },
+
   leaveButtonDisabled: {
     opacity: 0.6,
   },
+
   leaveButtonText: {
     color: '#C62828',
     fontSize: 16,
     fontWeight: '700',
   },
+
   errorText: {
     color: Colors.textDark,
     fontSize: 15,

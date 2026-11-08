@@ -228,17 +228,8 @@ export default function ChildProfileScreen() {
             />
             <ProfileDetail
               label="E-mail de recuperação"
-              value={
-                session.user.recoveryEmail ??
-                'Não disponibilizado pela API'
-              }
+              value={session.user.recoveryEmail?.trim() || 'Não informado'}
             />
-            {!session.user.recoveryEmail && (
-              <Text style={profileStyles.warning}>
-                O backend ainda não retorna o e-mail de recuperação
-                na consulta do perfil.
-              </Text>
-            )}
             <ProfileButton
               title="Editar perfil"
               disabled={isBusy}
