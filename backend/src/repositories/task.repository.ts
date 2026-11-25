@@ -80,6 +80,15 @@ export async function findById(id: string): Promise<Task | null> {
   });
 }
 
+export async function libraryImageExists(id: string): Promise<boolean> {
+  const libraryImage = await prisma.libraryImage.findUnique({
+    where: { id },
+    select: { id: true },
+  });
+
+  return libraryImage !== null;
+}
+
 export async function create(data: CreateTaskData): Promise<Task> {
   return prisma.task.create({
     data,
