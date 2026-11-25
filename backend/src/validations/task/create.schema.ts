@@ -19,7 +19,6 @@ export const nullableDateFromForm = z.preprocess(
 );
 
 export const createTaskSchema = z.object({
-  familyId: z.string().uuid('Família inválida.'),
   title: z
     .string()
     .trim()
