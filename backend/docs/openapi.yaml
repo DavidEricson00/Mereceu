@@ -849,23 +849,12 @@ paths:
         '404':
           description: Família, criança ou vínculo não encontrado.
 
-  # ============================================================
-  # REWARD
-  # ============================================================
-
   /family/{familyId}/rewards:
     post:
       tags:
         - Reward
       summary: Criar recompensa
-      description:  |
-        Retorna os detalhes de uma família da qual o usuário autenticado participa. Administradores
-        recebem também o código de convite. As fotos dos membros e as imagens das recompensas são
-        devolvidas como URLs assinadas e temporárias (1 hora).
-
-        **Recompensas:** responsáveis recebem recompensas ativas e inativas; crianças recebem
-        somente as ativas.
-
+      description: |
         Cria uma recompensa para a família. Qualquer responsável vinculado à família pode realizar
         esta operação, administrador ou não. A recompensa pertence à família, e não a quem a criou.
 
@@ -938,7 +927,7 @@ paths:
         '401':
           description: Token JWT ausente, inválido ou expirado.
         '403':
-          description: O usuário autenticado é uma criança ou o responsável não faz parte da família.
+          description: O usuário autenticado é uma criança ou o responsável não faz parte da família (inclui família inexistente).
 
   /family/{familyId}/rewards/{rewardId}:
     get:
@@ -1121,6 +1110,274 @@ paths:
           description: O usuário autenticado é uma criança ou o responsável não faz parte da família.
         '404':
           description: Recompensa não encontrada ou pertencente a outra família.
+
+  # ============================================================
+  # TASK
+  # ============================================================
+
+  /family/{familyId}/tasks:
+    post:
+      tags:
+        - Task
+      summary: Criar tarefa
+      description: |
+        Cria uma tarefa para a família. Qualquer responsável vinculado à família pode realizar
+        esta operação. A família vem da URL; `familyId` enviado no corpo é ignorado.
+
+        A imagem é opcional. Para enviá-la, use `multipart/form-data` com o campo `image`
+        (JPEG, PNG ou WebP, até 5 MB). Também é possível escolher uma imagem da biblioteca
+        com `libraryImageId`. Não envie as duas ao mesmo tempo.
+
+        **Multipart:** campos numéricos e booleanos chegam como texto (`"15"`, `"true"`, `"false"`).
+        `dueDate` vazio equivale a sem data.
+
+        `status` não é aceito na criação: toda tarefa nasce `PENDENTE`.
+        Não existe rota de listagem; as tarefas da família vêm em `GET /family/{familyId}`.
+      operationId: createTask
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/FamilyId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CreateTaskMultipartRequest'
+            encoding:
+              image:
+                contentType: image/jpeg, image/png, image/webp
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTaskRequest'
+            example:
+              title: Organizar o quarto
+              description: Guardar os brinquedos e arrumar a cama.
+              category: ORGANIZACAO
+              points: 10
+              dueDate: '2026-10-25T18:00:00.000Z'
+              requiredProof: false
+      responses:
+        '201':
+          description: Tarefa criada com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskPublicResponseWrapper'
+              example:
+                success: true
+                code: CREATED
+                message: Tarefa criada com sucesso.
+                data:
+                  id: 550e8400-e29b-41d4-a716-446655440003
+                  familyId: 550e8400-e29b-41d4-a716-446655440000
+                  title: Organizar o quarto
+                  description: Guardar os brinquedos e arrumar a cama.
+                  category: ORGANIZACAO
+                  points: 10
+                  dueDate: '2026-10-25T18:00:00.000Z'
+                  requiredProof: false
+                  status: PENDENTE
+                  createdAt: '2026-09-28T12:00:00.000Z'
+                  imageUrl: null
+                  libraryImage: null
+        '400':
+          description: Dados inválidos, ID da família inválido, imagem da biblioteca inexistente, formato de imagem não permitido, arquivo acima de 5 MB ou imagem e imagem da biblioteca enviadas simultaneamente.
+        '401':
+          description: Token JWT ausente, inválido ou expirado.
+        '403':
+          description: O usuário autenticado é uma criança ou o responsável não faz parte da família (inclui família inexistente).
+
+  /family/{familyId}/tasks/{taskId}:
+    get:
+      tags:
+        - Task
+      summary: Obter tarefa
+      description: |
+        Retorna os detalhes de uma tarefa. Responsáveis e crianças vinculados à família podem consultar.
+
+        `imageUrl` é uma URL assinada e **temporária** (expira em 1 hora). Se a tarefa usa uma imagem
+        da biblioteca, `imageUrl` aponta para ela e `libraryImage` vem preenchido.
+        Sem nenhuma imagem, ambos são `null`.
+      operationId: getTaskById
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/FamilyId'
+        - $ref: '#/components/parameters/TaskId'
+      responses:
+        '200':
+          description: Tarefa encontrada com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskPublicResponseWrapper'
+              example:
+                success: true
+                code: FETCHED
+                message: Tarefa encontrada com sucesso.
+                data:
+                  id: 550e8400-e29b-41d4-a716-446655440003
+                  familyId: 550e8400-e29b-41d4-a716-446655440000
+                  title: Organizar o quarto
+                  description: Guardar os brinquedos e arrumar a cama.
+                  category: ORGANIZACAO
+                  points: 10
+                  dueDate: '2026-10-25T18:00:00.000Z'
+                  requiredProof: false
+                  status: PENDENTE
+                  createdAt: '2026-09-28T12:00:00.000Z'
+                  imageUrl: null
+                  libraryImage: null
+        '400':
+          description: ID da família ou da tarefa inválido.
+        '401':
+          description: Token JWT ausente, inválido ou expirado.
+        '403':
+          description: O responsável não faz parte da família.
+        '404':
+          description: Tarefa não encontrada, pertencente a outra família, ou criança que não faz parte da família.
+
+    patch:
+      tags:
+        - Task
+      summary: Atualizar tarefa
+      description: |
+        Atualiza uma tarefa. Qualquer responsável vinculado à família pode realizar esta operação.
+        Informe pelo menos um campo **ou** uma imagem.
+
+        **Imagem:**
+        - Para trocar, envie `image` em `multipart/form-data` (JPEG, PNG ou WebP, até 5 MB). A imagem anterior é removida depois que a nova é salva.
+        - Para usar uma imagem da biblioteca, envie `libraryImageId`. A imagem própria anterior, se houver, é removida.
+        - `libraryImageId: null` desvincula a imagem da biblioteca.
+        - Para remover a imagem atual, envie `removeImage=true`.
+        - Não combine `image` com `libraryImageId`, nem `removeImage=true` com `image` ou `libraryImageId`.
+
+        **Limpar valores:** `description` e `dueDate` aceitam `null` no JSON.
+        No multipart, `dueDate` vazio remove a data.
+      operationId: updateTask
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/FamilyId'
+        - $ref: '#/components/parameters/TaskId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UpdateTaskMultipartRequest'
+            encoding:
+              image:
+                contentType: image/jpeg, image/png, image/webp
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateTaskRequest'
+            examples:
+              title:
+                summary: Atualizar título
+                value:
+                  title: Organizar o quarto
+              points:
+                summary: Atualizar pontuação
+                value:
+                  points: 15
+              status:
+                summary: Atualizar status
+                value:
+                  status: EM_ANDAMENTO
+              libraryImage:
+                summary: Escolher imagem da biblioteca
+                value:
+                  libraryImageId: 550e8400-e29b-41d4-a716-446655440001
+              unlinkLibraryImage:
+                summary: Desvincular imagem da biblioteca
+                value:
+                  libraryImageId: null
+              removeImage:
+                summary: Remover a imagem
+                value:
+                  removeImage: true
+              clear:
+                summary: Limpar descrição e data de entrega
+                value:
+                  description: null
+                  dueDate: null
+              multiple:
+                summary: Atualizar vários campos
+                value:
+                  title: Organizar o quarto
+                  points: 15
+                  requiredProof: true
+      responses:
+        '200':
+          description: Tarefa atualizada com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskPublicResponseWrapper'
+              example:
+                success: true
+                code: UPDATED
+                message: Tarefa atualizada com sucesso.
+                data:
+                  id: 550e8400-e29b-41d4-a716-446655440003
+                  familyId: 550e8400-e29b-41d4-a716-446655440000
+                  title: Organizar o quarto
+                  description: Guardar os brinquedos e arrumar a cama.
+                  category: ORGANIZACAO
+                  points: 15
+                  dueDate: '2026-10-25T18:00:00.000Z'
+                  requiredProof: true
+                  status: EM_ANDAMENTO
+                  createdAt: '2026-09-28T12:00:00.000Z'
+                  imageUrl: null
+                  libraryImage:
+                    id: 550e8400-e29b-41d4-a716-446655440001
+                    name: Imagem da biblioteca
+        '400':
+          description: Dados inválidos, nenhum campo ou imagem informado, combinação inválida de `image`, `libraryImageId` e `removeImage`, imagem da biblioteca inexistente, formato de imagem não permitido ou arquivo acima de 5 MB.
+        '401':
+          description: Token JWT ausente, inválido ou expirado.
+        '403':
+          description: O usuário autenticado é uma criança ou o responsável não faz parte da família.
+        '404':
+          description: Tarefa não encontrada ou pertencente a outra família.
+
+    delete:
+      tags:
+        - Task
+      summary: Excluir tarefa
+      description: |
+        Exclui uma tarefa definitivamente. Qualquer responsável vinculado à família pode realizar
+        esta operação. O arquivo da imagem própria, se houver, também é removido
+        (imagens da biblioteca não são afetadas).
+      operationId: deleteTask
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/FamilyId'
+        - $ref: '#/components/parameters/TaskId'
+      responses:
+        '200':
+          description: Tarefa excluída com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeletedResponse'
+              example:
+                success: true
+                code: DELETED
+                message: Tarefa excluída com sucesso.
+                data: null
+        '400':
+          description: ID da família ou da tarefa inválido.
+        '401':
+          description: Token JWT ausente, inválido ou expirado.
+        '403':
+          description: O usuário autenticado é uma criança ou o responsável não faz parte da família.
+        '404':
+          description: Tarefa não encontrada ou pertencente a outra família.
 
   # ============================================================
   # TASK
@@ -1869,17 +2126,12 @@ components:
 
     CreateTaskRequest:
       type: object
-      description: Envio via JSON (sem upload de arquivo).
+      description: Envio via JSON (sem upload de arquivo). A família vem da URL.
       required:
-        - familyId
         - title
         - category
         - points
       properties:
-        familyId:
-          type: string
-          format: uuid
-          description: ID da família à qual a tarefa pertence.
         title:
           type: string
           minLength: 1
@@ -1912,18 +2164,14 @@ components:
     CreateTaskMultipartRequest:
       type: object
       description: |
-        Envio via multipart/form-data.
-        Permite enviar arquivo de imagem ou escolher uma imagem da biblioteca via libraryImageId, mas não ambos.
+        Envio via multipart/form-data. A família vem da URL.
+        Campos numéricos e booleanos são enviados como texto.
+        Permite enviar arquivo de imagem ou escolher uma imagem da biblioteca via `libraryImageId`, mas não ambos.
       required:
-        - familyId
         - title
         - category
         - points
       properties:
-        familyId:
-          type: string
-          format: uuid
-          description: ID da família à qual a tarefa pertence.
         title:
           type: string
           minLength: 1
@@ -1932,7 +2180,6 @@ components:
         description:
           type: string
           maxLength: 500
-          nullable: true
           description: Descrição detalhada da tarefa.
         category:
           $ref: '#/components/schemas/TaskCategory'
@@ -1943,15 +2190,14 @@ components:
         dueDate:
           type: string
           format: date-time
-          nullable: true
-          description: Data limite para conclusão da tarefa.
+          description: Data limite para conclusão. String vazia equivale a sem data.
         requiredProof:
           type: boolean
-          description: Indica se a conclusão da tarefa requer comprovação por foto.
+          description: Enviar `true` ou `false`.
         libraryImageId:
           type: string
           format: uuid
-          description: ID de uma imagem pré-definida da biblioteca. Não deve ser enviado junto com o campo image.
+          description: ID de uma imagem pré-definida da biblioteca. Não deve ser enviado junto com `image`.
         image:
           $ref: '#/components/schemas/ImageFile'
 
@@ -1989,13 +2235,17 @@ components:
           type: string
           format: uuid
           nullable: true
-          description: ID da imagem da biblioteca. Pode ser null para desvincular.
+          description: ID da imagem da biblioteca. Pode ser null para desvincular. Não combinar com `removeImage=true`.
+        removeImage:
+          type: boolean
+          description: Quando true, remove a imagem atual (própria ou da biblioteca). Não pode ser combinado com `libraryImageId` nem com o envio de uma imagem nova.
 
     UpdateTaskMultipartRequest:
       type: object
       description: |
-        Envio via multipart/form-data. Informe pelo menos um campo ou imagem para atualizar.
-        Não envie image e libraryImageId simultaneamente.
+        Envio via multipart/form-data. Informe pelo menos um campo ou uma imagem.
+        Campos numéricos e booleanos são enviados como texto.
+        Não envie `image` junto com `libraryImageId` ou `removeImage=true`.
       properties:
         title:
           type: string
@@ -2005,8 +2255,7 @@ components:
         description:
           type: string
           maxLength: 500
-          nullable: true
-          description: Descrição da tarefa. Pode ser null para remover.
+          description: Descrição da tarefa.
         category:
           $ref: '#/components/schemas/TaskCategory'
         points:
@@ -2016,18 +2265,19 @@ components:
         dueDate:
           type: string
           format: date-time
-          nullable: true
-          description: Data limite para conclusão. Pode ser null para remover.
+          description: Data limite para conclusão. String vazia remove a data.
         requiredProof:
           type: boolean
-          description: Indica se requer comprovação por foto.
+          description: Enviar `true` ou `false`.
         status:
           $ref: '#/components/schemas/TaskStatus'
         libraryImageId:
           type: string
           format: uuid
-          nullable: true
-          description: ID da imagem da biblioteca. Pode ser null para desvincular. Não deve ser enviado junto com image.
+          description: ID da imagem da biblioteca. Não deve ser enviado junto com `image`.
+        removeImage:
+          type: boolean
+          description: Enviar `true` para remover a imagem atual. Não enviar junto com `image` ou `libraryImageId`.
         image:
           $ref: '#/components/schemas/ImageFile'
 
@@ -2494,10 +2744,11 @@ components:
 
     FamilyReward:
       type: object
+      description: Recompensa dentro dos detalhes da família. Crianças só recebem recompensas ativas.
       required:
         - id
         - name
-      description: Recompensa dentro dos detalhes da família. Crianças só recebem recompensas ativas.
+        - description
         - type
         - costPoints
         - redemptionLimit
@@ -2530,6 +2781,7 @@ components:
         createdAt:
           type: string
           format: date-time
+
 
     FamilyDetails:
       type: object
@@ -2941,7 +3193,6 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/Reward'
-
 
     UpdatedResponse:
       type: object
