@@ -7,6 +7,7 @@ import {
   updateTask,
 } from '@services/task.service.js';
 import { successResponse } from '@utils/api-response.js';
+import { taskIdParamsSchema } from '@validations/task/task-params.schema.js';
 import type { NextFunction, Request, Response } from 'express';
 
 export async function create(req: Request, res: Response, next: NextFunction) {
@@ -38,7 +39,7 @@ export async function findById(
       role: req.user.role,
     };
 
-    const taskId = req.params.taskId as string;
+    const { taskId } = taskIdParamsSchema.parse(req.params);
 
     const task = await getTaskById(actor, taskId);
 
@@ -58,7 +59,7 @@ export async function findById(
 
 export async function update(req: Request, res: Response, next: NextFunction) {
   try {
-    const taskId = req.params.taskId as string;
+    const { taskId } = taskIdParamsSchema.parse(req.params);
 
     const task = await updateTask(req.user.id, taskId, req.body, req.file);
 
@@ -78,7 +79,7 @@ export async function update(req: Request, res: Response, next: NextFunction) {
 
 export async function remove(req: Request, res: Response, next: NextFunction) {
   try {
-    const taskId = req.params.taskId as string;
+    const { taskId } = taskIdParamsSchema.parse(req.params);
 
     await deleteTask(req.user.id, taskId);
 
