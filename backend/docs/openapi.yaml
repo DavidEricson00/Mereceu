@@ -16,12 +16,12 @@ info:
     - `photoUrl` é `null` quando o usuário não possui foto.
 
     **Imagens de tarefas e recompensas**
- 
+
     - A imagem é enviada via `multipart/form-data` no campo `image`.
     - Formatos aceitos: JPEG, PNG e WebP. Tamanho máximo: 5 MB.
     - As respostas devolvem `imageUrl`, uma URL assinada e **temporária** (expira em 1 hora),
       ou `null` quando não há imagem.
- 
+
 
 
 servers:
@@ -42,6 +42,8 @@ tags:
     description: Gerenciamento e participação em famílias.
   - name: Task
     description: Gerenciamento de tarefas da família.
+  - name: Reward
+    description: Gerenciamento de recompensas da família.
   - name: Health
     description: Verificação de disponibilidade da API e banco de dados.
 
@@ -850,7 +852,7 @@ paths:
   # ============================================================
   # REWARD
   # ============================================================
- 
+
   /family/{familyId}/rewards:
     post:
       tags:
@@ -860,19 +862,19 @@ paths:
         Retorna os detalhes de uma família da qual o usuário autenticado participa. Administradores
         recebem também o código de convite. As fotos dos membros e as imagens das recompensas são
         devolvidas como URLs assinadas e temporárias (1 hora).
- 
+
         **Recompensas:** responsáveis recebem recompensas ativas e inativas; crianças recebem
         somente as ativas.
 
         Cria uma recompensa para a família. Qualquer responsável vinculado à família pode realizar
         esta operação, administrador ou não. A recompensa pertence à família, e não a quem a criou.
- 
+
         A imagem é opcional. Para enviá-la, use `multipart/form-data` com o campo `image`
         (JPEG, PNG ou WebP, até 5 MB). Sem imagem, também é possível enviar `application/json`.
- 
+
         **Multipart:** campos numéricos e booleanos chegam como texto (`"50"`, `"true"`, `"false"`).
         Para deixar `description` ou `redemptionLimit` sem valor, omita o campo ou envie string vazia.
- 
+
         `redeemedQuantity` é somente leitura: se enviado no corpo, é ignorado.
         Não existe rota de listagem; as recompensas da família vêm em `GET /family/{familyId}`.
       operationId: createReward
@@ -937,7 +939,7 @@ paths:
           description: Token JWT ausente, inválido ou expirado.
         '403':
           description: O usuário autenticado é uma criança ou o responsável não faz parte da família.
- 
+
   /family/{familyId}/rewards/{rewardId}:
     get:
       tags:
@@ -945,10 +947,10 @@ paths:
       summary: Obter recompensa
       description: |
         Retorna uma recompensa da família. Responsáveis e crianças vinculados à família podem consultar.
- 
+
         **Visibilidade:** responsáveis enxergam recompensas ativas e inativas. Crianças enxergam
         somente recompensas ativas; uma recompensa inativa retorna `404` para a criança.
- 
+
         `imageUrl` é uma URL assinada e **temporária** (expira em 1 hora), ou `null` quando não há imagem.
       operationId: getRewardById
       security:
@@ -987,7 +989,7 @@ paths:
           description: O responsável não faz parte da família.
         '404':
           description: Recompensa não encontrada, pertencente a outra família, inativa (para criança), ou criança que não faz parte da família.
- 
+
     patch:
       tags:
         - Reward
@@ -996,21 +998,21 @@ paths:
         Atualiza uma recompensa. Qualquer responsável vinculado à família pode realizar esta operação,
         inclusive em recompensas criadas por outro responsável. Todos os campos são opcionais, mas é
         necessário informar pelo menos um campo **ou** uma imagem.
- 
+
         **Imagem:** para trocar, use `multipart/form-data` com o campo `image`
         (JPEG, PNG ou WebP, até 5 MB). É possível enviar somente a imagem. A imagem anterior é removida
         depois que a nova é salva. Para remover a imagem sem trocar, envie `removeImage=true`.
         Não envie `image` e `removeImage=true` na mesma requisição.
- 
+
         **Limpar valores:** `description` e `redemptionLimit` aceitam `null` no JSON. No multipart,
         que não tem `null`, envie string vazia.
- 
+
         **Limite:** `redemptionLimit` não pode ser menor que `redeemedQuantity` (retorna `409`).
         Aumentar ou remover o limite é sempre permitido.
- 
+
         **Ativação:** `active=false` esconde a recompensa das crianças sem perder o histórico;
         `active=true` volta a exibi-la.
- 
+
         `redeemedQuantity` é somente leitura: se enviado no corpo, é ignorado.
       operationId: updateReward
       security:
@@ -1085,7 +1087,7 @@ paths:
           description: Recompensa não encontrada ou pertencente a outra família.
         '409':
           description: O novo `redemptionLimit` é menor que `redeemedQuantity`.
- 
+
     delete:
       tags:
         - Reward
@@ -1357,9 +1359,6 @@ paths:
           description: O usuário autenticado não possui a função RESPONSIBLE ou não é responsável pela família.
         '404':
           description: Tarefa não encontrada.
-
-  - name: Reward
-    description: Gerenciamento de recompensas da família.
 
   # ============================================================
   # HEALTH
@@ -2033,7 +2032,7 @@ components:
           $ref: '#/components/schemas/ImageFile'
 
     # --- Recompensas ---
- 
+
     CreateRewardRequest:
       type: object
       description: Envio via JSON (sem upload de arquivo). `redeemedQuantity` não é aceito e é ignorado se enviado.
@@ -2066,7 +2065,7 @@ components:
           type: boolean
           default: true
           description: Quando false, a recompensa fica oculta para as crianças.
- 
+
     CreateRewardMultipartRequest:
       type: object
       description: |
@@ -2101,7 +2100,7 @@ components:
           description: Enviar `true` ou `false`.
         image:
           $ref: '#/components/schemas/ImageFile'
- 
+
     UpdateRewardRequest:
       type: object
       description: |
@@ -2134,7 +2133,7 @@ components:
         removeImage:
           type: boolean
           description: Quando true, remove a imagem atual. Não pode ser combinado com o envio de uma imagem nova.
- 
+
     UpdateRewardMultipartRequest:
       type: object
       description: |
@@ -2167,7 +2166,7 @@ components:
           description: Enviar `true` para remover a imagem atual. Não enviar junto com `image`.
         image:
           $ref: '#/components/schemas/ImageFile'
- 
+
     Reward:
       description: Recompensa da família. Não expõe quem a criou.
       allOf:
