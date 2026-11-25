@@ -36,6 +36,7 @@ export const updateTaskSchema = z.object({
     .uuid('Imagem da biblioteca inválida.')
     .nullable()
     .optional(),
+  removeImage: booleanFromForm.optional(),
 });
 
 export type UpdateTaskInput = z.infer<typeof updateTaskSchema>;
