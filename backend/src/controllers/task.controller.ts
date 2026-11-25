@@ -3,16 +3,21 @@ import { SUCCESS_CODES } from '@constants/success-codes.js';
 import {
   createTask,
   deleteTask,
-  getTaskById,
+  getTask,
   updateTask,
 } from '@services/task.service.js';
 import { successResponse } from '@utils/api-response.js';
-import { taskIdParamsSchema } from '@validations/task/task-params.schema.js';
+import {
+  taskFamilyParamsSchema,
+  taskParamsSchema,
+} from '@validations/task/task-params.schema.js';
 import type { NextFunction, Request, Response } from 'express';
 
 export async function create(req: Request, res: Response, next: NextFunction) {
   try {
-    const task = await createTask(req.user.id, req.body, req.file);
+    const { familyId } = taskFamilyParamsSchema.parse(req.params);
+
+    const task = await createTask(familyId, req.user.id, req.body, req.file);
 
     return res
       .status(HTTP_STATUS.CREATED)
@@ -34,14 +39,12 @@ export async function findById(
   next: NextFunction,
 ) {
   try {
-    const actor = {
+    const { familyId, taskId } = taskParamsSchema.parse(req.params);
+
+    const task = await getTask(familyId, taskId, {
       id: req.user.id,
       role: req.user.role,
-    };
-
-    const { taskId } = taskIdParamsSchema.parse(req.params);
-
-    const task = await getTaskById(actor, taskId);
+    });
 
     return res
       .status(HTTP_STATUS.OK)
@@ -59,9 +62,15 @@ export async function findById(
 
 export async function update(req: Request, res: Response, next: NextFunction) {
   try {
-    const { taskId } = taskIdParamsSchema.parse(req.params);
+    const { familyId, taskId } = taskParamsSchema.parse(req.params);
 
-    const task = await updateTask(req.user.id, taskId, req.body, req.file);
+    const task = await updateTask(
+      familyId,
+      taskId,
+      req.user.id,
+      req.body,
+      req.file,
+    );
 
     return res
       .status(HTTP_STATUS.OK)
@@ -79,9 +88,9 @@ export async function update(req: Request, res: Response, next: NextFunction) {
 
 export async function remove(req: Request, res: Response, next: NextFunction) {
   try {
-    const { taskId } = taskIdParamsSchema.parse(req.params);
+    const { familyId, taskId } = taskParamsSchema.parse(req.params);
 
-    await deleteTask(req.user.id, taskId);
+    await deleteTask(familyId, taskId, req.user.id);
 
     return res
       .status(HTTP_STATUS.OK)
