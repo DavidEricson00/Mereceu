@@ -782,7 +782,7 @@ describe('Reward', () => {
       const { admin, familyId } = await setupFamily();
       const outsiderChild = await createAndLoginChild(
         app,
-        unique('child-outsider'),
+        unique('c-out'),
       );
       const created = await createReward(admin.token, familyId);
 

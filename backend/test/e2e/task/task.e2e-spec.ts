@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
+import { jest } from '@jest/globals';
 import request from 'supertest';
 
 import app from '../../../src/app.js';
@@ -30,6 +31,14 @@ function unique(label: string) {
 
 function bearer(token: string) {
   return `Bearer ${token}`;
+}
+
+function tasksPath(familyId: string) {
+  return `/family/${familyId}/tasks`;
+}
+
+function taskPath(familyId: string, taskId: string) {
+  return `/family/${familyId}/tasks/${taskId}`;
 }
 
 async function setupFamily(name = 'Família Tarefas') {
@@ -75,10 +84,9 @@ function createTask(
   overrides: Record<string, unknown> = {},
 ) {
   return request(app)
-    .post('/task')
+    .post(tasksPath(familyId))
     .set('Authorization', bearer(token))
     .send({
-      familyId,
       title: 'Arrumar o quarto',
       category: 'ORGANIZACAO',
       points: 10,
@@ -94,9 +102,8 @@ function createTaskWithImage(
   filename = 'tarefa.png',
 ) {
   return request(app)
-    .post('/task')
+    .post(tasksPath(familyId))
     .set('Authorization', bearer(token))
-    .field('familyId', familyId)
     .field('title', 'Tarefa com imagem')
     .field('category', 'LEITURA')
     .field('points', '15')
@@ -105,37 +112,51 @@ function createTaskWithImage(
 
 function patchTask(
   token: string,
+  familyId: string,
   taskId: string,
   body: Record<string, unknown>,
 ) {
   return request(app)
-    .patch(`/task/${taskId}`)
+    .patch(taskPath(familyId, taskId))
     .set('Authorization', bearer(token))
     .send(body);
 }
 
 function patchTaskWithImage(
   token: string,
+  familyId: string,
   taskId: string,
   buffer: Buffer = VALID_JPEG_BUFFER,
   contentType = 'image/jpeg',
   filename = 'nova.jpg',
 ) {
   return request(app)
-    .patch(`/task/${taskId}`)
+    .patch(taskPath(familyId, taskId))
     .set('Authorization', bearer(token))
     .attach('image', buffer, { filename, contentType });
 }
 
-function getTask(token: string, taskId: string) {
+function patchTaskMultipart(token: string, familyId: string, taskId: string) {
   return request(app)
-    .get(`/task/${taskId}`)
+    .patch(taskPath(familyId, taskId))
     .set('Authorization', bearer(token));
 }
 
-function deleteTask(token: string, taskId: string) {
+function getTask(token: string, familyId: string, taskId: string) {
   return request(app)
-    .delete(`/task/${taskId}`)
+    .get(taskPath(familyId, taskId))
+    .set('Authorization', bearer(token));
+}
+
+function deleteTask(token: string, familyId: string, taskId: string) {
+  return request(app)
+    .delete(taskPath(familyId, taskId))
+    .set('Authorization', bearer(token));
+}
+
+function getFamily(token: string, familyId: string) {
+  return request(app)
+    .get(`/family/${familyId}`)
     .set('Authorization', bearer(token));
 }
 
@@ -166,12 +187,20 @@ async function countTaskImages() {
   return (await listS3Objects('tasks/images')).length;
 }
 
+async function countTasks(familyId: string) {
+  return prisma.task.count({ where: { familyId } });
+}
+
 function expectClientError(status: number) {
   expect(status).toBeGreaterThanOrEqual(400);
   expect(status).toBeLessThan(500);
 }
 
 describe('Task', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   describe('Criação', () => {
     it('deve criar uma tarefa como administrador da família', async () => {
       const { admin, familyId } = await setupFamily();
@@ -293,14 +322,24 @@ describe('Task', () => {
       expect(response.body.data.status).toBe('PENDENTE');
     });
 
+    it('deve usar a família da URL e ignorar familyId enviado no corpo', async () => {
+      const familyA = await setupFamily('Família A');
+      const familyB = await setupFamily('Família B');
+
+      const response = await createTask(familyA.admin.token, familyA.familyId, {
+        familyId: familyB.familyId,
+      });
+
+      expect(response.status).toBe(201);
+      expect(response.body.data.familyId).toBe(familyA.familyId);
+      expect(await countTasks(familyB.familyId)).toBe(0);
+    });
+
     it('deve exibir a tarefa criada nos detalhes da família', async () => {
       const { admin, familyId } = await setupFamily();
 
       const created = await createTask(admin.token, familyId);
-
-      const family = await request(app)
-        .get(`/family/${familyId}`)
-        .set('Authorization', bearer(admin.token));
+      const family = await getFamily(admin.token, familyId);
 
       expect(family.status).toBe(200);
       expect(
@@ -315,13 +354,13 @@ describe('Task', () => {
       const response = await createTask(child.token, familyId);
 
       expect(response.status).toBe(403);
+      expect(await countTasks(familyId)).toBe(0);
     });
 
     it('deve rejeitar criação sem autenticação', async () => {
       const { familyId } = await setupFamily();
 
-      const response = await request(app).post('/task').send({
-        familyId,
+      const response = await request(app).post(tasksPath(familyId)).send({
         title: 'Arrumar o quarto',
         category: 'ORGANIZACAO',
         points: 10,
@@ -337,6 +376,7 @@ describe('Task', () => {
       const response = await createTask(outsider.token, familyId);
 
       expect(response.status).toBe(403);
+      expect(await countTasks(familyId)).toBe(0);
     });
 
     it('deve impedir criação em família inexistente', async () => {
@@ -357,6 +397,15 @@ describe('Task', () => {
       const response = await createTask(familyA.admin.token, familyB.familyId);
 
       expect(response.status).toBe(403);
+      expect(await countTasks(familyB.familyId)).toBe(0);
+    });
+
+    it('deve rejeitar familyId inválido na URL', async () => {
+      const { admin } = await setupFamily();
+
+      const response = await createTask(admin.token, 'nao-e-uuid');
+
+      expect(response.status).toBe(400);
     });
 
     it.each([
@@ -378,26 +427,13 @@ describe('Task', () => {
       ['data de entrega inválida', { dueDate: 'data-invalida' }],
       ['requiredProof inválido', { requiredProof: 'talvez' }],
       ['libraryImageId inválido', { libraryImageId: 'nao-e-uuid' }],
-      ['familyId ausente', { familyId: undefined }],
-      ['familyId inválido', { familyId: 'nao-e-uuid' }],
     ])('deve rejeitar criação com %s', async (_label, overrides) => {
       const { admin, familyId } = await setupFamily();
 
       const response = await createTask(admin.token, familyId, overrides);
 
       expect(response.status).toBe(400);
-    });
-
-    it('não deve criar tarefa quando a validação falha', async () => {
-      const { admin, familyId } = await setupFamily();
-
-      await createTask(admin.token, familyId, { points: 0 });
-
-      const family = await request(app)
-        .get(`/family/${familyId}`)
-        .set('Authorization', bearer(admin.token));
-
-      expect(family.body.data.tasks).toHaveLength(0);
+      expect(await countTasks(familyId)).toBe(0);
     });
   });
 
@@ -455,6 +491,7 @@ describe('Task', () => {
         .field('description', 'Ler um capítulo');
 
       expect(response.status).toBe(201);
+      expect(response.body.data.familyId).toBe(familyId);
       expect(response.body.data.points).toBe(15);
       expect(response.body.data.requiredProof).toBe(true);
       expect(response.body.data.description).toBe('Ler um capítulo');
@@ -495,6 +532,17 @@ describe('Task', () => {
       expect(await findStoredImage(response.body.data.id)).toBeNull();
     });
 
+    it('deve rejeitar imagem da biblioteca inexistente', async () => {
+      const { admin, familyId } = await setupFamily();
+
+      const response = await createTask(admin.token, familyId, {
+        libraryImageId: randomUUID(),
+      });
+
+      expect(response.status).toBe(400);
+      expect(await countTasks(familyId)).toBe(0);
+    });
+
     it('deve rejeitar imagem enviada junto com imagem da biblioteca', async () => {
       const { admin, familyId } = await setupFamily();
       const library = await createLibraryImage();
@@ -507,6 +555,7 @@ describe('Task', () => {
 
       expect(response.status).toBe(400);
       expect(await countTaskImages()).toBe(before);
+      expect(await countTasks(familyId)).toBe(0);
     });
 
     it('deve rejeitar arquivo com formato inválido sem criar a tarefa', async () => {
@@ -523,12 +572,7 @@ describe('Task', () => {
 
       expectClientError(response.status);
       expect(await countTaskImages()).toBe(before);
-
-      const family = await request(app)
-        .get(`/family/${familyId}`)
-        .set('Authorization', bearer(admin.token));
-
-      expect(family.body.data.tasks).toHaveLength(0);
+      expect(await countTasks(familyId)).toBe(0);
     });
 
     it('deve rejeitar imagem acima do tamanho máximo sem criar a tarefa', async () => {
@@ -543,12 +587,7 @@ describe('Task', () => {
 
       expectClientError(response.status);
       expect(await countTaskImages()).toBe(before);
-
-      const family = await request(app)
-        .get(`/family/${familyId}`)
-        .set('Authorization', bearer(admin.token));
-
-      expect(family.body.data.tasks).toHaveLength(0);
+      expect(await countTasks(familyId)).toBe(0);
     });
 
     it('não deve armazenar imagem quando o responsável não pertence à família', async () => {
@@ -576,6 +615,24 @@ describe('Task', () => {
 
       expect(response.status).toBe(400);
       expect(await countTaskImages()).toBe(before);
+      expect(await countTasks(familyId)).toBe(0);
+    });
+
+    it('deve descartar a imagem enviada se a criação da tarefa falhar', async () => {
+      const { admin, familyId } = await setupFamily();
+      const filesBefore = await prisma.file.count();
+      const imagesBefore = await countTaskImages();
+
+      jest
+        .spyOn(prisma.task, 'create')
+        .mockRejectedValueOnce(new Error('Falha simulada na criação'));
+
+      const response = await createTaskWithImage(admin.token, familyId);
+
+      expect(response.status).toBe(500);
+      expect(await prisma.file.count()).toBe(filesBefore);
+      expect(await countTaskImages()).toBe(imagesBefore);
+      expect(await countTasks(familyId)).toBe(0);
     });
   });
 
@@ -584,7 +641,11 @@ describe('Task', () => {
       const { admin, familyId } = await setupFamily();
       const created = await createTask(admin.token, familyId);
 
-      const response = await getTask(admin.token, created.body.data.id);
+      const response = await getTask(
+        admin.token,
+        familyId,
+        created.body.data.id,
+      );
 
       expect(response.status).toBe(200);
       expect(response.body.data).toMatchObject({
@@ -600,7 +661,11 @@ describe('Task', () => {
       const member = await addMember(inviteCode);
       const created = await createTask(admin.token, familyId);
 
-      const response = await getTask(member.token, created.body.data.id);
+      const response = await getTask(
+        member.token,
+        familyId,
+        created.body.data.id,
+      );
 
       expect(response.status).toBe(200);
       expect(response.body.data.id).toBe(created.body.data.id);
@@ -611,7 +676,11 @@ describe('Task', () => {
       const child = await addChild(admin.token, familyId);
       const created = await createTask(admin.token, familyId);
 
-      const response = await getTask(child.token, created.body.data.id);
+      const response = await getTask(
+        child.token,
+        familyId,
+        created.body.data.id,
+      );
 
       expect(response.status).toBe(200);
       expect(response.body.data.id).toBe(created.body.data.id);
@@ -622,13 +691,31 @@ describe('Task', () => {
       const child = await addChild(admin.token, familyId);
       const created = await createTaskWithImage(admin.token, familyId);
 
-      const response = await getTask(child.token, created.body.data.id);
+      const response = await getTask(
+        child.token,
+        familyId,
+        created.body.data.id,
+      );
 
       expect(response.status).toBe(200);
       expect(typeof response.body.data.imageUrl).toBe('string');
       expect(parsePresignedUrl(response.body.data.imageUrl).hasSignature).toBe(
         true,
       );
+    });
+
+    it('deve retornar imageUrl nula quando não há imagem', async () => {
+      const { admin, familyId } = await setupFamily();
+      const created = await createTask(admin.token, familyId);
+
+      const response = await getTask(
+        admin.token,
+        familyId,
+        created.body.data.id,
+      );
+
+      expect(response.body.data.imageUrl).toBeNull();
+      expect(response.body.data.libraryImage).toBeNull();
     });
 
     it('deve retornar a imagem da biblioteca quando não há imagem própria', async () => {
@@ -638,7 +725,11 @@ describe('Task', () => {
         libraryImageId: library.id,
       });
 
-      const response = await getTask(admin.token, created.body.data.id);
+      const response = await getTask(
+        admin.token,
+        familyId,
+        created.body.data.id,
+      );
 
       expect(response.status).toBe(200);
       expect(response.body.data.libraryImage).toEqual({
@@ -652,7 +743,11 @@ describe('Task', () => {
       const { admin, familyId } = await setupFamily();
       const created = await createTaskWithImage(admin.token, familyId);
 
-      const response = await getTask(admin.token, created.body.data.id);
+      const response = await getTask(
+        admin.token,
+        familyId,
+        created.body.data.id,
+      );
       const serialized = JSON.stringify(response.body);
 
       expect(response.body.data).not.toHaveProperty('image');
@@ -668,45 +763,90 @@ describe('Task', () => {
       );
       const created = await createTask(admin.token, familyId);
 
-      const response = await getTask(outsider.token, created.body.data.id);
+      const response = await getTask(
+        outsider.token,
+        familyId,
+        created.body.data.id,
+      );
 
       expect(response.status).toBe(403);
     });
 
-    it('deve impedir criança de fora da família de buscar a tarefa', async () => {
+    it('deve retornar 404 para criança de fora da família', async () => {
       const { admin, familyId } = await setupFamily();
       const outsiderChild = await createAndLoginChild(
         app,
-        unique('child-outsider'),
+        unique('c-out'),
       );
       const created = await createTask(admin.token, familyId);
 
-      const response = await getTask(outsiderChild.token, created.body.data.id);
+      const response = await getTask(
+        outsiderChild.token,
+        familyId,
+        created.body.data.id,
+      );
 
       expect(response.status).toBe(404);
     });
 
     it('deve retornar 404 para tarefa inexistente', async () => {
-      const { admin } = await setupFamily();
+      const { admin, familyId } = await setupFamily();
 
-      const response = await getTask(admin.token, randomUUID());
+      const response = await getTask(admin.token, familyId, randomUUID());
 
       expect(response.status).toBe(404);
     });
 
-    it('deve rejeitar ID inválido', async () => {
-      const { admin } = await setupFamily();
+    it('deve retornar 404 para tarefa de outra família', async () => {
+      const familyA = await setupFamily('Família A');
+      const familyB = await setupFamily('Família B');
+      const taskB = await createTask(familyB.admin.token, familyB.familyId);
 
-      const response = await getTask(admin.token, 'nao-e-uuid');
+      const response = await getTask(
+        familyA.admin.token,
+        familyA.familyId,
+        taskB.body.data.id,
+      );
 
-      expect(response.status).toBe(400);
+      expect(response.status).toBe(404);
+    });
+
+    it('deve retornar 403 ao usar o ID da família alheia na URL', async () => {
+      const familyA = await setupFamily('Família A');
+      const familyB = await setupFamily('Família B');
+      const taskB = await createTask(familyB.admin.token, familyB.familyId);
+
+      const response = await getTask(
+        familyA.admin.token,
+        familyB.familyId,
+        taskB.body.data.id,
+      );
+
+      expect(response.status).toBe(403);
+    });
+
+    it('deve rejeitar IDs inválidos', async () => {
+      const { admin, familyId } = await setupFamily();
+      const created = await createTask(admin.token, familyId);
+
+      const invalidTask = await getTask(admin.token, familyId, 'nao-e-uuid');
+      const invalidFamily = await getTask(
+        admin.token,
+        'nao-e-uuid',
+        created.body.data.id,
+      );
+
+      expect(invalidTask.status).toBe(400);
+      expect(invalidFamily.status).toBe(400);
     });
 
     it('deve rejeitar consulta sem autenticação', async () => {
       const { admin, familyId } = await setupFamily();
       const created = await createTask(admin.token, familyId);
 
-      const response = await request(app).get(`/task/${created.body.data.id}`);
+      const response = await request(app).get(
+        taskPath(familyId, created.body.data.id),
+      );
 
       expect(response.status).toBe(401);
     });
@@ -717,14 +857,19 @@ describe('Task', () => {
       const { admin, familyId } = await setupFamily();
       const created = await createTask(admin.token, familyId);
 
-      const response = await patchTask(admin.token, created.body.data.id, {
-        title: 'Arrumar a cama',
-        description: 'Trocar o lençol também',
-        category: 'LIMPEZA',
-        points: 25,
-        requiredProof: true,
-        dueDate: '2031-03-10T09:00:00.000Z',
-      });
+      const response = await patchTask(
+        admin.token,
+        familyId,
+        created.body.data.id,
+        {
+          title: 'Arrumar a cama',
+          description: 'Trocar o lençol também',
+          category: 'LIMPEZA',
+          points: 25,
+          requiredProof: true,
+          dueDate: '2031-03-10T09:00:00.000Z',
+        },
+      );
 
       expect(response.status).toBe(200);
       expect(response.body.data).toMatchObject({
@@ -746,9 +891,12 @@ describe('Task', () => {
       const member = await addMember(inviteCode);
       const created = await createTask(admin.token, familyId);
 
-      const response = await patchTask(member.token, created.body.data.id, {
-        title: 'Alterada pelo membro',
-      });
+      const response = await patchTask(
+        member.token,
+        familyId,
+        created.body.data.id,
+        { title: 'Alterada pelo membro' },
+      );
 
       expect(response.status).toBe(200);
       expect(response.body.data.title).toBe('Alterada pelo membro');
@@ -761,9 +909,12 @@ describe('Task', () => {
         requiredProof: true,
       });
 
-      const response = await patchTask(admin.token, created.body.data.id, {
-        points: 99,
-      });
+      const response = await patchTask(
+        admin.token,
+        familyId,
+        created.body.data.id,
+        { points: 99 },
+      );
 
       expect(response.status).toBe(200);
       expect(response.body.data).toMatchObject({
@@ -779,9 +930,12 @@ describe('Task', () => {
       const { admin, familyId } = await setupFamily();
       const created = await createTask(admin.token, familyId);
 
-      const response = await patchTask(admin.token, created.body.data.id, {
-        status: 'EM_ANDAMENTO',
-      });
+      const response = await patchTask(
+        admin.token,
+        familyId,
+        created.body.data.id,
+        { status: 'EM_ANDAMENTO' },
+      );
 
       expect(response.status).toBe(200);
       expect(response.body.data.status).toBe('EM_ANDAMENTO');
@@ -793,9 +947,12 @@ describe('Task', () => {
         description: 'Será removida',
       });
 
-      const response = await patchTask(admin.token, created.body.data.id, {
-        description: null,
-      });
+      const response = await patchTask(
+        admin.token,
+        familyId,
+        created.body.data.id,
+        { description: null },
+      );
 
       expect(response.status).toBe(200);
       expect(response.body.data.description).toBeNull();
@@ -807,9 +964,12 @@ describe('Task', () => {
         dueDate: '2030-05-20T12:00:00.000Z',
       });
 
-      const response = await patchTask(admin.token, created.body.data.id, {
-        dueDate: null,
-      });
+      const response = await patchTask(
+        admin.token,
+        familyId,
+        created.body.data.id,
+        { dueDate: null },
+      );
 
       expect(response.status).toBe(200);
       expect(response.body.data.dueDate).toBeNull();
@@ -821,23 +981,49 @@ describe('Task', () => {
         requiredProof: true,
       });
 
-      const response = await patchTask(admin.token, created.body.data.id, {
-        requiredProof: false,
-      });
+      const response = await patchTask(
+        admin.token,
+        familyId,
+        created.body.data.id,
+        { requiredProof: false },
+      );
 
       expect(response.status).toBe(200);
       expect(response.body.data.requiredProof).toBe(false);
+    });
+
+    it('deve aceitar campos numéricos e booleanos no multipart', async () => {
+      const { admin, familyId } = await setupFamily();
+      const created = await createTask(admin.token, familyId);
+
+      const response = await patchTaskMultipart(
+        admin.token,
+        familyId,
+        created.body.data.id,
+      )
+        .field('points', '42')
+        .field('requiredProof', 'true')
+        .field('status', 'EM_ANALISE');
+
+      expect(response.status).toBe(200);
+      expect(response.body.data.points).toBe(42);
+      expect(response.body.data.requiredProof).toBe(true);
+      expect(response.body.data.status).toBe('EM_ANALISE');
     });
 
     it('deve persistir a atualização', async () => {
       const { admin, familyId } = await setupFamily();
       const created = await createTask(admin.token, familyId);
 
-      await patchTask(admin.token, created.body.data.id, {
+      await patchTask(admin.token, familyId, created.body.data.id, {
         title: 'Título persistido',
       });
 
-      const response = await getTask(admin.token, created.body.data.id);
+      const response = await getTask(
+        admin.token,
+        familyId,
+        created.body.data.id,
+      );
 
       expect(response.body.data.title).toBe('Título persistido');
     });
@@ -846,7 +1032,12 @@ describe('Task', () => {
       const { admin, familyId } = await setupFamily();
       const created = await createTask(admin.token, familyId);
 
-      const response = await patchTask(admin.token, created.body.data.id, {});
+      const response = await patchTask(
+        admin.token,
+        familyId,
+        created.body.data.id,
+        {},
+      );
 
       expect(response.status).toBe(400);
     });
@@ -865,11 +1056,17 @@ describe('Task', () => {
       ['data de entrega inválida', { dueDate: 'data-invalida' }],
       ['requiredProof inválido', { requiredProof: 'talvez' }],
       ['libraryImageId inválido', { libraryImageId: 'nao-e-uuid' }],
+      ['removeImage inválido', { removeImage: 'talvez' }],
     ])('deve rejeitar atualização com %s', async (_label, body) => {
       const { admin, familyId } = await setupFamily();
       const created = await createTask(admin.token, familyId);
 
-      const response = await patchTask(admin.token, created.body.data.id, body);
+      const response = await patchTask(
+        admin.token,
+        familyId,
+        created.body.data.id,
+        body,
+      );
 
       expect(response.status).toBe(400);
     });
@@ -878,12 +1075,16 @@ describe('Task', () => {
       const { admin, familyId } = await setupFamily();
       const created = await createTask(admin.token, familyId);
 
-      await patchTask(admin.token, created.body.data.id, {
+      await patchTask(admin.token, familyId, created.body.data.id, {
         title: 'Não deve salvar',
         points: 0,
       });
 
-      const response = await getTask(admin.token, created.body.data.id);
+      const response = await getTask(
+        admin.token,
+        familyId,
+        created.body.data.id,
+      );
 
       expect(response.body.data.title).toBe('Arrumar o quarto');
       expect(response.body.data.points).toBe(10);
@@ -897,14 +1098,19 @@ describe('Task', () => {
         .send({ name: 'Outra Família' });
       const created = await createTask(admin.token, familyId);
 
-      await patchTask(admin.token, created.body.data.id, {
+      await patchTask(admin.token, familyId, created.body.data.id, {
         familyId: otherFamily.body.data.id,
         title: 'Tentativa de mover',
       });
 
-      const response = await getTask(admin.token, created.body.data.id);
+      const response = await getTask(
+        admin.token,
+        familyId,
+        created.body.data.id,
+      );
 
       expect(response.body.data.familyId).toBe(familyId);
+      expect(response.body.data.title).toBe('Tentativa de mover');
     });
 
     it('deve impedir criança de atualizar tarefa', async () => {
@@ -912,13 +1118,20 @@ describe('Task', () => {
       const child = await addChild(admin.token, familyId);
       const created = await createTask(admin.token, familyId);
 
-      const response = await patchTask(child.token, created.body.data.id, {
-        title: 'Alterada pela criança',
-      });
+      const response = await patchTask(
+        child.token,
+        familyId,
+        created.body.data.id,
+        { title: 'Alterada pela criança' },
+      );
 
       expect(response.status).toBe(403);
 
-      const unchanged = await getTask(admin.token, created.body.data.id);
+      const unchanged = await getTask(
+        admin.token,
+        familyId,
+        created.body.data.id,
+      );
 
       expect(unchanged.body.data.title).toBe('Arrumar o quarto');
     });
@@ -931,35 +1144,72 @@ describe('Task', () => {
       );
       const created = await createTask(admin.token, familyId);
 
-      const response = await patchTask(outsider.token, created.body.data.id, {
-        title: 'Invasão',
-      });
+      const response = await patchTask(
+        outsider.token,
+        familyId,
+        created.body.data.id,
+        { title: 'Invasão' },
+      );
 
       expect(response.status).toBe(403);
 
-      const unchanged = await getTask(admin.token, created.body.data.id);
+      const unchanged = await getTask(
+        admin.token,
+        familyId,
+        created.body.data.id,
+      );
 
       expect(unchanged.body.data.title).toBe('Arrumar o quarto');
     });
 
     it('deve retornar 404 ao atualizar tarefa inexistente', async () => {
-      const { admin } = await setupFamily();
+      const { admin, familyId } = await setupFamily();
 
-      const response = await patchTask(admin.token, randomUUID(), {
+      const response = await patchTask(admin.token, familyId, randomUUID(), {
         title: 'Inexistente',
       });
 
       expect(response.status).toBe(404);
     });
 
-    it('deve rejeitar ID inválido na atualização', async () => {
-      const { admin } = await setupFamily();
+    it('deve retornar 404 ao atualizar tarefa de outra família', async () => {
+      const familyA = await setupFamily('Família A');
+      const familyB = await setupFamily('Família B');
+      const taskB = await createTask(familyB.admin.token, familyB.familyId);
 
-      const response = await patchTask(admin.token, 'nao-e-uuid', {
+      const response = await patchTask(
+        familyA.admin.token,
+        familyA.familyId,
+        taskB.body.data.id,
+        { title: 'Invasão' },
+      );
+
+      expect(response.status).toBe(404);
+
+      const intact = await getTask(
+        familyB.admin.token,
+        familyB.familyId,
+        taskB.body.data.id,
+      );
+
+      expect(intact.body.data.title).toBe('Arrumar o quarto');
+    });
+
+    it('deve rejeitar IDs inválidos na atualização', async () => {
+      const { admin, familyId } = await setupFamily();
+
+      const invalidTask = await patchTask(admin.token, familyId, 'nao-e-uuid', {
         title: 'Inválido',
       });
+      const invalidFamily = await patchTask(
+        admin.token,
+        'nao-e-uuid',
+        randomUUID(),
+        { title: 'Inválido' },
+      );
 
-      expect(response.status).toBe(400);
+      expect(invalidTask.status).toBe(400);
+      expect(invalidFamily.status).toBe(400);
     });
 
     it('deve rejeitar atualização sem autenticação', async () => {
@@ -967,7 +1217,7 @@ describe('Task', () => {
       const created = await createTask(admin.token, familyId);
 
       const response = await request(app)
-        .patch(`/task/${created.body.data.id}`)
+        .patch(taskPath(familyId, created.body.data.id))
         .send({ title: 'Sem token' });
 
       expect(response.status).toBe(401);
@@ -982,6 +1232,7 @@ describe('Task', () => {
 
       const response = await patchTaskWithImage(
         admin.token,
+        familyId,
         created.body.data.id,
       );
 
@@ -1001,6 +1252,7 @@ describe('Task', () => {
 
       const response = await patchTaskWithImage(
         admin.token,
+        familyId,
         created.body.data.id,
       )
         .field('title', 'Título com imagem nova')
@@ -1016,9 +1268,11 @@ describe('Task', () => {
       const { admin, familyId } = await setupFamily();
       const created = await createTaskWithImage(admin.token, familyId);
       const oldImage = await findStoredImage(created.body.data.id);
+      const oldUrl = created.body.data.imageUrl as string;
 
       const response = await patchTaskWithImage(
         admin.token,
+        familyId,
         created.body.data.id,
       );
 
@@ -1033,6 +1287,9 @@ describe('Task', () => {
       expect(
         await prisma.file.findUnique({ where: { id: oldImage!.id } }),
       ).toBeNull();
+
+      expect((await fetch(oldUrl)).status).not.toBe(200);
+      expect((await fetch(response.body.data.imageUrl)).status).toBe(200);
     });
 
     it('deve manter a imagem quando apenas campos de texto são atualizados', async () => {
@@ -1040,9 +1297,12 @@ describe('Task', () => {
       const created = await createTaskWithImage(admin.token, familyId);
       const image = await findStoredImage(created.body.data.id);
 
-      const response = await patchTask(admin.token, created.body.data.id, {
-        title: 'Só o título',
-      });
+      const response = await patchTask(
+        admin.token,
+        familyId,
+        created.body.data.id,
+        { title: 'Só o título' },
+      );
 
       expect(response.status).toBe(200);
       expect(typeof response.body.data.imageUrl).toBe('string');
@@ -1058,9 +1318,12 @@ describe('Task', () => {
       const created = await createTaskWithImage(admin.token, familyId);
       const ownImage = await findStoredImage(created.body.data.id);
 
-      const response = await patchTask(admin.token, created.body.data.id, {
-        libraryImageId: library.id,
-      });
+      const response = await patchTask(
+        admin.token,
+        familyId,
+        created.body.data.id,
+        { libraryImageId: library.id },
+      );
 
       expect(response.status).toBe(200);
       expect(response.body.data.libraryImage).toEqual({
@@ -1081,6 +1344,7 @@ describe('Task', () => {
 
       const response = await patchTaskWithImage(
         admin.token,
+        familyId,
         created.body.data.id,
       );
 
@@ -1100,13 +1364,170 @@ describe('Task', () => {
         libraryImageId: library.id,
       });
 
-      const response = await patchTask(admin.token, created.body.data.id, {
-        libraryImageId: null,
-      });
+      const response = await patchTask(
+        admin.token,
+        familyId,
+        created.body.data.id,
+        { libraryImageId: null },
+      );
 
       expect(response.status).toBe(200);
       expect(response.body.data.libraryImage).toBeNull();
       expect(response.body.data.imageUrl).toBeNull();
+    });
+
+    it('deve rejeitar imagem da biblioteca inexistente e manter a imagem atual', async () => {
+      const { admin, familyId } = await setupFamily();
+      const created = await createTaskWithImage(admin.token, familyId);
+      const image = await findStoredImage(created.body.data.id);
+
+      const response = await patchTask(
+        admin.token,
+        familyId,
+        created.body.data.id,
+        { libraryImageId: randomUUID() },
+      );
+
+      expect(response.status).toBe(400);
+      expect((await findStoredImage(created.body.data.id))!.storageKey).toBe(
+        image!.storageKey,
+      );
+      expect(await checkS3ObjectExists(image!.storageKey)).toBe(true);
+    });
+
+    it('deve remover a imagem própria com removeImage=true', async () => {
+      const { admin, familyId } = await setupFamily();
+      const created = await createTaskWithImage(admin.token, familyId);
+      const image = await findStoredImage(created.body.data.id);
+
+      const response = await patchTask(
+        admin.token,
+        familyId,
+        created.body.data.id,
+        { removeImage: true },
+      );
+
+      expect(response.status).toBe(200);
+      expect(response.body.data.imageUrl).toBeNull();
+      expect(response.body.data.libraryImage).toBeNull();
+      expect(await findStoredImage(created.body.data.id)).toBeNull();
+      expect(await checkS3ObjectExists(image!.storageKey)).toBe(false);
+      expect(
+        await prisma.file.findUnique({ where: { id: image!.id } }),
+      ).toBeNull();
+    });
+
+    it('deve remover a imagem com removeImage=true no multipart', async () => {
+      const { admin, familyId } = await setupFamily();
+      const created = await createTaskWithImage(admin.token, familyId);
+      const image = await findStoredImage(created.body.data.id);
+
+      const response = await patchTaskMultipart(
+        admin.token,
+        familyId,
+        created.body.data.id,
+      ).field('removeImage', 'true');
+
+      expect(response.status).toBe(200);
+      expect(response.body.data.imageUrl).toBeNull();
+      expect(await checkS3ObjectExists(image!.storageKey)).toBe(false);
+    });
+
+    it('deve remover o vínculo com a biblioteca com removeImage=true sem apagar a imagem da biblioteca', async () => {
+      const { admin, familyId } = await setupFamily();
+      const library = await createLibraryImage();
+      const created = await createTask(admin.token, familyId, {
+        libraryImageId: library.id,
+      });
+
+      const response = await patchTask(
+        admin.token,
+        familyId,
+        created.body.data.id,
+        { removeImage: true },
+      );
+
+      expect(response.status).toBe(200);
+      expect(response.body.data.libraryImage).toBeNull();
+      expect(response.body.data.imageUrl).toBeNull();
+      expect(
+        await prisma.libraryImage.findUnique({ where: { id: library.id } }),
+      ).not.toBeNull();
+      expect(
+        await prisma.file.findUnique({ where: { id: library.fileId } }),
+      ).not.toBeNull();
+    });
+
+    it('deve aceitar removeImage=true em tarefa sem imagem', async () => {
+      const { admin, familyId } = await setupFamily();
+      const created = await createTask(admin.token, familyId);
+
+      const response = await patchTask(
+        admin.token,
+        familyId,
+        created.body.data.id,
+        { removeImage: true },
+      );
+
+      expect(response.status).toBe(200);
+      expect(response.body.data.imageUrl).toBeNull();
+    });
+
+    it('não deve remover a imagem com removeImage=false', async () => {
+      const { admin, familyId } = await setupFamily();
+      const created = await createTaskWithImage(admin.token, familyId);
+      const image = await findStoredImage(created.body.data.id);
+
+      const response = await patchTask(
+        admin.token,
+        familyId,
+        created.body.data.id,
+        { removeImage: false, title: 'Mantém a imagem' },
+      );
+
+      expect(response.status).toBe(200);
+      expect(typeof response.body.data.imageUrl).toBe('string');
+      expect(await checkS3ObjectExists(image!.storageKey)).toBe(true);
+    });
+
+    it('deve rejeitar removeImage=true junto com imagem nova e manter a imagem atual', async () => {
+      const { admin, familyId } = await setupFamily();
+      const created = await createTaskWithImage(admin.token, familyId);
+      const image = await findStoredImage(created.body.data.id);
+      const before = await countTaskImages();
+
+      const response = await patchTaskWithImage(
+        admin.token,
+        familyId,
+        created.body.data.id,
+      ).field('removeImage', 'true');
+
+      expect(response.status).toBe(400);
+      expect(await countTaskImages()).toBe(before);
+      expect((await findStoredImage(created.body.data.id))!.storageKey).toBe(
+        image!.storageKey,
+      );
+      expect(await checkS3ObjectExists(image!.storageKey)).toBe(true);
+    });
+
+    it('deve rejeitar removeImage=true junto com libraryImageId e manter a imagem atual', async () => {
+      const { admin, familyId } = await setupFamily();
+      const library = await createLibraryImage();
+      const created = await createTaskWithImage(admin.token, familyId);
+      const image = await findStoredImage(created.body.data.id);
+
+      const response = await patchTask(
+        admin.token,
+        familyId,
+        created.body.data.id,
+        { removeImage: true, libraryImageId: library.id },
+      );
+
+      expect(response.status).toBe(400);
+      expect((await findStoredImage(created.body.data.id))!.storageKey).toBe(
+        image!.storageKey,
+      );
+      expect(await checkS3ObjectExists(image!.storageKey)).toBe(true);
     });
 
     it('deve rejeitar imagem enviada junto com imagem da biblioteca e manter a imagem atual', async () => {
@@ -1118,6 +1539,7 @@ describe('Task', () => {
 
       const response = await patchTaskWithImage(
         admin.token,
+        familyId,
         created.body.data.id,
       ).field('libraryImageId', library.id);
 
@@ -1137,6 +1559,7 @@ describe('Task', () => {
 
       const response = await patchTaskWithImage(
         admin.token,
+        familyId,
         created.body.data.id,
         INVALID_FORMAT_BUFFER,
         'text/plain',
@@ -1159,6 +1582,7 @@ describe('Task', () => {
 
       const response = await patchTaskWithImage(
         admin.token,
+        familyId,
         created.body.data.id,
         OVERSIZED_IMAGE_BUFFER,
         'image/jpeg',
@@ -1181,6 +1605,7 @@ describe('Task', () => {
 
       const response = await patchTaskWithImage(
         outsider.token,
+        familyId,
         created.body.data.id,
       );
 
@@ -1196,11 +1621,46 @@ describe('Task', () => {
 
       const response = await patchTaskWithImage(
         admin.token,
+        familyId,
         created.body.data.id,
       ).field('points', '0');
 
       expect(response.status).toBe(400);
       expect(await countTaskImages()).toBe(before);
+    });
+
+    it('deve manter a imagem antiga funcionando e descartar a nova se o update falhar', async () => {
+      const { admin, familyId } = await setupFamily();
+      const created = await createTaskWithImage(admin.token, familyId);
+      const image = await findStoredImage(created.body.data.id);
+      const filesBefore = await prisma.file.count();
+      const imagesBefore = await countTaskImages();
+
+      jest
+        .spyOn(prisma.task, 'update')
+        .mockRejectedValueOnce(new Error('Falha simulada no update'));
+
+      const response = await patchTaskWithImage(
+        admin.token,
+        familyId,
+        created.body.data.id,
+      );
+
+      expect(response.status).toBe(500);
+      expect(await prisma.file.count()).toBe(filesBefore);
+      expect(await countTaskImages()).toBe(imagesBefore);
+      expect((await findStoredImage(created.body.data.id))!.storageKey).toBe(
+        image!.storageKey,
+      );
+      expect(await checkS3ObjectExists(image!.storageKey)).toBe(true);
+
+      const current = await getTask(
+        admin.token,
+        familyId,
+        created.body.data.id,
+      );
+
+      expect((await fetch(current.body.data.imageUrl)).status).toBe(200);
     });
   });
 
@@ -1209,11 +1669,15 @@ describe('Task', () => {
       const { admin, familyId } = await setupFamily();
       const created = await createTask(admin.token, familyId);
 
-      const response = await deleteTask(admin.token, created.body.data.id);
+      const response = await deleteTask(
+        admin.token,
+        familyId,
+        created.body.data.id,
+      );
 
       expect(response.status).toBe(200);
 
-      const lookup = await getTask(admin.token, created.body.data.id);
+      const lookup = await getTask(admin.token, familyId, created.body.data.id);
 
       expect(lookup.status).toBe(404);
     });
@@ -1223,7 +1687,11 @@ describe('Task', () => {
       const member = await addMember(inviteCode);
       const created = await createTask(admin.token, familyId);
 
-      const response = await deleteTask(member.token, created.body.data.id);
+      const response = await deleteTask(
+        member.token,
+        familyId,
+        created.body.data.id,
+      );
 
       expect(response.status).toBe(200);
       expect(
@@ -1235,11 +1703,9 @@ describe('Task', () => {
       const { admin, familyId } = await setupFamily();
       const created = await createTask(admin.token, familyId);
 
-      await deleteTask(admin.token, created.body.data.id);
+      await deleteTask(admin.token, familyId, created.body.data.id);
 
-      const family = await request(app)
-        .get(`/family/${familyId}`)
-        .set('Authorization', bearer(admin.token));
+      const family = await getFamily(admin.token, familyId);
 
       expect(
         family.body.data.tasks.map((task: { id: string }) => task.id),
@@ -1251,7 +1717,11 @@ describe('Task', () => {
       const created = await createTaskWithImage(admin.token, familyId);
       const image = await findStoredImage(created.body.data.id);
 
-      const response = await deleteTask(admin.token, created.body.data.id);
+      const response = await deleteTask(
+        admin.token,
+        familyId,
+        created.body.data.id,
+      );
 
       expect(response.status).toBe(200);
       expect(await checkS3ObjectExists(image!.storageKey)).toBe(false);
@@ -1267,7 +1737,11 @@ describe('Task', () => {
         libraryImageId: library.id,
       });
 
-      const response = await deleteTask(admin.token, created.body.data.id);
+      const response = await deleteTask(
+        admin.token,
+        familyId,
+        created.body.data.id,
+      );
 
       expect(response.status).toBe(200);
       expect(
@@ -1282,9 +1756,13 @@ describe('Task', () => {
       const { admin, familyId } = await setupFamily();
       const created = await createTask(admin.token, familyId);
 
-      await deleteTask(admin.token, created.body.data.id);
+      await deleteTask(admin.token, familyId, created.body.data.id);
 
-      const response = await deleteTask(admin.token, created.body.data.id);
+      const response = await deleteTask(
+        admin.token,
+        familyId,
+        created.body.data.id,
+      );
 
       expect(response.status).toBe(404);
     });
@@ -1294,12 +1772,16 @@ describe('Task', () => {
       const child = await addChild(admin.token, familyId);
       const created = await createTask(admin.token, familyId);
 
-      const response = await deleteTask(child.token, created.body.data.id);
+      const response = await deleteTask(
+        child.token,
+        familyId,
+        created.body.data.id,
+      );
 
       expect(response.status).toBe(403);
-      expect((await getTask(admin.token, created.body.data.id)).status).toBe(
-        200,
-      );
+      expect(
+        (await getTask(admin.token, familyId, created.body.data.id)).status,
+      ).toBe(200);
     });
 
     it('deve impedir responsável de fora da família de excluir a tarefa', async () => {
@@ -1311,29 +1793,67 @@ describe('Task', () => {
       const created = await createTaskWithImage(admin.token, familyId);
       const image = await findStoredImage(created.body.data.id);
 
-      const response = await deleteTask(outsider.token, created.body.data.id);
+      const response = await deleteTask(
+        outsider.token,
+        familyId,
+        created.body.data.id,
+      );
 
       expect(response.status).toBe(403);
-      expect((await getTask(admin.token, created.body.data.id)).status).toBe(
-        200,
-      );
+      expect(
+        (await getTask(admin.token, familyId, created.body.data.id)).status,
+      ).toBe(200);
       expect(await checkS3ObjectExists(image!.storageKey)).toBe(true);
     });
 
     it('deve retornar 404 ao excluir tarefa inexistente', async () => {
-      const { admin } = await setupFamily();
+      const { admin, familyId } = await setupFamily();
 
-      const response = await deleteTask(admin.token, randomUUID());
+      const response = await deleteTask(admin.token, familyId, randomUUID());
 
       expect(response.status).toBe(404);
     });
 
-    it('deve rejeitar ID inválido na exclusão', async () => {
-      const { admin } = await setupFamily();
+    it('deve retornar 404 ao excluir tarefa de outra família sem apagá-la', async () => {
+      const familyA = await setupFamily('Família A');
+      const familyB = await setupFamily('Família B');
+      const taskB = await createTaskWithImage(
+        familyB.admin.token,
+        familyB.familyId,
+      );
+      const image = await findStoredImage(taskB.body.data.id);
 
-      const response = await deleteTask(admin.token, 'nao-e-uuid');
+      const response = await deleteTask(
+        familyA.admin.token,
+        familyA.familyId,
+        taskB.body.data.id,
+      );
 
-      expect(response.status).toBe(400);
+      expect(response.status).toBe(404);
+      expect(
+        (
+          await getTask(
+            familyB.admin.token,
+            familyB.familyId,
+            taskB.body.data.id,
+          )
+        ).status,
+      ).toBe(200);
+      expect(await checkS3ObjectExists(image!.storageKey)).toBe(true);
+    });
+
+    it('deve rejeitar IDs inválidos na exclusão', async () => {
+      const { admin, familyId } = await setupFamily();
+
+      const invalidTask = await deleteTask(admin.token, familyId, 'nao-e-uuid');
+      const invalidFamily = await deleteTask(
+        admin.token,
+        'nao-e-uuid',
+        randomUUID(),
+      );
+
+      expect(invalidTask.status).toBe(400);
+      expect(invalidFamily.status).toBe(400);
     });
 
     it('deve rejeitar exclusão sem autenticação', async () => {
@@ -1341,7 +1861,7 @@ describe('Task', () => {
       const created = await createTask(admin.token, familyId);
 
       const response = await request(app).delete(
-        `/task/${created.body.data.id}`,
+        taskPath(familyId, created.body.data.id),
       );
 
       expect(response.status).toBe(401);
@@ -1360,6 +1880,28 @@ describe('Task', () => {
         await prisma.task.findUnique({ where: { id: created.body.data.id } }),
       ).toBeNull();
     });
+
+    it('deve remover as imagens das tarefas do armazenamento ao excluir a família', async () => {
+      const { admin, familyId } = await setupFamily();
+      const first = await createTaskWithImage(admin.token, familyId);
+      const second = await createTaskWithImage(
+        admin.token,
+        familyId,
+        VALID_JPEG_BUFFER,
+        'image/jpeg',
+        'segunda.jpg',
+      );
+      const firstImage = await findStoredImage(first.body.data.id);
+      const secondImage = await findStoredImage(second.body.data.id);
+
+      const response = await request(app)
+        .delete(`/family/${familyId}`)
+        .set('Authorization', bearer(admin.token));
+
+      expect(response.status).toBe(200);
+      expect(await checkS3ObjectExists(firstImage!.storageKey)).toBe(false);
+      expect(await checkS3ObjectExists(secondImage!.storageKey)).toBe(false);
+    });
   });
 
   describe('Isolamento entre famílias', () => {
@@ -1368,20 +1910,70 @@ describe('Task', () => {
       const familyB = await setupFamily('Família B');
       const taskB = await createTask(familyB.admin.token, familyB.familyId);
 
-      const get = await getTask(familyA.admin.token, taskB.body.data.id);
-      const patch = await patchTask(familyA.admin.token, taskB.body.data.id, {
-        title: 'Invasão',
-      });
-      const remove = await deleteTask(familyA.admin.token, taskB.body.data.id);
+      const get = await getTask(
+        familyA.admin.token,
+        familyB.familyId,
+        taskB.body.data.id,
+      );
+      const patch = await patchTask(
+        familyA.admin.token,
+        familyB.familyId,
+        taskB.body.data.id,
+        { title: 'Invasão' },
+      );
+      const remove = await deleteTask(
+        familyA.admin.token,
+        familyB.familyId,
+        taskB.body.data.id,
+      );
 
       expect(get.status).toBe(403);
       expect(patch.status).toBe(403);
       expect(remove.status).toBe(403);
 
-      const intact = await getTask(familyB.admin.token, taskB.body.data.id);
+      const intact = await getTask(
+        familyB.admin.token,
+        familyB.familyId,
+        taskB.body.data.id,
+      );
 
       expect(intact.status).toBe(200);
       expect(intact.body.data.title).toBe('Arrumar o quarto');
+    });
+
+    it('deve retornar 404 ao usar a própria família na URL com a tarefa de outra', async () => {
+      const familyA = await setupFamily('Família A');
+      const familyB = await setupFamily('Família B');
+      const taskB = await createTask(familyB.admin.token, familyB.familyId);
+
+      const get = await getTask(
+        familyA.admin.token,
+        familyA.familyId,
+        taskB.body.data.id,
+      );
+      const patch = await patchTask(
+        familyA.admin.token,
+        familyA.familyId,
+        taskB.body.data.id,
+        { title: 'Invasão' },
+      );
+      const remove = await deleteTask(
+        familyA.admin.token,
+        familyA.familyId,
+        taskB.body.data.id,
+      );
+
+      expect(get.status).toBe(404);
+      expect(patch.status).toBe(404);
+      expect(remove.status).toBe(404);
+
+      const intact = await getTask(
+        familyB.admin.token,
+        familyB.familyId,
+        taskB.body.data.id,
+      );
+
+      expect(intact.status).toBe(200);
     });
 
     it('deve impedir que criança de uma família acesse tarefas de outra', async () => {
@@ -1390,7 +1982,11 @@ describe('Task', () => {
       const childA = await addChild(familyA.admin.token, familyA.familyId);
       const taskB = await createTask(familyB.admin.token, familyB.familyId);
 
-      const response = await getTask(childA.token, taskB.body.data.id);
+      const response = await getTask(
+        childA.token,
+        familyB.familyId,
+        taskB.body.data.id,
+      );
 
       expect(response.status).toBe(404);
     });
@@ -1401,9 +1997,7 @@ describe('Task', () => {
       const taskA = await createTask(familyA.admin.token, familyA.familyId);
       const taskB = await createTask(familyB.admin.token, familyB.familyId);
 
-      const response = await request(app)
-        .get(`/family/${familyA.familyId}`)
-        .set('Authorization', bearer(familyA.admin.token));
+      const response = await getFamily(familyA.admin.token, familyA.familyId);
 
       const ids = response.body.data.tasks.map(
         (task: { id: string }) => task.id,
@@ -1424,7 +2018,11 @@ describe('Task', () => {
 
       const taskB = await createTask(familyB.admin.token, familyB.familyId);
 
-      const response = await getTask(familyA.admin.token, taskB.body.data.id);
+      const response = await getTask(
+        familyA.admin.token,
+        familyB.familyId,
+        taskB.body.data.id,
+      );
 
       expect(response.status).toBe(200);
     });
@@ -1442,11 +2040,18 @@ describe('Task', () => {
 
       expect(removal.status).toBe(200);
 
-      const get = await getTask(member.token, created.body.data.id);
-      const patch = await patchTask(member.token, created.body.data.id, {
-        title: 'Sem acesso',
-      });
-      const remove = await deleteTask(member.token, created.body.data.id);
+      const get = await getTask(member.token, familyId, created.body.data.id);
+      const patch = await patchTask(
+        member.token,
+        familyId,
+        created.body.data.id,
+        { title: 'Sem acesso' },
+      );
+      const remove = await deleteTask(
+        member.token,
+        familyId,
+        created.body.data.id,
+      );
       const create = await createTask(member.token, familyId);
 
       expect(get.status).toBe(403);
@@ -1466,7 +2071,11 @@ describe('Task', () => {
 
       expect(leave.status).toBe(200);
 
-      const response = await getTask(member.token, created.body.data.id);
+      const response = await getTask(
+        member.token,
+        familyId,
+        created.body.data.id,
+      );
 
       expect(response.status).toBe(403);
     });
@@ -1476,7 +2085,7 @@ describe('Task', () => {
       const child = await addChild(admin.token, familyId);
       const created = await createTask(admin.token, familyId);
 
-      const before = await getTask(child.token, created.body.data.id);
+      const before = await getTask(child.token, familyId, created.body.data.id);
 
       expect(before.status).toBe(200);
 
@@ -1486,7 +2095,7 @@ describe('Task', () => {
 
       expect(removal.status).toBe(200);
 
-      const after = await getTask(child.token, created.body.data.id);
+      const after = await getTask(child.token, familyId, created.body.data.id);
 
       expect(after.status).toBe(404);
     });
@@ -1496,9 +2105,36 @@ describe('Task', () => {
       const created = await createTask(admin.token, familyId);
       const lateMember = await addMember(inviteCode);
 
-      const response = await getTask(lateMember.token, created.body.data.id);
+      const response = await getTask(
+        lateMember.token,
+        familyId,
+        created.body.data.id,
+      );
 
       expect(response.status).toBe(200);
+    });
+
+    it('deve manter as tarefas acessíveis quando o responsável que as criou exclui a conta', async () => {
+      const { admin, familyId, inviteCode } = await setupFamily();
+      const member = await addMember(inviteCode);
+      const created = await createTaskWithImage(member.token, familyId);
+      const image = await findStoredImage(created.body.data.id);
+
+      const deletion = await request(app)
+        .delete('/responsible/me')
+        .set('Authorization', bearer(member.token));
+
+      expect(deletion.status).toBe(200);
+
+      const response = await getTask(
+        admin.token,
+        familyId,
+        created.body.data.id,
+      );
+
+      expect(response.status).toBe(200);
+      expect(response.body.data.id).toBe(created.body.data.id);
+      expect(await checkS3ObjectExists(image!.storageKey)).toBe(true);
     });
   });
 });
