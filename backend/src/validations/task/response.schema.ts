@@ -17,12 +17,6 @@ export const taskPublicSchema = z.object({
   status: taskStatusSchema,
   createdAt: z.coerce.date(),
   imageUrl: z.string().nullable(),
-  libraryImage: z
-    .object({
-      id: z.string().uuid(),
-      name: z.string(),
-    })
-    .nullable(),
 });
 
 export type TaskPublic = z.infer<typeof taskPublicSchema>;

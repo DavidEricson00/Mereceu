@@ -1125,8 +1125,7 @@ paths:
         esta operação. A família vem da URL; `familyId` enviado no corpo é ignorado.
 
         A imagem é opcional. Para enviá-la, use `multipart/form-data` com o campo `image`
-        (JPEG, PNG ou WebP, até 5 MB). Também é possível escolher uma imagem da biblioteca
-        com `libraryImageId`. Não envie as duas ao mesmo tempo.
+        (JPEG, PNG ou WebP, até 5 MB).
 
         **Multipart:** campos numéricos e booleanos chegam como texto (`"15"`, `"true"`, `"false"`).
         `dueDate` vazio equivale a sem data.
@@ -1180,9 +1179,8 @@ paths:
                   status: PENDENTE
                   createdAt: '2026-09-28T12:00:00.000Z'
                   imageUrl: null
-                  libraryImage: null
         '400':
-          description: Dados inválidos, ID da família inválido, imagem da biblioteca inexistente, formato de imagem não permitido, arquivo acima de 5 MB ou imagem e imagem da biblioteca enviadas simultaneamente.
+          description: Dados inválidos, ID da família inválido, formato de imagem não permitido ou arquivo acima de 5 MB.
         '401':
           description: Token JWT ausente, inválido ou expirado.
         '403':
@@ -1196,9 +1194,8 @@ paths:
       description: |
         Retorna os detalhes de uma tarefa. Responsáveis e crianças vinculados à família podem consultar.
 
-        `imageUrl` é uma URL assinada e **temporária** (expira em 1 hora). Se a tarefa usa uma imagem
-        da biblioteca, `imageUrl` aponta para ela e `libraryImage` vem preenchido.
-        Sem nenhuma imagem, ambos são `null`.
+        `imageUrl` é uma URL assinada e **temporária** (expira em 1 hora).
+        Sem imagem, `imageUrl` é `null`.
       operationId: getTaskById
       security:
         - bearerAuth: []
@@ -1228,7 +1225,6 @@ paths:
                   status: PENDENTE
                   createdAt: '2026-09-28T12:00:00.000Z'
                   imageUrl: null
-                  libraryImage: null
         '400':
           description: ID da família ou da tarefa inválido.
         '401':
@@ -1248,10 +1244,8 @@ paths:
 
         **Imagem:**
         - Para trocar, envie `image` em `multipart/form-data` (JPEG, PNG ou WebP, até 5 MB). A imagem anterior é removida depois que a nova é salva.
-        - Para usar uma imagem da biblioteca, envie `libraryImageId`. A imagem própria anterior, se houver, é removida.
-        - `libraryImageId: null` desvincula a imagem da biblioteca.
         - Para remover a imagem atual, envie `removeImage=true`.
-        - Não combine `image` com `libraryImageId`, nem `removeImage=true` com `image` ou `libraryImageId`.
+        - Não combine `image` com `removeImage=true`.
 
         **Limpar valores:** `description` e `dueDate` aceitam `null` no JSON.
         No multipart, `dueDate` vazio remove a data.
@@ -1286,14 +1280,6 @@ paths:
                 summary: Atualizar status
                 value:
                   status: EM_ANDAMENTO
-              libraryImage:
-                summary: Escolher imagem da biblioteca
-                value:
-                  libraryImageId: 550e8400-e29b-41d4-a716-446655440001
-              unlinkLibraryImage:
-                summary: Desvincular imagem da biblioteca
-                value:
-                  libraryImageId: null
               removeImage:
                 summary: Remover a imagem
                 value:
@@ -1332,11 +1318,8 @@ paths:
                   status: EM_ANDAMENTO
                   createdAt: '2026-09-28T12:00:00.000Z'
                   imageUrl: null
-                  libraryImage:
-                    id: 550e8400-e29b-41d4-a716-446655440001
-                    name: Imagem da biblioteca
         '400':
-          description: Dados inválidos, nenhum campo ou imagem informado, combinação inválida de `image`, `libraryImageId` e `removeImage`, imagem da biblioteca inexistente, formato de imagem não permitido ou arquivo acima de 5 MB.
+          description: Dados inválidos, nenhum campo ou imagem informado, combinação inválida de `image` e `removeImage`, formato de imagem não permitido ou arquivo acima de 5 MB.
         '401':
           description: Token JWT ausente, inválido ou expirado.
         '403':
@@ -1350,8 +1333,7 @@ paths:
       summary: Excluir tarefa
       description: |
         Exclui uma tarefa definitivamente. Qualquer responsável vinculado à família pode realizar
-        esta operação. O arquivo da imagem própria, se houver, também é removido
-        (imagens da biblioteca não são afetadas).
+        esta operação. O arquivo de imagem, se houver, também é removido.
       operationId: deleteTask
       security:
         - bearerAuth: []
@@ -1592,7 +1574,6 @@ components:
         - status
         - createdAt
         - imageUrl
-        - libraryImage
       properties:
         id:
           type: string
@@ -1622,18 +1603,6 @@ components:
           format: date-time
         imageUrl:
           $ref: '#/components/schemas/ImageUrl'
-        libraryImage:
-          type: object
-          nullable: true
-          required:
-            - id
-            - name
-          properties:
-            id:
-              type: string
-              format: uuid
-            name:
-              type: string
 
 
     # ----------------------------------------------------------
@@ -1918,17 +1887,12 @@ components:
         requiredProof:
           type: boolean
           description: Indica se a conclusão da tarefa requer comprovação por foto.
-        libraryImageId:
-          type: string
-          format: uuid
-          description: ID de uma imagem pré-definida da biblioteca.
 
     CreateTaskMultipartRequest:
       type: object
       description: |
         Envio via multipart/form-data. A família vem da URL.
         Campos numéricos e booleanos são enviados como texto.
-        Permite enviar arquivo de imagem ou escolher uma imagem da biblioteca via `libraryImageId`, mas não ambos.
       required:
         - title
         - category
@@ -1956,10 +1920,6 @@ components:
         requiredProof:
           type: boolean
           description: Enviar `true` ou `false`.
-        libraryImageId:
-          type: string
-          format: uuid
-          description: ID de uma imagem pré-definida da biblioteca. Não deve ser enviado junto com `image`.
         image:
           $ref: '#/components/schemas/ImageFile'
 
@@ -1993,21 +1953,16 @@ components:
           description: Indica se requer comprovação por foto.
         status:
           $ref: '#/components/schemas/TaskStatus'
-        libraryImageId:
-          type: string
-          format: uuid
-          nullable: true
-          description: ID da imagem da biblioteca. Pode ser null para desvincular. Não combinar com `removeImage=true`.
         removeImage:
           type: boolean
-          description: Quando true, remove a imagem atual (própria ou da biblioteca). Não pode ser combinado com `libraryImageId` nem com o envio de uma imagem nova.
+          description: Quando true, remove a imagem atual. Não pode ser combinado com o envio de uma imagem nova.
 
     UpdateTaskMultipartRequest:
       type: object
       description: |
         Envio via multipart/form-data. Informe pelo menos um campo ou uma imagem.
         Campos numéricos e booleanos são enviados como texto.
-        Não envie `image` junto com `libraryImageId` ou `removeImage=true`.
+        Não envie `image` junto com `removeImage=true`.
       properties:
         title:
           type: string
@@ -2033,13 +1988,9 @@ components:
           description: Enviar `true` ou `false`.
         status:
           $ref: '#/components/schemas/TaskStatus'
-        libraryImageId:
-          type: string
-          format: uuid
-          description: ID da imagem da biblioteca. Não deve ser enviado junto com `image`.
         removeImage:
           type: boolean
-          description: Enviar `true` para remover a imagem atual. Não enviar junto com `image` ou `libraryImageId`.
+          description: Enviar `true` para remover a imagem atual. Não enviar junto com `image`.
         image:
           $ref: '#/components/schemas/ImageFile'
 

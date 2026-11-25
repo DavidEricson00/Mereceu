@@ -37,7 +37,6 @@ export const createTaskSchema = z.object({
     .min(1, 'Pontos deve ser no mínimo 1.'),
   dueDate: nullableDateFromForm.optional(),
   requiredProof: booleanFromForm.optional(),
-  libraryImageId: z.string().uuid('Imagem da biblioteca inválida.').optional(),
 });
 
 export type CreateTaskInput = z.infer<typeof createTaskSchema>;

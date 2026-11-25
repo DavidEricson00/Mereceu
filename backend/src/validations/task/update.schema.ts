@@ -31,11 +31,6 @@ export const updateTaskSchema = z.object({
   dueDate: nullableDateFromForm.optional(),
   requiredProof: booleanFromForm.optional(),
   status: taskStatusSchema.optional(),
-  libraryImageId: z
-    .string()
-    .uuid('Imagem da biblioteca inválida.')
-    .nullable()
-    .optional(),
   removeImage: booleanFromForm.optional(),
 });
 

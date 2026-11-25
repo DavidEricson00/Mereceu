@@ -169,20 +169,6 @@ async function findStoredImage(taskId: string) {
   return task?.image ?? null;
 }
 
-async function createLibraryImage(name = 'Escovar os dentes') {
-  const file = await prisma.file.create({
-    data: {
-      storageKey: `library/${randomUUID()}.png`,
-      mimeType: 'image/png',
-      size: VALID_PNG_BUFFER.length,
-    },
-  });
-
-  return prisma.libraryImage.create({
-    data: { fileId: file.id, name },
-  });
-}
-
 async function countTaskImages() {
   return (await listS3Objects('tasks/images')).length;
 }
@@ -219,7 +205,6 @@ describe('Task', () => {
         description: null,
         dueDate: null,
         imageUrl: null,
-        libraryImage: null,
       });
     });
 
@@ -426,7 +411,6 @@ describe('Task', () => {
       ['pontos não numéricos', { points: 'abc' }],
       ['data de entrega inválida', { dueDate: 'data-invalida' }],
       ['requiredProof inválido', { requiredProof: 'talvez' }],
-      ['libraryImageId inválido', { libraryImageId: 'nao-e-uuid' }],
     ])('deve rejeitar criação com %s', async (_label, overrides) => {
       const { admin, familyId } = await setupFamily();
 
@@ -456,7 +440,6 @@ describe('Task', () => {
         );
 
         expect(response.status).toBe(201);
-        expect(response.body.data.libraryImage).toBeNull();
         expect(typeof response.body.data.imageUrl).toBe('string');
 
         const { expiresIn, hasSignature } = parsePresignedUrl(
@@ -510,52 +493,6 @@ describe('Task', () => {
 
       expect(response.status).toBe(201);
       expect(response.body.data.requiredProof).toBe(false);
-    });
-
-    it('deve criar tarefa com imagem da biblioteca', async () => {
-      const { admin, familyId } = await setupFamily();
-      const library = await createLibraryImage('Escovar os dentes');
-
-      const response = await createTask(admin.token, familyId, {
-        libraryImageId: library.id,
-      });
-
-      expect(response.status).toBe(201);
-      expect(response.body.data.libraryImage).toEqual({
-        id: library.id,
-        name: 'Escovar os dentes',
-      });
-      expect(typeof response.body.data.imageUrl).toBe('string');
-      expect(parsePresignedUrl(response.body.data.imageUrl).hasSignature).toBe(
-        true,
-      );
-      expect(await findStoredImage(response.body.data.id)).toBeNull();
-    });
-
-    it('deve rejeitar imagem da biblioteca inexistente', async () => {
-      const { admin, familyId } = await setupFamily();
-
-      const response = await createTask(admin.token, familyId, {
-        libraryImageId: randomUUID(),
-      });
-
-      expect(response.status).toBe(400);
-      expect(await countTasks(familyId)).toBe(0);
-    });
-
-    it('deve rejeitar imagem enviada junto com imagem da biblioteca', async () => {
-      const { admin, familyId } = await setupFamily();
-      const library = await createLibraryImage();
-      const before = await countTaskImages();
-
-      const response = await createTaskWithImage(admin.token, familyId).field(
-        'libraryImageId',
-        library.id,
-      );
-
-      expect(response.status).toBe(400);
-      expect(await countTaskImages()).toBe(before);
-      expect(await countTasks(familyId)).toBe(0);
     });
 
     it('deve rejeitar arquivo com formato inválido sem criar a tarefa', async () => {
@@ -715,28 +652,6 @@ describe('Task', () => {
       );
 
       expect(response.body.data.imageUrl).toBeNull();
-      expect(response.body.data.libraryImage).toBeNull();
-    });
-
-    it('deve retornar a imagem da biblioteca quando não há imagem própria', async () => {
-      const { admin, familyId } = await setupFamily();
-      const library = await createLibraryImage('Fazer a lição');
-      const created = await createTask(admin.token, familyId, {
-        libraryImageId: library.id,
-      });
-
-      const response = await getTask(
-        admin.token,
-        familyId,
-        created.body.data.id,
-      );
-
-      expect(response.status).toBe(200);
-      expect(response.body.data.libraryImage).toEqual({
-        id: library.id,
-        name: 'Fazer a lição',
-      });
-      expect(typeof response.body.data.imageUrl).toBe('string');
     });
 
     it('não deve expor dados internos de armazenamento', async () => {
@@ -1052,7 +967,6 @@ describe('Task', () => {
       ['status inválido', { status: 'CONCLUIDA' }],
       ['data de entrega inválida', { dueDate: 'data-invalida' }],
       ['requiredProof inválido', { requiredProof: 'talvez' }],
-      ['libraryImageId inválido', { libraryImageId: 'nao-e-uuid' }],
       ['removeImage inválido', { removeImage: 'talvez' }],
     ])('deve rejeitar atualização com %s', async (_label, body) => {
       const { admin, familyId } = await setupFamily();
@@ -1309,89 +1223,6 @@ describe('Task', () => {
       expect(await checkS3ObjectExists(image!.storageKey)).toBe(true);
     });
 
-    it('deve trocar a imagem própria por uma da biblioteca e apagar a própria', async () => {
-      const { admin, familyId } = await setupFamily();
-      const library = await createLibraryImage('Tomar banho');
-      const created = await createTaskWithImage(admin.token, familyId);
-      const ownImage = await findStoredImage(created.body.data.id);
-
-      const response = await patchTask(
-        admin.token,
-        familyId,
-        created.body.data.id,
-        { libraryImageId: library.id },
-      );
-
-      expect(response.status).toBe(200);
-      expect(response.body.data.libraryImage).toEqual({
-        id: library.id,
-        name: 'Tomar banho',
-      });
-      expect(typeof response.body.data.imageUrl).toBe('string');
-      expect(await findStoredImage(created.body.data.id)).toBeNull();
-      expect(await checkS3ObjectExists(ownImage!.storageKey)).toBe(false);
-    });
-
-    it('deve trocar a imagem da biblioteca por uma imagem própria', async () => {
-      const { admin, familyId } = await setupFamily();
-      const library = await createLibraryImage();
-      const created = await createTask(admin.token, familyId, {
-        libraryImageId: library.id,
-      });
-
-      const response = await patchTaskWithImage(
-        admin.token,
-        familyId,
-        created.body.data.id,
-      );
-
-      expect(response.status).toBe(200);
-      expect(response.body.data.libraryImage).toBeNull();
-      expect(typeof response.body.data.imageUrl).toBe('string');
-      expect(await findStoredImage(created.body.data.id)).not.toBeNull();
-      expect(
-        await prisma.libraryImage.findUnique({ where: { id: library.id } }),
-      ).not.toBeNull();
-    });
-
-    it('deve remover o vínculo com a imagem da biblioteca usando null', async () => {
-      const { admin, familyId } = await setupFamily();
-      const library = await createLibraryImage();
-      const created = await createTask(admin.token, familyId, {
-        libraryImageId: library.id,
-      });
-
-      const response = await patchTask(
-        admin.token,
-        familyId,
-        created.body.data.id,
-        { libraryImageId: null },
-      );
-
-      expect(response.status).toBe(200);
-      expect(response.body.data.libraryImage).toBeNull();
-      expect(response.body.data.imageUrl).toBeNull();
-    });
-
-    it('deve rejeitar imagem da biblioteca inexistente e manter a imagem atual', async () => {
-      const { admin, familyId } = await setupFamily();
-      const created = await createTaskWithImage(admin.token, familyId);
-      const image = await findStoredImage(created.body.data.id);
-
-      const response = await patchTask(
-        admin.token,
-        familyId,
-        created.body.data.id,
-        { libraryImageId: randomUUID() },
-      );
-
-      expect(response.status).toBe(400);
-      expect((await findStoredImage(created.body.data.id))!.storageKey).toBe(
-        image!.storageKey,
-      );
-      expect(await checkS3ObjectExists(image!.storageKey)).toBe(true);
-    });
-
     it('deve remover a imagem própria com removeImage=true', async () => {
       const { admin, familyId } = await setupFamily();
       const created = await createTaskWithImage(admin.token, familyId);
@@ -1406,7 +1237,6 @@ describe('Task', () => {
 
       expect(response.status).toBe(200);
       expect(response.body.data.imageUrl).toBeNull();
-      expect(response.body.data.libraryImage).toBeNull();
       expect(await findStoredImage(created.body.data.id)).toBeNull();
       expect(await checkS3ObjectExists(image!.storageKey)).toBe(false);
       expect(
@@ -1428,31 +1258,6 @@ describe('Task', () => {
       expect(response.status).toBe(200);
       expect(response.body.data.imageUrl).toBeNull();
       expect(await checkS3ObjectExists(image!.storageKey)).toBe(false);
-    });
-
-    it('deve remover o vínculo com a biblioteca com removeImage=true sem apagar a imagem da biblioteca', async () => {
-      const { admin, familyId } = await setupFamily();
-      const library = await createLibraryImage();
-      const created = await createTask(admin.token, familyId, {
-        libraryImageId: library.id,
-      });
-
-      const response = await patchTask(
-        admin.token,
-        familyId,
-        created.body.data.id,
-        { removeImage: true },
-      );
-
-      expect(response.status).toBe(200);
-      expect(response.body.data.libraryImage).toBeNull();
-      expect(response.body.data.imageUrl).toBeNull();
-      expect(
-        await prisma.libraryImage.findUnique({ where: { id: library.id } }),
-      ).not.toBeNull();
-      expect(
-        await prisma.file.findUnique({ where: { id: library.fileId } }),
-      ).not.toBeNull();
     });
 
     it('deve aceitar removeImage=true em tarefa sem imagem', async () => {
@@ -1498,47 +1303,6 @@ describe('Task', () => {
         familyId,
         created.body.data.id,
       ).field('removeImage', 'true');
-
-      expect(response.status).toBe(400);
-      expect(await countTaskImages()).toBe(before);
-      expect((await findStoredImage(created.body.data.id))!.storageKey).toBe(
-        image!.storageKey,
-      );
-      expect(await checkS3ObjectExists(image!.storageKey)).toBe(true);
-    });
-
-    it('deve rejeitar removeImage=true junto com libraryImageId e manter a imagem atual', async () => {
-      const { admin, familyId } = await setupFamily();
-      const library = await createLibraryImage();
-      const created = await createTaskWithImage(admin.token, familyId);
-      const image = await findStoredImage(created.body.data.id);
-
-      const response = await patchTask(
-        admin.token,
-        familyId,
-        created.body.data.id,
-        { removeImage: true, libraryImageId: library.id },
-      );
-
-      expect(response.status).toBe(400);
-      expect((await findStoredImage(created.body.data.id))!.storageKey).toBe(
-        image!.storageKey,
-      );
-      expect(await checkS3ObjectExists(image!.storageKey)).toBe(true);
-    });
-
-    it('deve rejeitar imagem enviada junto com imagem da biblioteca e manter a imagem atual', async () => {
-      const { admin, familyId } = await setupFamily();
-      const library = await createLibraryImage();
-      const created = await createTaskWithImage(admin.token, familyId);
-      const image = await findStoredImage(created.body.data.id);
-      const before = await countTaskImages();
-
-      const response = await patchTaskWithImage(
-        admin.token,
-        familyId,
-        created.body.data.id,
-      ).field('libraryImageId', library.id);
 
       expect(response.status).toBe(400);
       expect(await countTaskImages()).toBe(before);
@@ -1725,28 +1489,6 @@ describe('Task', () => {
       expect(
         await prisma.file.findUnique({ where: { id: image!.id } }),
       ).toBeNull();
-    });
-
-    it('não deve apagar a imagem da biblioteca ao excluir a tarefa', async () => {
-      const { admin, familyId } = await setupFamily();
-      const library = await createLibraryImage();
-      const created = await createTask(admin.token, familyId, {
-        libraryImageId: library.id,
-      });
-
-      const response = await deleteTask(
-        admin.token,
-        familyId,
-        created.body.data.id,
-      );
-
-      expect(response.status).toBe(200);
-      expect(
-        await prisma.libraryImage.findUnique({ where: { id: library.id } }),
-      ).not.toBeNull();
-      expect(
-        await prisma.file.findUnique({ where: { id: library.fileId } }),
-      ).not.toBeNull();
     });
 
     it('deve retornar 404 ao excluir a mesma tarefa duas vezes', async () => {
