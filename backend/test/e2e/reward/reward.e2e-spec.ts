@@ -780,10 +780,7 @@ describe('Reward', () => {
 
     it('deve retornar 404 para criança de fora da família', async () => {
       const { admin, familyId } = await setupFamily();
-      const outsiderChild = await createAndLoginChild(
-        app,
-        unique('c-out'),
-      );
+      const outsiderChild = await createAndLoginChild(app, unique('c-out'));
       const created = await createReward(admin.token, familyId);
 
       const response = await getReward(

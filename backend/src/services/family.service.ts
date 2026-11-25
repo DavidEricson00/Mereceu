@@ -56,7 +56,6 @@ import {
 import type { UpdateRoleInput } from '@/validations/family/update-role.schema.js';
 import type { UpdateFamilyInput } from '@/validations/family/update.schema.ts';
 
-
 type Actor = {
   id: string;
   role: AuthRole;
