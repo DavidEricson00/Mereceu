@@ -8,15 +8,19 @@ import { protect } from '@middlewares/protect.middleware.js';
 import { upload } from '@middlewares/upload.middleware.js';
 import { validate } from '@middlewares/validate.middleware.js';
 import { createTaskSchema } from '@validations/task/create.schema.js';
-import { taskIdParamsSchema } from '@validations/task/task-params.schema.js';
+import {
+  taskFamilyParamsSchema,
+  taskParamsSchema,
+} from '@validations/task/task-params.schema.js';
 import { updateTaskSchema } from '@validations/task/update.schema.js';
 import { Router } from 'express';
 
-const router = Router();
+const router = Router({ mergeParams: true });
 
 router.post(
   '/',
   ...protect('RESPONSIBLE'),
+  validate(taskFamilyParamsSchema, 'params'),
   upload.single('image'),
   validate(createTaskSchema, 'body'),
   create,
@@ -25,14 +29,14 @@ router.post(
 router.get(
   '/:taskId',
   ...protect('RESPONSIBLE', 'CHILD'),
-  validate(taskIdParamsSchema, 'params'),
+  validate(taskParamsSchema, 'params'),
   findById,
 );
 
 router.patch(
   '/:taskId',
   ...protect('RESPONSIBLE'),
-  validate(taskIdParamsSchema, 'params'),
+  validate(taskParamsSchema, 'params'),
   upload.single('image'),
   validate(updateTaskSchema, 'body'),
   update,
@@ -41,7 +45,7 @@ router.patch(
 router.delete(
   '/:taskId',
   ...protect('RESPONSIBLE'),
-  validate(taskIdParamsSchema, 'params'),
+  validate(taskParamsSchema, 'params'),
   remove,
 );
 

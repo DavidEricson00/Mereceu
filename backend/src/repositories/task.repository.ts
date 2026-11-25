@@ -3,15 +3,8 @@ import prisma from '@config/prisma.js';
 import type { TaskCategory, TaskStatus } from '@/generated/prisma/enums.js';
 import {
   photoSelect,
-  type StoredFile,
   type StoredPhoto,
 } from '@/repositories/file.repository.js';
-
-export type TaskLibraryImage = {
-  id: string;
-  name: string;
-  file: StoredFile;
-};
 
 export type Task = {
   id: string;
@@ -25,7 +18,6 @@ export type Task = {
   status: TaskStatus;
   createdAt: Date;
   image: StoredPhoto;
-  libraryImage: TaskLibraryImage | null;
 };
 
 export type CreateTaskData = {
@@ -37,7 +29,6 @@ export type CreateTaskData = {
   dueDate?: Date | null;
   requiredProof?: boolean;
   imageFileId?: string;
-  libraryImageId?: string;
 };
 
 export type UpdateTaskData = {
@@ -49,7 +40,6 @@ export type UpdateTaskData = {
   requiredProof?: boolean;
   status?: TaskStatus;
   imageFileId?: string | null;
-  libraryImageId?: string | null;
 };
 
 const taskSelect = {
@@ -64,18 +54,14 @@ const taskSelect = {
   status: true,
   createdAt: true,
   image: photoSelect,
-  libraryImage: {
-    select: {
-      id: true,
-      name: true,
-      file: photoSelect,
-    },
-  },
 } as const;
 
-export async function findById(id: string): Promise<Task | null> {
-  return prisma.task.findUnique({
-    where: { id },
+export async function findByIdInFamily(
+  familyId: string,
+  taskId: string,
+): Promise<Task | null> {
+  return prisma.task.findFirst({
+    where: { id: taskId, familyId },
     select: taskSelect,
   });
 }
@@ -87,16 +73,31 @@ export async function create(data: CreateTaskData): Promise<Task> {
   });
 }
 
-export async function update(id: string, data: UpdateTaskData): Promise<Task> {
+export async function update(
+  familyId: string,
+  taskId: string,
+  data: UpdateTaskData,
+): Promise<Task> {
   return prisma.task.update({
-    where: { id },
+    where: { id: taskId, familyId },
     data,
     select: taskSelect,
   });
 }
 
-export async function remove(id: string): Promise<void> {
+export async function remove(familyId: string, taskId: string): Promise<void> {
   await prisma.task.delete({
-    where: { id },
+    where: { id: taskId, familyId },
   });
+}
+
+export async function findImagesByFamilyId(
+  familyId: string,
+): Promise<NonNullable<StoredPhoto>[]> {
+  const tasks = await prisma.task.findMany({
+    where: { familyId, imageFileId: { not: null } },
+    select: { image: photoSelect },
+  });
+
+  return tasks.flatMap(({ image }) => (image ? [image] : []));
 }

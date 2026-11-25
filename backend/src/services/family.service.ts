@@ -24,7 +24,7 @@ import {
   requireFamilyMember,
   requireFamilyResponsible,
 } from './familyAccess.service.js';
-import { withPhotoUrl } from './file.service.js';
+import { discardFile, withImageUrl, withPhotoUrl } from './file.service.js';
 
 import { AUTH_ROLES, type AuthRole } from '@/constants/auth.js';
 import { ERROR_CODES } from '@/constants/error-codes.js';
@@ -36,6 +36,8 @@ import {
   findPublicByUsername,
 } from '@/repositories/child.repository.js';
 import type { StoredPhoto } from '@/repositories/file.repository.js';
+import { findImagesByFamilyId as findRewardImagesByFamilyId } from '@/repositories/reward.repository.js';
+import { findImagesByFamilyId as findTaskImagesByFamilyId } from '@/repositories/task.repository.js';
 import { generateInviteCode } from '@/utils/familyCode.js';
 import type { AddChildFamilyInput } from '@/validations/family/add-child.schema.js';
 import type { CreateFamilyInput } from '@/validations/family/create.schema.js';
@@ -52,7 +54,7 @@ import {
   familySummarySchema,
 } from '@/validations/family/response.schema.js';
 import type { UpdateRoleInput } from '@/validations/family/update-role.schema.js';
-import type { UpdateFamilyInput } from '@/validations/family/update.schema.js';
+import type { UpdateFamilyInput } from '@/validations/family/update.schema.ts';
 
 type Actor = {
   id: string;
@@ -170,6 +172,16 @@ async function withMemberPhotoUrls<
   return { ...family, children, responsibles };
 }
 
+async function withRewardImageUrls<
+  F extends { rewards: { image: StoredPhoto }[] },
+>(family: F) {
+  const rewards = await Promise.all(
+    family.rewards.map((reward) => withImageUrl(reward)),
+  );
+
+  return { ...family, rewards };
+}
+
 export async function createFamily(data: CreateFamilyInput, actor: Actor) {
   const inviteCode = await generateUniqueInviteCode();
 
@@ -217,7 +229,7 @@ export async function getUserFamilies(actor: Actor) {
 }
 
 export async function getFamilyById(actor: Actor, data: FamilyIdParams) {
-  const family = await findDetailsById(data.familyId);
+  const family = await findDetailsById(data.familyId, actor.role);
 
   if (!family) {
     throw new AppError(
@@ -229,7 +241,9 @@ export async function getFamilyById(actor: Actor, data: FamilyIdParams) {
 
   await requireFamilyMember(family.id, actor.id, actor.role);
 
-  const familyWithPhotos = await withMemberPhotoUrls(family);
+  const familyWithPhotos = await withRewardImageUrls(
+    await withMemberPhotoUrls(family),
+  );
 
   if (actor.role === AUTH_ROLES.CHILD) {
     const { inviteCode, ...familyWithoutCode } = familyWithPhotos;
@@ -296,7 +310,16 @@ export async function deleteFamily(familyId: string, actor: Actor) {
 
   await requireFamilyAdmin(family.id, actor.id);
 
+  const [rewardImages, taskImages] = await Promise.all([
+    findRewardImagesByFamilyId(family.id),
+    findTaskImagesByFamilyId(family.id),
+  ]);
+
   await remove(familyId);
+
+  await Promise.all(
+    [...rewardImages, ...taskImages].map((image) => discardFile(image)),
+  );
 }
 
 export async function regenerateFamilyInviteCode(

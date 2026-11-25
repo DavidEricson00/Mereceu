@@ -1,6 +1,6 @@
 import {
   create,
-  findById,
+  findByIdInFamily,
   remove,
   update,
   type CreateTaskData,
@@ -23,11 +23,18 @@ import {
   saveFile,
 } from '@/services/file.service.js';
 import { removeUndefined } from '@/utils/remove-undefined.js';
+import { taskPublicSchema } from '@/validations/task/response.schema.js';
 
 type Actor = { id: string; role: AuthRole };
 
-async function findTaskOrFail(id: string): Promise<Task> {
-  const task = await findById(id);
+type CreateTaskPayload = Omit<CreateTaskData, 'familyId' | 'imageFileId'>;
+
+type UpdateTaskPayload = Omit<UpdateTaskData, 'imageFileId'> & {
+  removeImage?: boolean;
+};
+
+async function findTaskOrFail(familyId: string, taskId: string): Promise<Task> {
+  const task = await findByIdInFamily(familyId, taskId);
 
   if (!task) {
     throw new AppError(
@@ -40,40 +47,30 @@ async function findTaskOrFail(id: string): Promise<Task> {
   return task;
 }
 
-async function withImageUrls(task: Task) {
-  const { image, libraryImage, ...rest } = task;
+async function toTaskResponse(task: Task) {
+  const { image, ...rest } = task;
 
-  return {
+  return taskPublicSchema.parse({
     ...rest,
-    imageUrl: await resolvePhotoUrl(image ?? libraryImage?.file ?? null),
-    libraryImage: libraryImage
-      ? { id: libraryImage.id, name: libraryImage.name }
-      : null,
-  };
+    imageUrl: await resolvePhotoUrl(image ?? null),
+  });
 }
 
-export async function getTaskById(actor: Actor, id: string) {
-  const task = await findTaskOrFail(id);
+export async function getTask(familyId: string, taskId: string, actor: Actor) {
+  await requireFamilyMember(familyId, actor.id, actor.role);
 
-  await requireFamilyMember(task.familyId, actor.id, actor.role);
+  const task = await findTaskOrFail(familyId, taskId);
 
-  return withImageUrls(task);
+  return toTaskResponse(task);
 }
 
 export async function createTask(
+  familyId: string,
   responsibleId: string,
-  data: Omit<CreateTaskData, 'imageFileId'>,
+  data: CreateTaskPayload,
   file?: Express.Multer.File,
 ) {
-  await requireFamilyResponsible(data.familyId, responsibleId);
-
-  if (file && data.libraryImageId) {
-    throw new AppError(
-      HTTP_STATUS.BAD_REQUEST,
-      ERROR_CODES.INVALID_INPUT,
-      'Envie uma imagem ou escolha uma da biblioteca, não ambas.',
-    );
-  }
+  await requireFamilyResponsible(familyId, responsibleId);
 
   const newImage = file
     ? await saveFile(file, STORAGE_FOLDERS.TASK_IMAGES)
@@ -83,59 +80,9 @@ export async function createTask(
 
   try {
     createdTask = await create({
-      ...removeUndefined(data),
+      ...data,
+      familyId,
       ...(newImage ? { imageFileId: newImage.id } : {}),
-    } as CreateTaskData);
-  } catch (error) {
-    if (newImage) {
-      await discardFile(newImage);
-    }
-
-    throw error;
-  }
-
-  return withImageUrls(createdTask);
-}
-
-export async function updateTask(
-  responsibleId: string,
-  id: string,
-  data: Omit<UpdateTaskData, 'imageFileId'>,
-  file?: Express.Multer.File,
-) {
-  const currentTask = await findTaskOrFail(id);
-
-  await requireFamilyResponsible(currentTask.familyId, responsibleId);
-
-  if (Object.keys(data).length === 0 && !file) {
-    throw new AppError(
-      HTTP_STATUS.BAD_REQUEST,
-      ERROR_CODES.INVALID_INPUT,
-      'Informe pelo menos um campo ou uma imagem para atualizar.',
-    );
-  }
-
-  if (file && data.libraryImageId) {
-    throw new AppError(
-      HTTP_STATUS.BAD_REQUEST,
-      ERROR_CODES.INVALID_INPUT,
-      'Envie uma imagem ou escolha uma da biblioteca, não ambas.',
-    );
-  }
-
-  const newImage = file
-    ? await saveFile(file, STORAGE_FOLDERS.TASK_IMAGES)
-    : undefined;
-
-  const switchesToLibrary = !newImage && Boolean(data.libraryImageId);
-
-  let updatedTask: Task;
-
-  try {
-    updatedTask = await update(id, {
-      ...removeUndefined(data),
-      ...(newImage ? { imageFileId: newImage.id, libraryImageId: null } : {}),
-      ...(switchesToLibrary ? { imageFileId: null } : {}),
     });
   } catch (error) {
     if (newImage) {
@@ -145,19 +92,84 @@ export async function updateTask(
     throw error;
   }
 
-  if ((newImage || switchesToLibrary) && currentTask.image) {
+  return toTaskResponse(createdTask);
+}
+
+export async function updateTask(
+  familyId: string,
+  taskId: string,
+  responsibleId: string,
+  data: UpdateTaskPayload,
+  file?: Express.Multer.File,
+) {
+  await requireFamilyResponsible(familyId, responsibleId);
+
+  const currentTask = await findTaskOrFail(familyId, taskId);
+
+  const { removeImage, ...fields } = data;
+
+  const hasFields = Object.values(fields).some((value) => value !== undefined);
+
+  if (!hasFields && removeImage === undefined && !file) {
+    throw new AppError(
+      HTTP_STATUS.BAD_REQUEST,
+      ERROR_CODES.INVALID_INPUT,
+      'Informe pelo menos um campo ou uma imagem para atualizar.',
+    );
+  }
+
+  if (file && removeImage === true) {
+    throw new AppError(
+      HTTP_STATUS.BAD_REQUEST,
+      ERROR_CODES.INVALID_INPUT,
+      'Não é possível enviar uma imagem e removê-la na mesma requisição.',
+    );
+  }
+
+  const newImage = file
+    ? await saveFile(file, STORAGE_FOLDERS.TASK_IMAGES)
+    : undefined;
+
+  const imageChange = newImage
+    ? { imageFileId: newImage.id }
+    : removeImage === true
+      ? { imageFileId: null }
+      : {};
+
+  let updatedTask: Task;
+
+  try {
+    updatedTask = await update(familyId, taskId, {
+      ...removeUndefined(fields),
+      ...imageChange,
+    });
+  } catch (error) {
+    if (newImage) {
+      await discardFile(newImage);
+    }
+
+    throw error;
+  }
+
+  const imageWasChanged = newImage !== undefined || removeImage === true;
+
+  if (imageWasChanged && currentTask.image) {
     await discardFile(currentTask.image);
   }
 
-  return withImageUrls(updatedTask);
+  return toTaskResponse(updatedTask);
 }
 
-export async function deleteTask(responsibleId: string, id: string) {
-  const currentTask = await findTaskOrFail(id);
+export async function deleteTask(
+  familyId: string,
+  taskId: string,
+  responsibleId: string,
+) {
+  await requireFamilyResponsible(familyId, responsibleId);
 
-  await requireFamilyResponsible(currentTask.familyId, responsibleId);
+  const currentTask = await findTaskOrFail(familyId, taskId);
 
-  await remove(id);
+  await remove(familyId, taskId);
 
   if (currentTask.image) {
     await discardFile(currentTask.image);

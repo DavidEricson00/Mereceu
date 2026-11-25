@@ -1,6 +1,6 @@
 import prisma from '@config/prisma.js';
 
-import type { AuthRole } from '@/constants/auth.js';
+import { AUTH_ROLES, type AuthRole } from '@/constants/auth.js';
 import { FamilyRole } from '@/generated/prisma/client.js';
 import {
   photoSelect,
@@ -85,7 +85,7 @@ export type FamilyDetails = {
     costPoints: number;
     redemptionLimit: number | null;
     redeemedQuantity: number;
-    imageUrl: string | null;
+    image: StoredPhoto;
     active: boolean;
     createdAt: Date;
   }[];
@@ -126,6 +126,8 @@ const administratorFamilySelect = {
   createdAt: true,
 } as const;
 
+// As recompensas ficam fora deste select de propósito: o filtro de
+// visibilidade depende de quem consulta e é montado em buildFamilyDetailsSelect.
 const familyDetailsSelect = {
   ...familySelect,
 
@@ -175,21 +177,32 @@ const familyDetailsSelect = {
       createdAt: true,
     },
   },
-
-  rewards: {
-    select: {
-      id: true,
-      name: true,
-      description: true,
-      type: true,
-      costPoints: true,
-      redemptionLimit: true,
-      redeemedQuantity: true,
-      active: true,
-      createdAt: true,
-    },
-  },
 } as const;
+
+const rewardDetailsSelect = {
+  id: true,
+  name: true,
+  description: true,
+  type: true,
+  costPoints: true,
+  redemptionLimit: true,
+  redeemedQuantity: true,
+  active: true,
+  createdAt: true,
+  image: photoSelect,
+} as const;
+
+// Criança só enxerga recompensa ativa; responsável enxerga todas.
+// O filtro é aplicado na query, não depois, no service.
+function buildFamilyDetailsSelect(userRole: AuthRole) {
+  return {
+    ...familyDetailsSelect,
+    rewards: {
+      where: userRole === AUTH_ROLES.CHILD ? { active: true } : {},
+      select: rewardDetailsSelect,
+    },
+  } as const;
+}
 
 export async function create(data: CreateFamilyData): Promise<FamilyData> {
   return prisma.family.create({
@@ -215,23 +228,12 @@ export async function findAllByUserId(
 
 export async function findDetailsById(
   familyId: string,
+  userRole: AuthRole,
 ): Promise<FamilyDetails | null> {
-  const family = await prisma.family.findUnique({
+  return prisma.family.findUnique({
     where: { id: familyId },
-    select: familyDetailsSelect,
+    select: buildFamilyDetailsSelect(userRole),
   });
-
-  if (!family) {
-    return null;
-  }
-
-  return {
-    ...family,
-    rewards: family.rewards.map((reward) => ({
-      ...reward,
-      imageUrl: null,
-    })),
-  };
 }
 
 export async function findById(familyId: string): Promise<FamilyData | null> {

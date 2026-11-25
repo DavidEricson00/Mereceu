@@ -14,6 +14,8 @@ import {
 } from '@controllers/family.controller.js';
 import { protect } from '@middlewares/protect.middleware.js';
 import { validate } from '@middlewares/validate.middleware.js';
+import rewardRoute from '@routes/reward.route.js';
+import taskRoute from '@routes/task.route.js';
 import { addChildFamilySchema } from '@validations/family/add-child.schema.js';
 import { createFamilySchema } from '@validations/family/create.schema.js';
 import { familyChildParamsSchema } from '@validations/family/family-child-params.schema.js';
@@ -26,16 +28,12 @@ import { Router } from 'express';
 
 const router = Router();
 
-// Entrada na família
-
 router.post(
   '/join',
   ...protect('RESPONSIBLE', 'CHILD'),
   validate(joinFamilySchema, 'body'),
   join,
 );
-
-// Criação e consulta
 
 router.post(
   '/',
@@ -53,8 +51,6 @@ router.get(
   findById,
 );
 
-// Atualização e exclusão da família
-
 router.patch(
   '/:familyId',
   ...protect('RESPONSIBLE'),
@@ -70,8 +66,6 @@ router.delete(
   remove,
 );
 
-// Código de convite
-
 router.post(
   '/:familyId/invite-code/regenerate',
   ...protect('RESPONSIBLE'),
@@ -79,16 +73,12 @@ router.post(
   regenerateInviteCode,
 );
 
-// Entrada e saída da família
-
 router.delete(
   '/:familyId/membership',
   ...protect('RESPONSIBLE', 'CHILD'),
   validate(familyIdParamsSchema, 'params'),
   leave,
 );
-
-// Gerenciamento de responsáveis
 
 router.patch(
   '/:familyId/responsibles/:responsibleId/role',
@@ -105,8 +95,6 @@ router.delete(
   removeResponsible,
 );
 
-// Gerenciamento de crianças
-
 router.post(
   '/:familyId/children',
   ...protect('RESPONSIBLE'),
@@ -121,5 +109,8 @@ router.delete(
   validate(familyChildParamsSchema, 'params'),
   removeChild,
 );
+
+router.use('/:familyId/rewards', rewardRoute);
+router.use('/:familyId/tasks', taskRoute);
 
 export default router;

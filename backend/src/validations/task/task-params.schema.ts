@@ -1,7 +1,11 @@
 import { z } from 'zod';
 
-export const taskIdParamsSchema = z.object({
-  taskId: z.string().uuid('ID da tarefa inválido.'),
+export const taskFamilyParamsSchema = z.object({
+  familyId: z.uuid('familyId deve ser um UUID válido.'),
 });
 
-export type TaskIdParams = z.infer<typeof taskIdParamsSchema>;
+export const taskParamsSchema = taskFamilyParamsSchema.extend({
+  taskId: z.uuid('taskId deve ser um UUID válido.'),
+});
+
+export type TaskParams = z.infer<typeof taskParamsSchema>;
