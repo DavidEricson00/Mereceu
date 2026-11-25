@@ -1,6 +1,7 @@
 import {
   create,
   findById,
+  libraryImageExists,
   remove,
   update,
   type CreateTaskData,
@@ -23,8 +24,13 @@ import {
   saveFile,
 } from '@/services/file.service.js';
 import { removeUndefined } from '@/utils/remove-undefined.js';
+import { taskPublicSchema } from '@/validations/task/response.schema.js';
 
 type Actor = { id: string; role: AuthRole };
+
+type UpdateTaskPayload = Omit<UpdateTaskData, 'imageFileId'> & {
+  removeImage?: boolean;
+};
 
 async function findTaskOrFail(id: string): Promise<Task> {
   const task = await findById(id);
@@ -40,16 +46,26 @@ async function findTaskOrFail(id: string): Promise<Task> {
   return task;
 }
 
+async function requireLibraryImage(id: string) {
+  if (!(await libraryImageExists(id))) {
+    throw new AppError(
+      HTTP_STATUS.BAD_REQUEST,
+      ERROR_CODES.INVALID_INPUT,
+      'Imagem da biblioteca não encontrada.',
+    );
+  }
+}
+
 async function withImageUrls(task: Task) {
   const { image, libraryImage, ...rest } = task;
 
-  return {
+  return taskPublicSchema.parse({
     ...rest,
     imageUrl: await resolvePhotoUrl(image ?? libraryImage?.file ?? null),
     libraryImage: libraryImage
       ? { id: libraryImage.id, name: libraryImage.name }
       : null,
-  };
+  });
 }
 
 export async function getTaskById(actor: Actor, id: string) {
@@ -75,6 +91,10 @@ export async function createTask(
     );
   }
 
+  if (data.libraryImageId) {
+    await requireLibraryImage(data.libraryImageId);
+  }
+
   const newImage = file
     ? await saveFile(file, STORAGE_FOLDERS.TASK_IMAGES)
     : undefined;
@@ -83,9 +103,9 @@ export async function createTask(
 
   try {
     createdTask = await create({
-      ...removeUndefined(data),
+      ...data,
       ...(newImage ? { imageFileId: newImage.id } : {}),
-    } as CreateTaskData);
+    });
   } catch (error) {
     if (newImage) {
       await discardFile(newImage);
@@ -100,14 +120,18 @@ export async function createTask(
 export async function updateTask(
   responsibleId: string,
   id: string,
-  data: Omit<UpdateTaskData, 'imageFileId'>,
+  data: UpdateTaskPayload,
   file?: Express.Multer.File,
 ) {
   const currentTask = await findTaskOrFail(id);
 
   await requireFamilyResponsible(currentTask.familyId, responsibleId);
 
-  if (Object.keys(data).length === 0 && !file) {
+  const { removeImage, ...fields } = data;
+
+  const hasFields = Object.values(fields).some((value) => value !== undefined);
+
+  if (!hasFields && removeImage === undefined && !file) {
     throw new AppError(
       HTTP_STATUS.BAD_REQUEST,
       ERROR_CODES.INVALID_INPUT,
@@ -115,7 +139,7 @@ export async function updateTask(
     );
   }
 
-  if (file && data.libraryImageId) {
+  if (file && fields.libraryImageId) {
     throw new AppError(
       HTTP_STATUS.BAD_REQUEST,
       ERROR_CODES.INVALID_INPUT,
@@ -123,19 +147,38 @@ export async function updateTask(
     );
   }
 
+  if (removeImage === true && (file || fields.libraryImageId)) {
+    throw new AppError(
+      HTTP_STATUS.BAD_REQUEST,
+      ERROR_CODES.INVALID_INPUT,
+      'Não é possível enviar ou escolher uma imagem e removê-la na mesma requisição.',
+    );
+  }
+
+  if (fields.libraryImageId) {
+    await requireLibraryImage(fields.libraryImageId);
+  }
+
   const newImage = file
     ? await saveFile(file, STORAGE_FOLDERS.TASK_IMAGES)
     : undefined;
 
-  const switchesToLibrary = !newImage && Boolean(data.libraryImageId);
+  const switchesToLibrary = !newImage && Boolean(fields.libraryImageId);
+
+  const imageChange = newImage
+    ? { imageFileId: newImage.id, libraryImageId: null }
+    : switchesToLibrary
+      ? { imageFileId: null }
+      : removeImage === true
+        ? { imageFileId: null, libraryImageId: null }
+        : {};
 
   let updatedTask: Task;
 
   try {
     updatedTask = await update(id, {
-      ...removeUndefined(data),
-      ...(newImage ? { imageFileId: newImage.id, libraryImageId: null } : {}),
-      ...(switchesToLibrary ? { imageFileId: null } : {}),
+      ...removeUndefined(fields),
+      ...imageChange,
     });
   } catch (error) {
     if (newImage) {
@@ -145,7 +188,10 @@ export async function updateTask(
     throw error;
   }
 
-  if ((newImage || switchesToLibrary) && currentTask.image) {
+  const imageWasChanged =
+    newImage !== undefined || switchesToLibrary || removeImage === true;
+
+  if (imageWasChanged && currentTask.image) {
     await discardFile(currentTask.image);
   }
 
