@@ -63,8 +63,10 @@ export async function createReward(
     ? await saveFile(file, STORAGE_FOLDERS.REWARD_IMAGES)
     : undefined;
 
+  let reward: RewardData;
+
   try {
-    const reward = await create({
+    reward = await create({
       familyId,
       name: data.name,
       type: data.type,
@@ -78,8 +80,6 @@ export async function createReward(
         : {}),
       ...(image ? { imageFileId: image.id } : {}),
     });
-
-    return await toRewardResponse(reward);
   } catch (error) {
     if (image) {
       await discardFile(image);
@@ -87,6 +87,8 @@ export async function createReward(
 
     throw error;
   }
+
+  return toRewardResponse(reward);
 }
 
 export async function getReward(
