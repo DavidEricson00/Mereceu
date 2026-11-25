@@ -33,22 +33,8 @@ model File {
   taskImage        Task?
   rewardImage      Reward?
   taskProof        TaskCompletion?
-  libraryImage     LibraryImage?
 
   @@map("file")
-}
-
-model LibraryImage {
-  id        String   @id @default(uuid()) @db.Uuid
-  fileId    String   @unique @db.Uuid
-  name      String
-  createdAt DateTime @default(now())
-
-  file    File     @relation(fields: [fileId], references: [id], onDelete: Cascade)
-  tasks   Task[]
-  rewards Reward[]
-
-  @@map("library_image")
 }
 
 model Responsible {
@@ -112,7 +98,6 @@ model Task {
   id            String        @id @default(uuid()) @db.Uuid
   familyId      String        @db.Uuid
   imageFileId   String?       @unique @db.Uuid
-  libraryImageId String?      @db.Uuid
   title         String
   description   String?
   category      TaskCategory
@@ -122,10 +107,9 @@ model Task {
   status        TaskStatus    @default(PENDENTE)
   createdAt     DateTime      @default(now())
 
-  family       Family        @relation(fields: [familyId], references: [id], onDelete: Cascade)
-  image        File?         @relation(fields: [imageFileId], references: [id], onDelete: SetNull)
-  libraryImage LibraryImage? @relation(fields: [libraryImageId], references: [id], onDelete: SetNull)
-  completions  TaskCompletion[]
+  family      Family           @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  image       File?             @relation(fields: [imageFileId], references: [id], onDelete: SetNull)
+  completions TaskCompletion[]
 
   @@map("task")
 }
@@ -152,7 +136,6 @@ model Reward {
   id               String             @id @default(uuid()) @db.Uuid
   familyId         String             @db.Uuid
   imageFileId      String?            @unique @db.Uuid
-  libraryImageId   String?            @db.Uuid
   name             String
   description      String?
   type             RewardType
@@ -162,10 +145,9 @@ model Reward {
   active           Boolean            @default(true)
   createdAt        DateTime           @default(now())
 
-  family       Family         @relation(fields: [familyId], references: [id], onDelete: Cascade)
-  image        File?          @relation(fields: [imageFileId], references: [id], onDelete: SetNull)
-  libraryImage LibraryImage?  @relation(fields: [libraryImageId], references: [id], onDelete: SetNull)
-  redemptions  RewardRedemption[]
+  family      Family              @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  image       File?                @relation(fields: [imageFileId], references: [id], onDelete: SetNull)
+  redemptions RewardRedemption[]
 
   @@map("reward")
 }
