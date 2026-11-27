@@ -27,11 +27,7 @@ export async function request(req: Request, res: Response, next: NextFunction) {
       req.params,
     );
 
-    const redemption = await requestRedemption(
-      familyId,
-      rewardId,
-      req.user.id,
-    );
+    const redemption = await requestRedemption(familyId, rewardId, req.user.id);
 
     return res
       .status(HTTP_STATUS.CREATED)

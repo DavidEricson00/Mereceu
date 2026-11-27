@@ -384,9 +384,7 @@ describe('Reward redemption', () => {
         requestRedemption(s.child.token, s.familyId, s.rewardId),
       ]);
 
-      expect(results.map((result) => result.status).sort()).toEqual([
-        201, 409,
-      ]);
+      expect(results.map((result) => result.status).sort()).toEqual([201, 409]);
       expect(await getPoints(s.familyId, s.childId)).toBe(0);
       expect(await getRedeemedQuantity(s.rewardId)).toBe(1);
       expect(await countRedemptionsOfChild(s.childId)).toBe(1);
@@ -401,9 +399,7 @@ describe('Reward redemption', () => {
         requestRedemption(other.child.token, s.familyId, s.rewardId),
       ]);
 
-      expect(results.map((result) => result.status).sort()).toEqual([
-        201, 409,
-      ]);
+      expect(results.map((result) => result.status).sort()).toEqual([201, 409]);
       expect(await getRedeemedQuantity(s.rewardId)).toBe(1);
 
       // Quem perdeu a corrida não pode ter perdido pontos: a transação é revertida.
@@ -592,9 +588,7 @@ describe('Reward redemption', () => {
         approveRedemption(s.admin.token, s.familyId, s.redemptionId),
       ]);
 
-      expect(results.map((result) => result.status).sort()).toEqual([
-        200, 409,
-      ]);
+      expect(results.map((result) => result.status).sort()).toEqual([200, 409]);
       expect(await getPoints(s.familyId, s.childId)).toBe(150);
       expect(await getRedeemedQuantity(s.rewardId)).toBe(1);
     });
@@ -797,9 +791,7 @@ describe('Reward redemption', () => {
         rejectRedemption(s.admin.token, s.familyId, s.redemptionId),
       ]);
 
-      expect(results.map((result) => result.status).sort()).toEqual([
-        200, 409,
-      ]);
+      expect(results.map((result) => result.status).sort()).toEqual([200, 409]);
       expect(await getPoints(s.familyId, s.childId)).toBe(200);
       expect(await getRedeemedQuantity(s.rewardId)).toBe(0);
     });
@@ -1259,7 +1251,9 @@ describe('Reward redemption', () => {
       );
 
       expect(approval.status).toBe(200);
-      expect((await findRedemption(s.redemptionId)).approvedById).not.toBeNull();
+      expect(
+        (await findRedemption(s.redemptionId)).approvedById,
+      ).not.toBeNull();
 
       const deletion = await request(app)
         .delete('/responsible/me')
