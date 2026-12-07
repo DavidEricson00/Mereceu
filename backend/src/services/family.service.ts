@@ -37,7 +37,10 @@ import {
 } from '@/repositories/child.repository.js';
 import type { StoredPhoto } from '@/repositories/file.repository.js';
 import { findImagesByFamilyId as findRewardImagesByFamilyId } from '@/repositories/reward.repository.js';
-import { findImagesByFamilyId as findTaskImagesByFamilyId } from '@/repositories/task.repository.js';
+import {
+  findImagesByFamilyId as findTaskImagesByFamilyId,
+  findProofFilesByFamilyId as findTaskProofFilesByFamilyId,
+} from '@/repositories/task.repository.js';
 import { generateInviteCode } from '@/utils/familyCode.js';
 import type { AddChildFamilyInput } from '@/validations/family/add-child.schema.js';
 import type { CreateFamilyInput } from '@/validations/family/create.schema.js';
@@ -310,15 +313,18 @@ export async function deleteFamily(familyId: string, actor: Actor) {
 
   await requireFamilyAdmin(family.id, actor.id);
 
-  const [rewardImages, taskImages] = await Promise.all([
+  const [rewardImages, taskImages, taskProofFiles] = await Promise.all([
     findRewardImagesByFamilyId(family.id),
     findTaskImagesByFamilyId(family.id),
+    findTaskProofFilesByFamilyId(family.id),
   ]);
 
   await remove(familyId);
 
   await Promise.all(
-    [...rewardImages, ...taskImages].map((image) => discardFile(image)),
+    [...rewardImages, ...taskImages, ...taskProofFiles].map((image) =>
+      discardFile(image),
+    ),
   );
 }
 
