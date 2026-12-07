@@ -851,6 +851,48 @@ paths:
         '404':
           description: Família, criança ou vínculo não encontrado.
 
+  /family/{familyId}/children/{childId}/points:
+    get:
+      tags:
+        - Family
+      summary: Consultar saldo de pontos da criança na família
+      description: |
+        Retorna o saldo disponível de pontos de uma criança em uma família específica (`FamilyChild.points`).
+        Operação somente leitura.
+
+        **Permissões:**
+        - **Responsável** (ADMINISTRADOR ou RESPONSAVEL) vinculado à família: pode consultar o saldo de qualquer criança daquela família.
+        - **Criança** vinculada à família: pode consultar apenas o próprio saldo (`childId` do token igual ao `:childId` da URL).
+      operationId: getChildPoints
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/FamilyId'
+        - $ref: '#/components/parameters/ChildId'
+      responses:
+        '200':
+          description: Saldo de pontos encontrado com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChildPointsResponseWrapper'
+              example:
+                success: true
+                code: FETCHED
+                message: Saldo de pontos encontrado com sucesso.
+                data:
+                  childId: 550e8400-e29b-41d4-a716-446655440002
+                  familyId: 550e8400-e29b-41d4-a716-446655440000
+                  points: 45
+        '400':
+          description: ID da família ou da criança inválido (`INVALID_INPUT`).
+        '401':
+          description: Token JWT ausente, inválido ou expirado.
+        '403':
+          description: O responsável autenticado não faz parte da família (`FORBIDDEN`).
+        '404':
+          description: Criança não pertence à família, vínculo inexistente ou criança tentando consultar o saldo de outra criança (`RESOURCE_NOT_FOUND`).
+
   /family/{familyId}/rewards:
     post:
       tags:
@@ -3258,6 +3300,42 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/FamilyChild'
+
+    ChildPointsResponse:
+      type: object
+      required:
+        - childId
+        - familyId
+        - points
+      properties:
+        childId:
+          type: string
+          format: uuid
+        familyId:
+          type: string
+          format: uuid
+        points:
+          type: integer
+          example: 45
+
+    ChildPointsResponseWrapper:
+      type: object
+      required:
+        - success
+        - code
+        - message
+        - data
+      properties:
+        success:
+          type: boolean
+          example: true
+        code:
+          type: string
+          example: FETCHED
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/ChildPointsResponse'
 
     LoginCodeResponseWrapper:
       type: object
