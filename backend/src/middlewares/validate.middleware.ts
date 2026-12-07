@@ -24,7 +24,9 @@ export function validate<T>(
       );
     }
 
-    req[source] = result.data;
+    if (source !== 'query') {
+      req[source] = result.data;
+    }
 
     return next();
   };
