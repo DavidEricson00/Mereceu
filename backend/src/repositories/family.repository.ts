@@ -6,6 +6,7 @@ import {
   photoSelect,
   type StoredPhoto,
 } from '@/repositories/file.repository.js';
+import type { ChildPointsResponse } from '@/validations/family/points-response.schema.js';
 import type { UpdateFamilyInput } from '@/validations/family/update.schema.js';
 
 export type FamilyData = {
@@ -325,6 +326,20 @@ export async function removeResponsible(
 export async function countAdministrators(familyId: string): Promise<number> {
   return prisma.familyResponsible.count({
     where: { familyId, role: FamilyRole.ADMINISTRADOR },
+  });
+}
+
+export async function findChildPoints(
+  familyId: string,
+  childId: string,
+): Promise<ChildPointsResponse | null> {
+  return prisma.familyChild.findUnique({
+    where: { familyId_childId: { familyId, childId } },
+    select: {
+      childId: true,
+      familyId: true,
+      points: true,
+    },
   });
 }
 

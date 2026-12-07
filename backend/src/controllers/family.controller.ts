@@ -4,6 +4,7 @@ import {
   addChildToFamily,
   createFamily,
   deleteFamily,
+  getChildPointsInFamily,
   getFamilyById,
   getUserFamilies,
   joinFamilyByInviteCode,
@@ -15,6 +16,7 @@ import {
   updateResponsibleRole as updateResponsibleRoleService,
 } from '@services/family.service.js';
 import { successResponse } from '@utils/api-response.js';
+import { familyChildParamsSchema } from '@validations/family/family-child-params.schema.js';
 import type { FamilyIdParams } from '@validations/family/family-params.schema.js';
 import type { RemoveChildFamilyInput } from '@validations/family/remove-child.schema.js';
 import type { NextFunction, Request, Response } from 'express';
@@ -253,6 +255,33 @@ export async function addChild(
           SUCCESS_CODES.CREATED,
           'Criança adicionada à família com sucesso.',
           child,
+        ),
+      );
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getChildPoints(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const { familyId, childId } = familyChildParamsSchema.parse(req.params);
+
+    const points = await getChildPointsInFamily(familyId, childId, {
+      id: req.user.id,
+      role: req.user.role,
+    });
+
+    return res
+      .status(HTTP_STATUS.OK)
+      .json(
+        successResponse(
+          SUCCESS_CODES.FETCHED,
+          'Saldo de pontos encontrado com sucesso.',
+          points,
         ),
       );
   } catch (error) {
