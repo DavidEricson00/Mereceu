@@ -13,6 +13,8 @@ import { getMe } from '@/services/authService';
 interface PermissionState {
   sessionKey: string;
   canManage: boolean;
+  canRedeem: boolean;
+  canReview: boolean;
   isLoading: boolean;
   errorMessage: string | null;
 }
@@ -30,6 +32,8 @@ export function useRewardPermissions() {
     useState<PermissionState>({
       sessionKey,
       canManage: false,
+      canRedeem: false,
+      canReview: false,
       isLoading: Boolean(sessionKey),
       errorMessage: null,
     });
@@ -41,6 +45,8 @@ export function useRewardPermissions() {
       setState({
         sessionKey,
         canManage: false,
+        canRedeem: false,
+        canReview: false,
         isLoading: false,
         errorMessage: 'Sessão não identificada.',
       });
@@ -51,6 +57,8 @@ export function useRewardPermissions() {
     setState({
       sessionKey,
       canManage: false,
+      canRedeem: false,
+      canReview: false,
       isLoading: true,
       errorMessage: null,
     });
@@ -69,6 +77,8 @@ export function useRewardPermissions() {
         setState({
           sessionKey,
           canManage: false,
+          canRedeem: false,
+          canReview: false,
           isLoading: false,
           errorMessage:
             'Não foi possível confirmar as permissões da sessão.',
@@ -77,10 +87,17 @@ export function useRewardPermissions() {
         return;
       }
 
+      const isResponsible =
+        me.role === AUTH_ROLES.RESPONSIBLE;
+
+      const isChild =
+        me.role === AUTH_ROLES.CHILD;
+
       setState({
         sessionKey,
-        canManage:
-          me.role === AUTH_ROLES.RESPONSIBLE,
+        canManage: isResponsible,
+        canRedeem: isChild,
+        canReview: isResponsible,
         isLoading: false,
         errorMessage: null,
       });
@@ -94,6 +111,8 @@ export function useRewardPermissions() {
       setState({
         sessionKey,
         canManage: false,
+        canRedeem: false,
+        canReview: false,
         isLoading: false,
         errorMessage: apiError.displayMessage,
       });
@@ -114,6 +133,14 @@ export function useRewardPermissions() {
   return {
     canManage: sameSession
       ? state.canManage
+      : false,
+
+    canRedeem: sameSession
+      ? state.canRedeem
+      : false,
+
+    canReview: sameSession
+      ? state.canReview
       : false,
 
     isLoading: sameSession

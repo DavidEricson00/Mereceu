@@ -5,6 +5,10 @@ import {
   useState,
 } from 'react';
 
+import {
+  subscribeToFamilyUpdates,
+} from '@/utils/familyUpdates';
+
 import { ApiError } from '@/errors/ApiError';
 
 import type {
@@ -129,10 +133,22 @@ export function useFamilyRewards(
     useCallback(() => {
       void loadRewards();
 
+      const unsubscribe = subscribeToFamilyUpdates(
+        (update) => {
+          if (
+            update.type === 'rewards-changed' &&
+            update.familyId === familyId
+          ) {
+            void loadRewards(true);
+          }
+        },
+      );
+
       return () => {
         requestIdRef.current += 1;
+        unsubscribe();
       };
-    }, [loadRewards]),
+    }, [loadRewards, familyId]),
   );
 
   const refresh = useCallback(
