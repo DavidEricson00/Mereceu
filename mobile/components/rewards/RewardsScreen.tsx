@@ -25,6 +25,20 @@ import { useRewardDetails } from '@/hooks/use-reward-details';
 import { useRewardPermissions } from '@/hooks/use-reward-permissions';
 import { useScreenBack } from '@/hooks/use-screen-back';
 
+import type {
+  useChildPoints,
+} from '@/hooks/use-child-points';
+
+import ChildPointsCard from '@/components/ChildPointsCard';
+
+import {
+  RedemptionButton,
+} from '@/components/reward-redemptions/RedemptionButton';
+
+import {
+  useRewardRequest,
+} from '@/hooks/use-reward-request';
+
 import {
   deleteReward,
   getRewardById,
@@ -34,6 +48,7 @@ import {
 interface RewardsScreenProps {
   familyId: string | undefined;
   allowManagement: boolean;
+  childPoints?: ReturnType<typeof useChildPoints>;
 }
 
 type ScreenMode =
@@ -45,12 +60,14 @@ type ScreenMode =
 export function RewardsScreen({
   familyId,
   allowManagement,
+  childPoints,
 }: RewardsScreenProps) {
   return (
     <RewardsScreenContent
       key={`${familyId ?? 'no-family'}:${allowManagement}`}
       familyId={familyId}
       allowManagement={allowManagement}
+      childPoints={childPoints}
     />
   );
 }
@@ -58,6 +75,7 @@ export function RewardsScreen({
 function RewardsScreenContent({
   familyId,
   allowManagement,
+  childPoints,
 }: RewardsScreenProps) {
   const isFocused = useIsFocused();
 
@@ -95,6 +113,40 @@ function RewardsScreenContent({
     selectedRewardId,
   );
 
+  const canRedeem =
+    !allowManagement &&
+    permissions.canRedeem &&
+    !permissions.isLoading &&
+    !permissions.errorMessage;
+
+  async function refreshStore() {
+    await Promise.all([
+      list.refresh(),
+      childPoints?.refresh(),
+      selectedRewardId
+        ? details.retry()
+        : Promise.resolve(),
+    ]);
+  }
+
+  const redemption = useRewardRequest({
+    familyId,
+    canRedeem,
+
+    points: childPoints?.errorMessage
+      ? null
+      : childPoints?.points ?? null,
+
+    isLoadingPoints:
+      !childPoints ||
+      childPoints.isLoading ||
+      childPoints.isRefreshing ||
+      list.isLoading ||
+      list.isRefreshing,
+
+    onRefresh: refreshStore,
+  });
+
   const retryDetails = details.retry;
     const wasFocusedRef = useRef(isFocused);
 
@@ -130,6 +182,22 @@ function RewardsScreenContent({
       )
     );
 
+    function renderChildPoints() {
+      if (allowManagement || !childPoints) {
+        return null;
+      }
+
+      return (
+        <ChildPointsCard
+          points={childPoints.points}
+          familyName={childPoints.familyName}
+          isLoading={childPoints.isLoading}
+          errorMessage={childPoints.errorMessage}
+          onRetry={() => void childPoints.retry()}
+        />
+      );
+}
+
   function returnToList(
     refreshList = false,
   ) {
@@ -141,9 +209,12 @@ function RewardsScreenContent({
   }
 
   function handleBack() {
-    if (mutationRef.current) {
+    if (
+      mutationRef.current ||
+      redemption.isProcessing
+    ) {
       return;
-    }
+  }
 
     if (mode.type === 'edit') {
       setMode({
@@ -418,7 +489,29 @@ function RewardsScreenContent({
       <ScrollView
         style={styles.container}
         contentContainerStyle={styles.content}
+      refreshControl={
+        <RefreshControl
+          refreshing={
+            list.isRefreshing ||
+            Boolean(childPoints?.isRefreshing)
+          }
+          colors={[Colors.primary]}
+          tintColor={Colors.primary}
+          onRefresh={() => {
+            if (redemption.isProcessing) {
+              return;
+            }
+
+            void refreshStore();
+
+            if (permissions.errorMessage) {
+              void permissions.retry();
+            }
+          }}
+        />
+      }
       >
+        {renderChildPoints()}
         {details.isLoading ? (
           <View style={styles.loadingBox}>
             <ActivityIndicator
@@ -459,8 +552,7 @@ function RewardsScreenContent({
           </View>
         ) : (
           <>
-            {allowManagement &&
-              permissions.errorMessage && (
+            {permissions.errorMessage && (
                 <View style={styles.errorBox}>
                   <Text style={styles.errorText}>
                     {permissions.errorMessage}
@@ -496,8 +588,8 @@ function RewardsScreenContent({
               onRefreshImage={
                 details.refreshImageUrl
               }
-              onClose={() => returnToList()}
-              disabled={mutating}
+              onClose={handleBack}
+              disabled={mutating || redemption.isProcessing}
 
               onEdit={
                 canManage
@@ -522,6 +614,14 @@ function RewardsScreenContent({
                   : undefined
               }
             />
+            {!allowManagement && (
+              <RedemptionButton
+                blockedReason={redemption.getBlockedReason(selectedReward)}
+                disabled={redemption.isProcessing}
+                isProcessing={redemption.processingRewardId === selectedReward.id}
+                onPress={() => redemption.confirmRequest(selectedReward)}
+              />
+            )}
           </>
         )}
       </ScrollView>
@@ -535,11 +635,18 @@ function RewardsScreenContent({
 
       refreshControl={
         <RefreshControl
-          refreshing={list.isRefreshing}
+          refreshing={
+            list.isRefreshing ||
+            Boolean(childPoints?.isRefreshing)
+          }
           colors={[Colors.primary]}
           tintColor={Colors.primary}
           onRefresh={() => {
-            void list.refresh();
+            if (redemption.isProcessing) {
+              return;
+            }
+
+            void refreshStore();
 
             if (permissions.errorMessage) {
               void permissions.retry();
@@ -551,6 +658,7 @@ function RewardsScreenContent({
       <Text style={styles.title}>
         Loja
       </Text>
+      {renderChildPoints()}
 
       <Text style={styles.description}>
         {allowManagement
@@ -558,8 +666,7 @@ function RewardsScreenContent({
           : 'Conheça as recompensas disponíveis na sua família.'}
       </Text>
 
-      {allowManagement &&
-        permissions.isLoading && (
+      {permissions.isLoading && (
           <View style={styles.loadingBox}>
             <ActivityIndicator
               color={Colors.primary}
@@ -571,8 +678,7 @@ function RewardsScreenContent({
           </View>
         )}
 
-      {allowManagement &&
-        permissions.errorMessage && (
+      {permissions.errorMessage && (
           <View style={styles.errorBox}>
             <Text style={styles.errorText}>
               {permissions.errorMessage}
@@ -674,16 +780,15 @@ function RewardsScreenContent({
               </Text>
 
               {list.rewards.map((reward) => (
+                <View key={reward.id} style={{ gap: 8 }}>
                 <RewardCard
-                  key={reward.id}
                   reward={reward}
 
-                  onPress={() =>
-                    setMode({
-                      type: 'details',
-                      rewardId: reward.id,
-                    })
-                  }
+                  onPress={() => {
+                    if (!redemption.isProcessing) {
+                      setMode({ type: 'details', rewardId: reward.id });
+                    }
+                  }}
 
                   onRefreshImage={async () => {
                     const updated =
@@ -695,6 +800,15 @@ function RewardsScreenContent({
                     return updated.imageUrl;
                   }}
                 />
+                {!allowManagement && (
+                  <RedemptionButton
+                    blockedReason={redemption.getBlockedReason(reward)}
+                    disabled={redemption.isProcessing}
+                    isProcessing={redemption.processingRewardId === reward.id}
+                    onPress={() => redemption.confirmRequest(reward)}
+                  />
+                )}
+                </View>
               ))}
             </>
           )}

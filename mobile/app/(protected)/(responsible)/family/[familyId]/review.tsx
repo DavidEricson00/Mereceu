@@ -1,32 +1,30 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { useGlobalSearchParams } from 'expo-router';
 
-import { Colors } from '@/constants/colors';
+import {
+  RewardRedemptionsScreen,
+} from '@/components/reward-redemptions/RewardRedemptionsScreen';
+
+import {
+  useResponsibleSession,
+} from '@/hooks/use-responsible-session';
 
 export default function ReviewScreen() {
+  useResponsibleSession();
+
+  const params =
+    useGlobalSearchParams<{
+      familyId: string;
+    }>();
+
+  const familyId =
+    typeof params.familyId === 'string'
+      ? params.familyId
+      : undefined;
+
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Revisão</Text>
-      <Text style={styles.description}>
-        Nenhuma tarefa aguardando revisão.
-      </Text>
-    </View>
+    <RewardRedemptionsScreen
+      familyId={familyId}
+      role="responsible"
+    />
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: Colors.background,
-    padding: 24,
-  },
-  title: {
-    color: Colors.textDark,
-    fontSize: 24,
-    fontWeight: '700',
-  },
-  description: {
-    color: Colors.textGray,
-    fontSize: 15,
-    marginTop: 12,
-  },
-});
