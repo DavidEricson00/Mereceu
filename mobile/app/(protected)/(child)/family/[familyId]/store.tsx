@@ -1,33 +1,24 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { useGlobalSearchParams } from 'expo-router';
 
-import { Colors } from '@/constants/colors';
+import { RewardsScreen } from '@/components/rewards/RewardsScreen';
+import { useChildSession } from '@/hooks/use-child-session';
 
 export default function ChildStoreScreen() {
-  return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Loja</Text>
+  useChildSession();
 
-      <Text style={styles.emptyText}>
-        Nenhuma recompensa disponível no momento.
-      </Text>
-    </View>
+  const params = useGlobalSearchParams<{
+    familyId: string;
+  }>();
+
+  const familyId =
+    typeof params.familyId === 'string'
+      ? params.familyId
+      : undefined;
+
+  return (
+    <RewardsScreen
+      familyId={familyId}
+      allowManagement={false}
+    />
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: Colors.background,
-    padding: 24,
-  },
-  title: {
-    color: Colors.textDark,
-    fontSize: 26,
-    fontWeight: '700',
-    marginBottom: 24,
-  },
-  emptyText: {
-    color: Colors.textGray,
-    fontSize: 15,
-  },
-});
