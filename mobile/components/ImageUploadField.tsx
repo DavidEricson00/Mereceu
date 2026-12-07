@@ -14,7 +14,10 @@ import {
 import { RemoteImage } from '@/components/RemoteImage';
 import { Colors } from '@/constants/colors';
 import type { UploadImage } from '@/types/upload';
-import { pickUploadImage } from '@/utils/imagePicker';
+import {
+  captureUploadImage,
+  pickUploadImage,
+} from '@/utils/imagePicker';
 
 interface ImageUploadFieldProps {
   image: UploadImage | null;
@@ -25,6 +28,7 @@ interface ImageUploadFieldProps {
   onRemoveExistingImage: (remove: boolean) => void;
   onRefreshExistingImage?: () => Promise<string | null>;
   onPickingChange?: (picking: boolean) => void;
+  label?: string;
 }
 
 export function ImageUploadField({
@@ -32,6 +36,7 @@ export function ImageUploadField({
   existingImageUrl,
   removeExistingImage,
   disabled = false,
+  label = 'Imagem (opcional)',
   onChange,
   onRemoveExistingImage,
   onRefreshExistingImage,
@@ -52,7 +57,9 @@ export function ImageUploadField({
 
   const blocked = disabled || picking;
 
-  async function handlePick() {
+  async function handlePick(
+    source: 'camera' | 'gallery' = 'gallery',
+  ) {
     if (disabled || pickingRef.current) {
       return;
     }
@@ -63,7 +70,10 @@ export function ImageUploadField({
     setError(null);
 
     try {
-      const selected = await pickUploadImage();
+      const selected =
+        source === 'camera'
+          ? await captureUploadImage()
+          : await pickUploadImage();
 
       if (!selected) {
         return;
@@ -102,7 +112,7 @@ export function ImageUploadField({
   return (
     <View style={styles.container}>
       <Text style={styles.label}>
-        Imagem (opcional)
+        {label}
       </Text>
 
       <Pressable
@@ -156,6 +166,23 @@ export function ImageUploadField({
       <View style={styles.actions}>
         <Pressable
           style={styles.button}
+          onPress={() => void handlePick('camera')}
+          disabled={blocked}
+          accessibilityRole="button"
+          accessibilityLabel="Tirar foto"
+        >
+          <Ionicons
+            name="camera-outline"
+            size={18}
+            color={Colors.primary}
+          />
+
+          <Text style={styles.buttonText}>
+            Tirar foto
+          </Text>
+        </Pressable>
+        <Pressable
+          style={styles.button}
           onPress={() => void handlePick()}
           disabled={blocked}
         >
@@ -166,7 +193,7 @@ export function ImageUploadField({
           />
 
           <Text style={styles.buttonText}>
-            {previewUri ? 'Trocar imagem' : 'Selecionar'}
+            Galeria
           </Text>
         </Pressable>
 
