@@ -124,3 +124,30 @@ export async function pickUploadImage():
 
   return normalizeImage(result.assets[0]);
 }
+
+export async function captureUploadImage():
+  Promise<UploadImage | null> {
+  if (Platform.OS !== 'web') {
+    const permission =
+      await ImagePicker.requestCameraPermissionsAsync();
+
+    if (!permission.granted) {
+      throw new Error(
+        'Permita o acesso à câmera para tirar uma foto.',
+      );
+    }
+  }
+
+  const result =
+    await ImagePicker.launchCameraAsync({
+      mediaTypes: ['images'],
+      allowsEditing: false,
+      quality: 1,
+    });
+
+  if (result.canceled || !result.assets[0]) {
+    return null;
+  }
+
+  return normalizeImage(result.assets[0]);
+}

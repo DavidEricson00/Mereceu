@@ -15,12 +15,14 @@ interface RemoteImageProps {
   imageUrl: string | null;
   height?: number;
   onRefreshUrl?: () => Promise<string | null>;
+  resizeMode?: 'cover' | 'contain';
 }
 
 export function RemoteImage({
   imageUrl,
   height = 150,
   onRefreshUrl,
+  resizeMode = 'cover',
 }: RemoteImageProps) {
   const [uri, setUri] = useState(imageUrl);
   const [failed, setFailed] = useState(false);
@@ -92,7 +94,7 @@ export function RemoteImage({
         <Image
           source={{ uri }}
           style={styles.image}
-          resizeMode="cover"
+          resizeMode={resizeMode}
           onError={() => void handleError()}
         />
       ) : (
