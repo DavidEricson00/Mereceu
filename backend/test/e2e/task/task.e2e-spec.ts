@@ -200,7 +200,7 @@ describe('Task', () => {
         title: 'Arrumar o quarto',
         category: 'ORGANIZACAO',
         points: 10,
-        status: 'PENDENTE',
+        status: 'ABERTA',
         requiredProof: false,
         description: null,
         dueDate: null,
@@ -300,11 +300,11 @@ describe('Task', () => {
       const { admin, familyId } = await setupFamily();
 
       const response = await createTask(admin.token, familyId, {
-        status: 'APROVADA',
+        status: 'FECHADA',
       });
 
       expect(response.status).toBe(201);
-      expect(response.body.data.status).toBe('PENDENTE');
+      expect(response.body.data.status).toBe('ABERTA');
     });
 
     it('deve usar a família da URL e ignorar familyId enviado no corpo', async () => {
@@ -838,7 +838,7 @@ describe('Task', () => {
       });
     });
 
-    it('deve atualizar o status da tarefa', async () => {
+    it('deve ignorar o status enviado na atualização', async () => {
       const { admin, familyId } = await setupFamily();
       const created = await createTask(admin.token, familyId);
 
@@ -846,11 +846,12 @@ describe('Task', () => {
         admin.token,
         familyId,
         created.body.data.id,
-        { status: 'EM_ANDAMENTO' },
+        { title: 'Novo título', status: 'FECHADA' },
       );
 
       expect(response.status).toBe(200);
-      expect(response.body.data.status).toBe('EM_ANDAMENTO');
+      expect(response.body.data.title).toBe('Novo título');
+      expect(response.body.data.status).toBe('ABERTA');
     });
 
     it('deve permitir limpar a descrição com null', async () => {
@@ -914,13 +915,12 @@ describe('Task', () => {
         created.body.data.id,
       )
         .field('points', '42')
-        .field('requiredProof', 'true')
-        .field('status', 'EM_ANALISE');
+        .field('requiredProof', 'true');
 
       expect(response.status).toBe(200);
       expect(response.body.data.points).toBe(42);
       expect(response.body.data.requiredProof).toBe(true);
-      expect(response.body.data.status).toBe('EM_ANALISE');
+      expect(response.body.data.status).toBe('ABERTA');
     });
 
     it('deve persistir a atualização', async () => {
@@ -964,7 +964,6 @@ describe('Task', () => {
       ['categoria inválida', { category: 'INEXISTENTE' }],
       ['pontos zero', { points: 0 }],
       ['pontos decimais', { points: 2.5 }],
-      ['status inválido', { status: 'CONCLUIDA' }],
       ['data de entrega inválida', { dueDate: 'data-invalida' }],
       ['requiredProof inválido', { requiredProof: 'talvez' }],
       ['removeImage inválido', { removeImage: 'talvez' }],

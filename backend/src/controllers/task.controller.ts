@@ -4,9 +4,11 @@ import {
   createTask,
   deleteTask,
   getTask,
+  listTasks,
   updateTask,
 } from '@services/task.service.js';
 import { successResponse } from '@utils/api-response.js';
+import { listTasksQuerySchema } from '@validations/task/list-query.schema.js';
 import {
   taskFamilyParamsSchema,
   taskParamsSchema,
@@ -26,6 +28,34 @@ export async function create(req: Request, res: Response, next: NextFunction) {
           SUCCESS_CODES.CREATED,
           'Tarefa criada com sucesso.',
           task,
+        ),
+      );
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function findAll(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { familyId } = taskFamilyParamsSchema.parse(req.params);
+    const filters = listTasksQuerySchema.parse(req.query);
+
+    const tasks = await listTasks(
+      familyId,
+      {
+        id: req.user.id,
+        role: req.user.role,
+      },
+      filters,
+    );
+
+    return res
+      .status(HTTP_STATUS.OK)
+      .json(
+        successResponse(
+          SUCCESS_CODES.FETCHED,
+          'Tarefas listadas com sucesso.',
+          tasks,
         ),
       );
   } catch (error) {

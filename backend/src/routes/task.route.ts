@@ -1,13 +1,16 @@
 import {
   create,
+  findAll,
   findById,
   remove,
   update,
 } from '@controllers/task.controller.js';
+import { create as createCompletion } from '@controllers/taskCompletion.controller.js';
 import { protect } from '@middlewares/protect.middleware.js';
 import { upload } from '@middlewares/upload.middleware.js';
 import { validate } from '@middlewares/validate.middleware.js';
 import { createTaskSchema } from '@validations/task/create.schema.js';
+import { listTasksQuerySchema } from '@validations/task/list-query.schema.js';
 import {
   taskFamilyParamsSchema,
   taskParamsSchema,
@@ -17,6 +20,14 @@ import { Router } from 'express';
 
 const router = Router({ mergeParams: true });
 
+router.get(
+  '/',
+  ...protect('RESPONSIBLE', 'CHILD'),
+  validate(taskFamilyParamsSchema, 'params'),
+  validate(listTasksQuerySchema, 'query'),
+  findAll,
+);
+
 router.post(
   '/',
   ...protect('RESPONSIBLE'),
@@ -24,6 +35,14 @@ router.post(
   upload.single('image'),
   validate(createTaskSchema, 'body'),
   create,
+);
+
+router.post(
+  '/:taskId/completions',
+  ...protect('CHILD'),
+  validate(taskParamsSchema, 'params'),
+  upload.single('proof'),
+  createCompletion,
 );
 
 router.get(
