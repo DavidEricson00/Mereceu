@@ -38,8 +38,12 @@ export type UpdateTaskData = {
   points?: number;
   dueDate?: Date | null;
   requiredProof?: boolean;
-  status?: TaskStatus;
   imageFileId?: string | null;
+};
+
+export type FindTasksFilters = {
+  status?: TaskStatus;
+  category?: TaskCategory;
 };
 
 const taskSelect = {
@@ -55,6 +59,21 @@ const taskSelect = {
   createdAt: true,
   image: photoSelect,
 } as const;
+
+export async function findManyInFamily(
+  familyId: string,
+  filters: FindTasksFilters = {},
+): Promise<Task[]> {
+  return prisma.task.findMany({
+    where: {
+      familyId,
+      ...(filters.status ? { status: filters.status } : {}),
+      ...(filters.category ? { category: filters.category } : {}),
+    },
+    select: taskSelect,
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+  });
+}
 
 export async function findByIdInFamily(
   familyId: string,
@@ -100,4 +119,26 @@ export async function findImagesByFamilyId(
   });
 
   return tasks.flatMap(({ image }) => (image ? [image] : []));
+}
+
+export async function findProofFilesByTaskId(
+  taskId: string,
+): Promise<NonNullable<StoredPhoto>[]> {
+  const completions = await prisma.taskCompletion.findMany({
+    where: { taskId, proofFileId: { not: null } },
+    select: { proof: photoSelect },
+  });
+
+  return completions.flatMap(({ proof }) => (proof ? [proof] : []));
+}
+
+export async function findProofFilesByFamilyId(
+  familyId: string,
+): Promise<NonNullable<StoredPhoto>[]> {
+  const completions = await prisma.taskCompletion.findMany({
+    where: { task: { familyId }, proofFileId: { not: null } },
+    select: { proof: photoSelect },
+  });
+
+  return completions.flatMap(({ proof }) => (proof ? [proof] : []));
 }
