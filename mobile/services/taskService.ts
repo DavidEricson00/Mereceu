@@ -4,6 +4,7 @@ import type { ApiSuccessBody } from '@/api/types';
 import { parseResponse, validateInput } from '@/api/validate';
 import { ERROR_CODES } from '@/constants/error-codes';
 import { ApiError } from '@/errors/ApiError';
+import { z } from 'zod';
 
 import {
   createTaskSchema,
@@ -18,10 +19,11 @@ import {
 import {
   taskResponseSchema,
   type TaskResponse,
-  type TaskSummary,
 } from '@/schemas/task/task-response.schema';
 
-import { getFamilyById } from '@/services/familyService';
+import type {
+  TaskStatus,
+} from '@/schemas/task/task-enums.schema';
 
 import {
   ALLOWED_IMAGE_MIME_TYPES,
@@ -102,10 +104,21 @@ function buildTaskPayload(
 
 export async function getTasks(
   familyId: string,
-): Promise<TaskSummary[]> {
-  const family = await getFamilyById(familyId);
+  status?: TaskStatus,
+): Promise<TaskResponse[]> {
+  const { data } = await apiClient.get<
+    ApiSuccessBody<unknown>
+  >(
+    tasksEndpoint(familyId),
+    {
+      params: status ? { status } : undefined,
+    },
+  );
 
-  return family.tasks;
+  return parseResponse(
+    z.array(taskResponseSchema),
+    data.data,
+  );
 }
 
 export async function getTaskById(

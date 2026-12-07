@@ -76,9 +76,7 @@ export const TASK_STATUS_LABELS: Record<
   TaskStatus,
   string
 > = {
-  PENDENTE: 'Pendente',
-  EM_ANDAMENTO: 'Em andamento',
+  ABERTA: 'Aberta',
   EM_ANALISE: 'Em análise',
-  APROVADA: 'Aprovada',
-  RECUSADA: 'Recusada',
+  FECHADA: 'Fechada',
 };

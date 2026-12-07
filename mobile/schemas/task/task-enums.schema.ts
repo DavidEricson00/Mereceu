@@ -1,4 +1,3 @@
-
 import { z } from 'zod';
 
 export const taskCategorySchema = z.enum([
@@ -18,11 +17,9 @@ export const taskCategorySchema = z.enum([
 ]);
 
 export const taskStatusSchema = z.enum([
-  'PENDENTE',
-  'EM_ANDAMENTO',
+  'ABERTA',
   'EM_ANALISE',
-  'APROVADA',
-  'RECUSADA',
+  'FECHADA',
 ]);
 
 export type TaskCategory = z.infer<typeof taskCategorySchema>;
