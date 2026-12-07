@@ -3,6 +3,7 @@ import {
   create,
   findAll,
   findById,
+  getChildPoints,
   join,
   leave,
   regenerateInviteCode,
@@ -102,6 +103,13 @@ router.post(
   validate(familyIdParamsSchema, 'params'),
   validate(addChildFamilySchema, 'body'),
   addChild,
+);
+
+router.get(
+  '/:familyId/children/:childId/points',
+  ...protect('RESPONSIBLE', 'CHILD'),
+  validate(familyChildParamsSchema, 'params'),
+  getChildPoints,
 );
 
 router.delete(
