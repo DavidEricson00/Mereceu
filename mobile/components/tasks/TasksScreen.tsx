@@ -1,6 +1,16 @@
 
 import { Ionicons } from '@expo/vector-icons';
-import { useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
+
+import {
+  ChildTaskCompletion,
+} from '@/components/task-completions/ChildTaskCompletion';
+
 import { router } from 'expo-router';
 
 import {
@@ -68,6 +78,19 @@ function TasksScreenContent({
 
   const [deleting, setDeleting] = useState(false);
 
+  const [
+    completionProcessing,
+    setCompletionProcessing,
+  ] = useState(false);
+
+  const completionProcessingRef = useRef(false);
+
+  const handleCompletionProcessingChange =
+    useCallback((processing: boolean) => {
+      completionProcessingRef.current = processing;
+      setCompletionProcessing(processing);
+    }, []);
+
   const deletingRef = useRef(false);
   const isFocused = useIsFocused();
 
@@ -98,13 +121,61 @@ function TasksScreenContent({
     selectedTaskId,
   );
 
+  const retryDetails = details.retry;
+
+  const wasFocusedRef = useRef(isFocused);
+
+  useEffect(() => {
+    const returnedToScreen =
+      isFocused && !wasFocusedRef.current;
+
+    wasFocusedRef.current = isFocused;
+
+    if (
+      returnedToScreen &&
+      mode.type === 'details'
+    ) {
+      void retryDetails();
+    }
+  }, [
+    isFocused,
+    mode.type,
+    retryDetails,
+  ]);
+
+  const refreshAfterCompletion =
+    useCallback(async () => {
+      await Promise.all([
+        refresh(),
+        retryDetails(),
+      ]);
+    }, [
+      refresh,
+      retryDetails,
+    ]);
+
+  const canEditTask =
+    canManage &&
+    details.task?.status === 'ABERTA';
+
+  const canDeleteTask =
+    canManage &&
+    details.task !== null &&
+    (
+      details.task.status === 'ABERTA' ||
+      details.task.status === 'FECHADA'
+    );
+
   useScreenBack({
     enabled:
       isFocused &&
       (mode.type === 'list' || mode.type === 'details'),
 
     onBack: () => {
-      if (deletingRef.current) {
+      if (
+        deletingRef.current ||
+        completionProcessingRef.current
+      ) {
         return;
       }
 
@@ -142,7 +213,7 @@ function TasksScreenContent({
     if (
       !familyId ||
       !details.task ||
-      !canManage ||
+      !canDeleteTask ||
       deletingRef.current
     ) {
       return;
@@ -175,7 +246,11 @@ function TasksScreenContent({
   }
 
   function confirmDelete() {
-    if (!canManage || !details.task || deleting) {
+    if (
+      !canDeleteTask ||
+      !details.task ||
+      deleting
+    ) {
       return;
     }
 
@@ -264,7 +339,7 @@ function TasksScreenContent({
       );
     }
 
-    if (details.task) {
+    if (details.task && canEditTask) {
       return (
         <TaskForm
           key={details.task.id}
@@ -364,9 +439,9 @@ function TasksScreenContent({
                 details.refreshImageUrl
               }
               onClose={() => returnToList()}
-              disabled={deleting}
+              disabled={deleting || completionProcessing}
               onEdit={
-                canManage
+                canEditTask
                   ? () =>
                       setMode({
                         type: 'edit',
@@ -375,11 +450,54 @@ function TasksScreenContent({
                   : undefined
               }
               onDelete={
-                canManage
+                canDeleteTask
                   ? confirmDelete
                   : undefined
               }
             />
+            {!allowManagement &&
+              mode.type === 'details' && (
+                <>
+                  {permissions.isLoading ? (
+                    <View style={styles.loadingRow}>
+                      <ActivityIndicator
+                        color={Colors.primary}
+                      />
+
+                      <Text style={styles.subtitle}>
+                        Confirmando permissões...
+                      </Text>
+                    </View>
+                  ) : permissions.errorMessage ? (
+                    <View style={styles.errorBox}>
+                      <Text style={styles.errorText}>
+                        {permissions.errorMessage}
+                      </Text>
+
+                      <Pressable
+                        onPress={() =>
+                          void permissions.retry()
+                        }
+                      >
+                        <Text style={styles.link}>
+                          Tentar novamente
+                        </Text>
+                      </Pressable>
+                    </View>
+                  ) : (
+                    <ChildTaskCompletion
+                      key={details.task.id}
+                      familyId={familyId}
+                      task={details.task}
+                      canSubmit={permissions.canSubmit}
+                      onChanged={refreshAfterCompletion}
+                      onProcessingChange={
+                        handleCompletionProcessingChange
+                      }
+                    />
+                  )}
+                </>
+              )}
           </>
         ) : (
           <Pressable
