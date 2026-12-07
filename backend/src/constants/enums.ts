@@ -16,9 +16,9 @@ export const TASK_CATEGORIES = [
   'OUTRO',
 ] as const;
 
-export const TASK_STATUSES = [
-  'PENDENTE',
-  'EM_ANDAMENTO',
+export const TASK_STATUSES = ['ABERTA', 'EM_ANALISE', 'FECHADA'] as const;
+
+export const TASK_COMPLETION_STATUSES = [
   'EM_ANALISE',
   'APROVADA',
   'RECUSADA',
@@ -42,6 +42,7 @@ export const REWARD_REDEMPTION_STATUSES = [
 export type FamilyRole = (typeof FAMILY_ROLES)[number];
 export type TaskCategory = (typeof TASK_CATEGORIES)[number];
 export type TaskStatus = (typeof TASK_STATUSES)[number];
+export type TaskCompletionStatus = (typeof TASK_COMPLETION_STATUSES)[number];
 export type RewardType = (typeof REWARD_TYPES)[number];
 export type RewardRedemptionStatus =
   (typeof REWARD_REDEMPTION_STATUSES)[number];
