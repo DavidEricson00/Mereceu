@@ -82,7 +82,7 @@ export default function ResponsibleFamilyLayout() {
         tabBarInactiveTintColor: Colors.textGray,
         tabBarLabelStyle: {
           fontFamily: FontFamily.bodySemiBold,
-          fontSize: 12,
+          fontSize: 11,
         },
         tabBarStyle: {
           backgroundColor: Colors.surface,
@@ -141,6 +141,20 @@ export default function ResponsibleFamilyLayout() {
           tabBarIcon: ({ color, size, focused }) => (
             <Ionicons
               name={focused ? APP_ICONS.reviewActive : APP_ICONS.review}
+              size={size}
+              color={color}
+            />
+          ),
+        }}
+      />
+
+      <Tabs.Screen
+        name="history"
+        options={{
+          title: 'Histórico',
+          tabBarIcon: ({ color, size, focused }) => (
+            <Ionicons
+              name={focused ? APP_ICONS.historyActive : APP_ICONS.history}
               size={size}
               color={color}
             />

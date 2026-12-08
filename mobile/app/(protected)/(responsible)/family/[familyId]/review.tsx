@@ -1,5 +1,5 @@
-import { useGlobalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useGlobalSearchParams, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { RewardRedemptionsScreen } from '@/components/reward-redemptions/RewardRedemptionsScreen';
@@ -19,9 +19,18 @@ export default function ReviewScreen() {
   useResponsibleSession();
 
   const params = useGlobalSearchParams<{ familyId: string }>();
+  const localParams = useLocalSearchParams<{ tab?: string }>();
   const familyId =
     typeof params.familyId === 'string' ? params.familyId : undefined;
-  const [activeTab, setActiveTab] = useState<ReviewTab>('tasks');
+  const [activeTab, setActiveTab] = useState<ReviewTab>(
+    localParams.tab === 'redemptions' ? 'redemptions' : 'tasks',
+  );
+
+  useEffect(() => {
+    if (localParams.tab === 'redemptions' || localParams.tab === 'tasks') {
+      setActiveTab(localParams.tab);
+    }
+  }, [localParams.tab]);
 
   return (
     <View style={styles.container}>

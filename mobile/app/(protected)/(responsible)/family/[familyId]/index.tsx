@@ -24,11 +24,13 @@ import {
 } from '@/constants/theme';
 import type { FamilyDetailsResponse } from '@/schemas/family/family-management.schema';
 import { getFamilyById } from '@/services/familyService';
+import { getRewardRedemptions } from '@/services/rewardRedemptionService';
 
 export default function ResponsibleFamilyHomeScreen() {
   const { familyId } = useLocalSearchParams<{ familyId: string }>();
 
   const [family, setFamily] = useState<FamilyDetailsResponse | null>(null);
+  const [pendingRedemptions, setPendingRedemptions] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -46,8 +48,14 @@ export default function ResponsibleFamilyHomeScreen() {
         setIsRefreshing(refreshing);
         setErrorMessage(null);
 
-        const result = await getFamilyById(familyId);
-        setFamily(result);
+        const [familyResult, redemptionsResult] = await Promise.all([
+          getFamilyById(familyId),
+          getRewardRedemptions(familyId, { status: 'PENDENTE' }).catch(
+            () => [],
+          ),
+        ]);
+        setFamily(familyResult);
+        setPendingRedemptions(redemptionsResult.length);
       } catch (error) {
         setErrorMessage(getFriendlyApiErrorMessage(error));
       } finally {
@@ -83,12 +91,35 @@ export default function ResponsibleFamilyHomeScreen() {
     );
   }
 
-  const pendingReviews = family.tasks.filter(
+  const pendingTasks = family.tasks.filter(
     (task) => task.status === 'EM_ANALISE',
   ).length;
   const openTasks = family.tasks.filter(
     (task) => task.status === 'ABERTA',
   ).length;
+  const totalPending = pendingTasks + pendingRedemptions;
+
+  const pendingSummary = (() => {
+    const parts: string[] = [];
+    if (pendingTasks > 0) {
+      parts.push(
+        pendingTasks === 1
+          ? '1 atividade em análise'
+          : `${pendingTasks} atividades em análise`,
+      );
+    }
+    if (pendingRedemptions > 0) {
+      parts.push(
+        pendingRedemptions === 1
+          ? '1 resgate pendente'
+          : `${pendingRedemptions} resgates pendentes`,
+      );
+    }
+    return parts.join(' e ');
+  })();
+
+  const targetReviewTab =
+    pendingTasks === 0 && pendingRedemptions > 0 ? 'redemptions' : 'tasks';
 
   return (
     <ScreenScrollView
@@ -110,7 +141,7 @@ export default function ResponsibleFamilyHomeScreen() {
         </AppText>
       </View>
 
-      {pendingReviews > 0 ? (
+      {totalPending > 0 ? (
         <Card variant="gold" style={styles.pendingBanner}>
           <View style={styles.pendingHeader}>
             <View style={styles.pendingIconCircle}>
@@ -122,12 +153,10 @@ export default function ResponsibleFamilyHomeScreen() {
             </View>
             <View style={styles.pendingText}>
               <AppText variant="subtitle" color="goldDark">
-                {pendingReviews === 1
-                  ? '1 atividade aguardando revisão'
-                  : `${pendingReviews} atividades aguardando revisão`}
+                Aguardando revisão
               </AppText>
               <AppText variant="caption" color="goldDark">
-                Revise para liberar os pontos das crianças.
+                {pendingSummary}.
               </AppText>
             </View>
           </View>
@@ -140,7 +169,7 @@ export default function ResponsibleFamilyHomeScreen() {
             onPress={() =>
               router.push({
                 pathname: '/(protected)/(responsible)/family/[familyId]/review',
-                params: { familyId },
+                params: { familyId, tab: targetReviewTab },
               })
             }
           />
@@ -173,10 +202,26 @@ export default function ResponsibleFamilyHomeScreen() {
             />
           </View>
           <AppText variant="pointsMedium" color="textDark">
-            {pendingReviews}
+            {pendingTasks}
           </AppText>
           <AppText variant="caption" color="textGray">
-            Em revisão
+            Atividades em revisão
+          </AppText>
+        </Card>
+
+        <Card variant="elevated" style={styles.statCard}>
+          <View style={[styles.statIcon, { backgroundColor: Colors.goldSoft }]}>
+            <Ionicons
+              name={APP_ICONS.rewards}
+              size={IconSize.md}
+              color={Colors.goldDark}
+            />
+          </View>
+          <AppText variant="pointsMedium" color="textDark">
+            {pendingRedemptions}
+          </AppText>
+          <AppText variant="caption" color="textGray">
+            Resgates pendentes
           </AppText>
         </Card>
 
@@ -193,22 +238,6 @@ export default function ResponsibleFamilyHomeScreen() {
           </AppText>
           <AppText variant="caption" color="textGray">
             Crianças
-          </AppText>
-        </Card>
-
-        <Card variant="elevated" style={styles.statCard}>
-          <View style={[styles.statIcon, { backgroundColor: Colors.primarySoft }]}>
-            <Ionicons
-              name={APP_ICONS.family}
-              size={IconSize.md}
-              color={Colors.primary}
-            />
-          </View>
-          <AppText variant="pointsMedium" color="textDark">
-            {family.responsibles.length}
-          </AppText>
-          <AppText variant="caption" color="textGray">
-            Responsáveis
           </AppText>
         </Card>
       </View>

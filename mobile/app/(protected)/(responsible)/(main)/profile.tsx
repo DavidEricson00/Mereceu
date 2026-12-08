@@ -1,4 +1,3 @@
-import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import {
@@ -9,6 +8,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { OneTimeCodeModal } from '@/components/OneTimeCodeModal';
+import { PhotoActionButtons } from '@/components/PhotoActionButtons';
 import {
   getProfileErrorMessage,
   ProfileButton,
@@ -21,12 +22,10 @@ import ScreenScrollView from '@/components/Screen';
 import {
   AppText,
   Avatar,
-  Button,
   ConfirmDialog,
-  SheetModal,
   useToast,
 } from '@/components/ui';
-import { APP_ICONS, Colors, Radius, Spacing } from '@/constants/theme';
+import { APP_ICONS, Colors, Spacing } from '@/constants/theme';
 import { ApiError } from '@/errors/ApiError';
 import { useResponsibleSession } from '@/hooks/use-responsible-session';
 import type { UpdateResponsibleInput } from '@/schemas/user/update-responsible.schema';
@@ -37,7 +36,7 @@ import {
   updateResponsiblePassword,
 } from '@/services/responsibleService';
 import type { UploadImage } from '@/types/upload';
-import { pickUploadImage } from '@/utils/imagePicker';
+import { captureUploadImage, pickUploadImage } from '@/utils/imagePicker';
 
 export default function ResponsibleProfileScreen() {
   const { session, refreshSession, signOut } = useResponsibleSession();
@@ -70,9 +69,15 @@ export default function ResponsibleProfileScreen() {
   const [busy, setBusy] = useState<string | null>(null);
   const isBusy = busy !== null;
 
-  async function handlePickPhoto(target: 'self' | 'child') {
+  async function handlePickPhoto(
+    target: 'self' | 'child',
+    source: 'camera' | 'gallery',
+  ) {
     try {
-      const selected = await pickUploadImage();
+      const selected =
+        source === 'camera'
+          ? await captureUploadImage()
+          : await pickUploadImage();
 
       if (!selected) {
         return;
@@ -212,17 +217,6 @@ export default function ResponsibleProfileScreen() {
     }
   }
 
-  async function handleCopyChildCredentials() {
-    if (!createdChild) {
-      return;
-    }
-
-    await Clipboard.setStringAsync(
-      `Usuário: ${createdChild.username}\nCódigo: ${createdChild.loginCode}`,
-    );
-    toast.success('Dados de acesso copiados!');
-  }
-
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <KeyboardAvoidingView
@@ -248,25 +242,13 @@ export default function ResponsibleProfileScreen() {
           <ProfileSection title="Meu perfil">
             {isEditing ? (
               <>
-                <View style={styles.photoActions}>
-                  <Button
-                    title={photo ? 'Trocar foto' : 'Escolher foto'}
-                    icon={APP_ICONS.camera}
-                    variant="secondary"
-                    size="sm"
-                    disabled={isBusy}
-                    onPress={() => void handlePickPhoto('self')}
-                  />
-                  {photo ? (
-                    <Button
-                      title="Remover"
-                      variant="ghost"
-                      size="sm"
-                      disabled={isBusy}
-                      onPress={() => setPhoto(null)}
-                    />
-                  ) : null}
-                </View>
+                <PhotoActionButtons
+                  hasImage={Boolean(photo)}
+                  disabled={isBusy}
+                  onCamera={() => void handlePickPhoto('self', 'camera')}
+                  onGallery={() => void handlePickPhoto('self', 'gallery')}
+                  onRemove={() => setPhoto(null)}
+                />
 
                 <ProfileInput
                   label="Nome"
@@ -376,19 +358,18 @@ export default function ResponsibleProfileScreen() {
 
             {showChildForm ? (
               <>
-                <View style={styles.childPhotoRow}>
+                <View style={styles.childPhotoSection}>
                   <Avatar
                     name={childName || 'Criança'}
                     uri={childPhoto?.uri}
-                    size={56}
+                    size={64}
                   />
-                  <Button
-                    title={childPhoto ? 'Trocar foto' : 'Foto (opcional)'}
-                    icon={APP_ICONS.camera}
-                    variant="secondary"
-                    size="sm"
+                  <PhotoActionButtons
+                    hasImage={Boolean(childPhoto)}
                     disabled={isBusy}
-                    onPress={() => void handlePickPhoto('child')}
+                    onCamera={() => void handlePickPhoto('child', 'camera')}
+                    onGallery={() => void handlePickPhoto('child', 'gallery')}
+                    onRemove={() => setChildPhoto(null)}
                   />
                 </View>
 
@@ -462,31 +443,15 @@ export default function ResponsibleProfileScreen() {
         onCancel={() => setConfirmAction(null)}
       />
 
-      <SheetModal
+      <OneTimeCodeModal
         visible={createdChild !== null}
         title="Criança cadastrada!"
         subtitle="Compartilhe estes dados para a criança acessar o aplicativo."
+        username={createdChild?.username}
+        code={createdChild?.loginCode ?? null}
+        copyLabel="Copiar usuário e código"
         onClose={() => setCreatedChild(null)}
-      >
-        <View style={styles.credentialsBox}>
-          <ProfileDetail
-            label="Usuário"
-            value={createdChild?.username ?? ''}
-          />
-          <ProfileDetail
-            label="Código de acesso"
-            value={createdChild?.loginCode ?? ''}
-          />
-        </View>
-        <Button
-          title="Copiar usuário e código"
-          icon={APP_ICONS.copy}
-          size="lg"
-          fullWidth
-          haptic
-          onPress={() => void handleCopyChildCredentials()}
-        />
-      </SheetModal>
+      />
     </SafeAreaView>
   );
 }
@@ -504,22 +469,8 @@ const styles = StyleSheet.create({
     gap: Spacing.xxs,
     marginBottom: Spacing.xs,
   },
-  photoActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.xs,
-  },
-  childPhotoRow: {
-    flexDirection: 'row',
+  childPhotoSection: {
     alignItems: 'center',
     gap: Spacing.sm,
-  },
-  credentialsBox: {
-    backgroundColor: Colors.primarySurface,
-    borderWidth: 1.5,
-    borderColor: Colors.primarySoft,
-    borderRadius: Radius.xl,
-    padding: Spacing.md,
-    gap: Spacing.xs,
   },
 });
