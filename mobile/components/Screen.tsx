@@ -1,29 +1,23 @@
 import { ScrollView, type ScrollViewProps } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-interface ScreenScrollViewProps extends ScrollViewProps {
-  children: React.ReactNode;
-}
+import { Spacing } from '@/constants/theme';
 
 export default function ScreenScrollView({
-  children,
   contentContainerStyle,
+  keyboardShouldPersistTaps = 'handled',
   ...props
-}: ScreenScrollViewProps) {
+}: ScrollViewProps) {
   const insets = useSafeAreaInsets();
 
   return (
     <ScrollView
-      {...props}
+      keyboardShouldPersistTaps={keyboardShouldPersistTaps}
       contentContainerStyle={[
-        {
-          paddingBottom: insets.bottom + 24,
-        },
         contentContainerStyle,
+        { paddingBottom: Math.max(insets.bottom, Spacing.md) + Spacing.xl },
       ]}
-    >
-      {children}
-    </ScrollView>
+      {...props}
+    />
   );
 }
-
