@@ -47,7 +47,7 @@ model Responsible {
   createdAt                DateTime            @default(now())
   families                 FamilyResponsible[]
   approvedRewards          RewardRedemption[]  @relation("RewardApprovedBy")
-  approvedTaskCompletions  TaskCompletion[]    @relation("TaskApprovedBy")
+  reviewedTaskCompletions  TaskCompletion[]    @relation("TaskReviewedBy")
   photo                    File?               @relation(fields: [photoFileId], references: [id], onDelete: SetNull)
 
   @@map("responsible")
@@ -105,7 +105,7 @@ model Task {
   points        Int
   dueDate       DateTime?
   requiredProof Boolean       @default(false)
-  status        TaskStatus    @default(PENDENTE)
+  status        TaskStatus    @default(ABERTA)
   createdAt     DateTime      @default(now())
 
   family      Family           @relation(fields: [familyId], references: [id], onDelete: Cascade)
@@ -116,20 +116,24 @@ model Task {
 }
 
 model TaskCompletion {
-  id           String       @id @default(uuid()) @db.Uuid
-  taskId       String       @db.Uuid
-  childId      String       @db.Uuid
-  proofFileId  String?      @unique @db.Uuid
-  status       TaskStatus   @default(EM_ANALISE)
-  approvedById String?      @db.Uuid
-  completedAt  DateTime?
-  approvedAt   DateTime?
+  id              String               @id @default(uuid()) @db.Uuid
+  taskId          String               @db.Uuid
+  childId         String               @db.Uuid
+  proofFileId     String?              @unique @db.Uuid
+  status          TaskCompletionStatus @default(EM_ANALISE)
+  reviewedById    String?              @db.Uuid
+  completedAt     DateTime             @default(now())
+  reviewedAt      DateTime?
+  rejectionReason String?
 
-  approvedBy Responsible? @relation("TaskApprovedBy", fields: [approvedById], references: [id])
+  reviewedBy Responsible? @relation("TaskReviewedBy", fields: [reviewedById], references: [id])
   child      Child        @relation(fields: [childId], references: [id], onDelete: Cascade)
   task       Task         @relation(fields: [taskId], references: [id], onDelete: Cascade)
   proof      File?        @relation(fields: [proofFileId], references: [id], onDelete: SetNull)
 
+  @@index([taskId])
+  @@index([childId])
+  @@index([status])
   @@map("task_completion")
 }
 
@@ -192,8 +196,12 @@ enum TaskCategory {
 }
 
 enum TaskStatus {
-  PENDENTE
-  EM_ANDAMENTO
+  ABERTA
+  EM_ANALISE
+  FECHADA
+}
+
+enum TaskCompletionStatus {
   EM_ANALISE
   APROVADA
   RECUSADA

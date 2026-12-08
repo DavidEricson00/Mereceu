@@ -3,6 +3,7 @@ import {
   create,
   findAll,
   findById,
+  getChildPoints,
   join,
   leave,
   regenerateInviteCode,
@@ -17,6 +18,7 @@ import { validate } from '@middlewares/validate.middleware.js';
 import rewardRoute from '@routes/reward.route.js';
 import rewardRedemptionRoute from '@routes/rewardRedemption.route.js';
 import taskRoute from '@routes/task.route.js';
+import taskCompletionRoute from '@routes/taskCompletion.route.js';
 import { addChildFamilySchema } from '@validations/family/add-child.schema.js';
 import { createFamilySchema } from '@validations/family/create.schema.js';
 import { familyChildParamsSchema } from '@validations/family/family-child-params.schema.js';
@@ -104,6 +106,13 @@ router.post(
   addChild,
 );
 
+router.get(
+  '/:familyId/children/:childId/points',
+  ...protect('RESPONSIBLE', 'CHILD'),
+  validate(familyChildParamsSchema, 'params'),
+  getChildPoints,
+);
+
 router.delete(
   '/:familyId/children/:childId',
   ...protect('RESPONSIBLE'),
@@ -114,5 +123,6 @@ router.delete(
 router.use('/:familyId/rewards', rewardRoute);
 router.use('/:familyId/tasks', taskRoute);
 router.use('/:familyId', rewardRedemptionRoute);
+router.use('/:familyId/completions', taskCompletionRoute);
 
 export default router;

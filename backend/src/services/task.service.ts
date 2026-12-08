@@ -1,6 +1,8 @@
 import {
   create,
   findByIdInFamily,
+  findManyInFamily,
+  findProofFilesByTaskId,
   remove,
   update,
   type CreateTaskData,
@@ -8,11 +10,12 @@ import {
   type UpdateTaskData,
 } from '../repositories/task.repository.js';
 
-import type { AuthRole } from '@/constants/auth.js';
+import { AUTH_ROLES, type AuthRole } from '@/constants/auth.js';
 import { ERROR_CODES } from '@/constants/error-codes.js';
 import { HTTP_STATUS } from '@/constants/http-status.js';
 import { STORAGE_FOLDERS } from '@/constants/storage.js';
 import { AppError } from '@/errors/app-error.js';
+import { TaskStatus } from '@/generated/prisma/enums.js';
 import {
   requireFamilyMember,
   requireFamilyResponsible,
@@ -23,6 +26,7 @@ import {
   saveFile,
 } from '@/services/file.service.js';
 import { removeUndefined } from '@/utils/remove-undefined.js';
+import type { ListTasksQuery } from '@/validations/task/list-query.schema.js';
 import { taskPublicSchema } from '@/validations/task/response.schema.js';
 
 type Actor = { id: string; role: AuthRole };
@@ -54,6 +58,25 @@ async function toTaskResponse(task: Task) {
     ...rest,
     imageUrl: await resolvePhotoUrl(image ?? null),
   });
+}
+
+export async function listTasks(
+  familyId: string,
+  actor: Actor,
+  filters: ListTasksQuery,
+) {
+  await requireFamilyMember(familyId, actor.id, actor.role);
+
+  const effectiveStatus =
+    filters.status ??
+    (actor.role === AUTH_ROLES.CHILD ? TaskStatus.ABERTA : undefined);
+
+  const tasks = await findManyInFamily(familyId, {
+    ...(effectiveStatus ? { status: effectiveStatus } : {}),
+    ...(filters.category ? { category: filters.category } : {}),
+  });
+
+  return Promise.all(tasks.map(toTaskResponse));
 }
 
 export async function getTask(familyId: string, taskId: string, actor: Actor) {
@@ -105,6 +128,22 @@ export async function updateTask(
   await requireFamilyResponsible(familyId, responsibleId);
 
   const currentTask = await findTaskOrFail(familyId, taskId);
+
+  if (currentTask.status === TaskStatus.EM_ANALISE) {
+    throw new AppError(
+      HTTP_STATUS.CONFLICT,
+      ERROR_CODES.TASK_IN_REVIEW_NOT_EDITABLE,
+      'Não é possível editar uma tarefa que está em análise.',
+    );
+  }
+
+  if (currentTask.status === TaskStatus.FECHADA) {
+    throw new AppError(
+      HTTP_STATUS.CONFLICT,
+      ERROR_CODES.TASK_CLOSED_NOT_EDITABLE,
+      'Não é possível editar uma tarefa que já foi fechada.',
+    );
+  }
 
   const { removeImage, ...fields } = data;
 
@@ -169,9 +208,22 @@ export async function deleteTask(
 
   const currentTask = await findTaskOrFail(familyId, taskId);
 
+  if (currentTask.status === TaskStatus.EM_ANALISE) {
+    throw new AppError(
+      HTTP_STATUS.CONFLICT,
+      ERROR_CODES.TASK_IN_REVIEW_NOT_DELETABLE,
+      'Não é possível excluir uma tarefa que está em análise.',
+    );
+  }
+
+  const proofFiles = await findProofFilesByTaskId(taskId);
+
   await remove(familyId, taskId);
 
-  if (currentTask.image) {
-    await discardFile(currentTask.image);
-  }
+  const filesToDiscard = [
+    ...(currentTask.image ? [currentTask.image] : []),
+    ...proofFiles,
+  ];
+
+  await Promise.all(filesToDiscard.map((file) => discardFile(file)));
 }

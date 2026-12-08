@@ -1,9 +1,6 @@
 import { z } from 'zod';
 
-import {
-  taskCategorySchema,
-  taskStatusSchema,
-} from '@/validations/shared/enums.schema.js';
+import { taskCategorySchema } from '@/validations/shared/enums.schema.js';
 import {
   booleanFromForm,
   nullableDateFromForm,
@@ -30,7 +27,6 @@ export const updateTaskSchema = z.object({
     .optional(),
   dueDate: nullableDateFromForm.optional(),
   requiredProof: booleanFromForm.optional(),
-  status: taskStatusSchema.optional(),
   removeImage: booleanFromForm.optional(),
 });
 

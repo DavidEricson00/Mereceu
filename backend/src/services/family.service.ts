@@ -5,6 +5,7 @@ import {
   findByInviteCode,
   findResponsibleLink,
   findChildLink,
+  findChildPoints,
   addResponsible,
   removeResponsible,
   findAllByUserId,
@@ -37,12 +38,16 @@ import {
 } from '@/repositories/child.repository.js';
 import type { StoredPhoto } from '@/repositories/file.repository.js';
 import { findImagesByFamilyId as findRewardImagesByFamilyId } from '@/repositories/reward.repository.js';
-import { findImagesByFamilyId as findTaskImagesByFamilyId } from '@/repositories/task.repository.js';
+import {
+  findImagesByFamilyId as findTaskImagesByFamilyId,
+  findProofFilesByFamilyId as findTaskProofFilesByFamilyId,
+} from '@/repositories/task.repository.js';
 import { generateInviteCode } from '@/utils/familyCode.js';
 import type { AddChildFamilyInput } from '@/validations/family/add-child.schema.js';
 import type { CreateFamilyInput } from '@/validations/family/create.schema.js';
 import type { FamilyIdParams } from '@/validations/family/family-params.schema.js';
 import type { JoinFamilyInput } from '@/validations/family/join.schema.js';
+import { childPointsResponseSchema } from '@/validations/family/points-response.schema.js';
 import type { RemoveChildFamilyInput } from '@/validations/family/remove-child.schema.js';
 import {
   familyChildResponseSchema,
@@ -310,15 +315,18 @@ export async function deleteFamily(familyId: string, actor: Actor) {
 
   await requireFamilyAdmin(family.id, actor.id);
 
-  const [rewardImages, taskImages] = await Promise.all([
+  const [rewardImages, taskImages, taskProofFiles] = await Promise.all([
     findRewardImagesByFamilyId(family.id),
     findTaskImagesByFamilyId(family.id),
+    findTaskProofFilesByFamilyId(family.id),
   ]);
 
   await remove(familyId);
 
   await Promise.all(
-    [...rewardImages, ...taskImages].map((image) => discardFile(image)),
+    [...rewardImages, ...taskImages, ...taskProofFiles].map((image) =>
+      discardFile(image),
+    ),
   );
 }
 
@@ -463,6 +471,44 @@ export async function removeChildFromFamily(
   await requireFamilyChild(family.id, child.id);
 
   await removeChild(family.id, child.id);
+}
+
+export async function getChildPointsInFamily(
+  familyId: string,
+  childId: string,
+  actor: Actor,
+) {
+  if (actor.role === AUTH_ROLES.CHILD) {
+    if (actor.id !== childId) {
+      throw new AppError(
+        HTTP_STATUS.NOT_FOUND,
+        ERROR_CODES.RESOURCE_NOT_FOUND,
+        'A criança não faz parte dessa família.',
+      );
+    }
+
+    await requireFamilyChild(familyId, actor.id);
+  } else if (actor.role === AUTH_ROLES.RESPONSIBLE) {
+    await requireFamilyResponsible(familyId, actor.id);
+  } else {
+    throw new AppError(
+      HTTP_STATUS.FORBIDDEN,
+      ERROR_CODES.FORBIDDEN,
+      'Tipo de usuário não permitido.',
+    );
+  }
+
+  const childPoints = await findChildPoints(familyId, childId);
+
+  if (!childPoints) {
+    throw new AppError(
+      HTTP_STATUS.NOT_FOUND,
+      ERROR_CODES.RESOURCE_NOT_FOUND,
+      'A criança não faz parte dessa família.',
+    );
+  }
+
+  return childPointsResponseSchema.parse(childPoints);
 }
 
 export async function leaveFamily(familyId: string, actor: Actor) {

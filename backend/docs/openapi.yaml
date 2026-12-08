@@ -42,6 +42,8 @@ tags:
     description: Gerenciamento e participação em famílias.
   - name: Task
     description: Gerenciamento de tarefas da família.
+  - name: Task Completion
+    description: Envio, listagem, cancelamento e revisão (aprovação/recusa) de atividades realizadas por crianças.
   - name: Reward
     description: Gerenciamento de recompensas da família.
   - name: Reward Redemption
@@ -851,6 +853,48 @@ paths:
         '404':
           description: Família, criança ou vínculo não encontrado.
 
+  /family/{familyId}/children/{childId}/points:
+    get:
+      tags:
+        - Family
+      summary: Consultar saldo de pontos da criança na família
+      description: |
+        Retorna o saldo disponível de pontos de uma criança em uma família específica (`FamilyChild.points`).
+        Operação somente leitura.
+
+        **Permissões:**
+        - **Responsável** (ADMINISTRADOR ou RESPONSAVEL) vinculado à família: pode consultar o saldo de qualquer criança daquela família.
+        - **Criança** vinculada à família: pode consultar apenas o próprio saldo (`childId` do token igual ao `:childId` da URL).
+      operationId: getChildPoints
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/FamilyId'
+        - $ref: '#/components/parameters/ChildId'
+      responses:
+        '200':
+          description: Saldo de pontos encontrado com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChildPointsResponseWrapper'
+              example:
+                success: true
+                code: FETCHED
+                message: Saldo de pontos encontrado com sucesso.
+                data:
+                  childId: 550e8400-e29b-41d4-a716-446655440002
+                  familyId: 550e8400-e29b-41d4-a716-446655440000
+                  points: 45
+        '400':
+          description: ID da família ou da criança inválido (`INVALID_INPUT`).
+        '401':
+          description: Token JWT ausente, inválido ou expirado.
+        '403':
+          description: O responsável autenticado não faz parte da família (`FORBIDDEN`).
+        '404':
+          description: Criança não pertence à família, vínculo inexistente ou criança tentando consultar o saldo de outra criança (`RESOURCE_NOT_FOUND`).
+
   /family/{familyId}/rewards:
     post:
       tags:
@@ -1340,6 +1384,49 @@ paths:
   # ============================================================
 
   /family/{familyId}/tasks:
+    get:
+      tags:
+        - Task
+      summary: Listar tarefas da família
+      description: |
+        Lista as tarefas da família ordenadas da mais recente para a mais antiga.
+        Responsáveis e crianças vinculados à família podem consultar.
+
+        - Quando o chamador é **criança**, o filtro padrão é `status=ABERTA` caso `status` não seja informado.
+        - Quando o chamador é **responsável**, nenhum filtro é aplicado por padrão.
+      operationId: listTasks
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/FamilyId'
+        - name: status
+          in: query
+          required: false
+          description: Filtra tarefas pelo status (`ABERTA`, `EM_ANALISE` ou `FECHADA`). Para crianças, o padrão é `ABERTA`.
+          schema:
+            $ref: '#/components/schemas/TaskStatus'
+        - name: category
+          in: query
+          required: false
+          description: Filtra tarefas pela categoria.
+          schema:
+            $ref: '#/components/schemas/TaskCategory'
+      responses:
+        '200':
+          description: Tarefas listadas com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskListResponseWrapper'
+        '400':
+          description: ID da família ou filtros de consulta inválidos (`INVALID_INPUT`).
+        '401':
+          description: Token JWT ausente, inválido ou expirado.
+        '403':
+          description: O responsável não faz parte da família.
+        '404':
+          description: A criança não faz parte da família.
+
     post:
       tags:
         - Task
@@ -1354,8 +1441,7 @@ paths:
         **Multipart:** campos numéricos e booleanos chegam como texto (`"15"`, `"true"`, `"false"`).
         `dueDate` vazio equivale a sem data.
 
-        `status` não é aceito na criação: toda tarefa nasce `PENDENTE`.
-        Não existe rota de listagem; as tarefas da família vêm em `GET /family/{familyId}`.
+        `status` não é aceito na criação: toda tarefa nasce `ABERTA`.
       operationId: createTask
       security:
         - bearerAuth: []
@@ -1400,7 +1486,7 @@ paths:
                   points: 10
                   dueDate: '2026-10-25T18:00:00.000Z'
                   requiredProof: false
-                  status: PENDENTE
+                  status: ABERTA
                   createdAt: '2026-09-28T12:00:00.000Z'
                   imageUrl: null
         '400':
@@ -1446,7 +1532,7 @@ paths:
                   points: 10
                   dueDate: '2026-10-25T18:00:00.000Z'
                   requiredProof: false
-                  status: PENDENTE
+                  status: ABERTA
                   createdAt: '2026-09-28T12:00:00.000Z'
                   imageUrl: null
         '400':
@@ -1463,8 +1549,11 @@ paths:
         - Task
       summary: Atualizar tarefa
       description: |
-        Atualiza uma tarefa. Qualquer responsável vinculado à família pode realizar esta operação.
+        Atualiza uma tarefa que esteja com status `ABERTA`. Qualquer responsável vinculado à família pode realizar esta operação.
         Informe pelo menos um campo **ou** uma imagem.
+
+        Tarefas com status `EM_ANALISE` ou `FECHADA` não podem ser editadas.
+        O campo `status` é controlado exclusivamente pelo fluxo de envios e revisões (`TaskCompletion`).
 
         **Imagem:**
         - Para trocar, envie `image` em `multipart/form-data` (JPEG, PNG ou WebP, até 5 MB). A imagem anterior é removida depois que a nova é salva.
@@ -1500,10 +1589,6 @@ paths:
                 summary: Atualizar pontuação
                 value:
                   points: 15
-              status:
-                summary: Atualizar status
-                value:
-                  status: EM_ANDAMENTO
               removeImage:
                 summary: Remover a imagem
                 value:
@@ -1539,7 +1624,7 @@ paths:
                   points: 15
                   dueDate: '2026-10-25T18:00:00.000Z'
                   requiredProof: true
-                  status: EM_ANDAMENTO
+                  status: ABERTA
                   createdAt: '2026-09-28T12:00:00.000Z'
                   imageUrl: null
         '400':
@@ -1550,6 +1635,8 @@ paths:
           description: O usuário autenticado é uma criança ou o responsável não faz parte da família.
         '404':
           description: Tarefa não encontrada ou pertencente a outra família.
+        '409':
+          description: Tarefa não editável por estar em análise (`TASK_IN_REVIEW_NOT_EDITABLE`) ou fechada (`TASK_CLOSED_NOT_EDITABLE`).
 
     delete:
       tags:
@@ -1557,7 +1644,10 @@ paths:
       summary: Excluir tarefa
       description: |
         Exclui uma tarefa definitivamente. Qualquer responsável vinculado à família pode realizar
-        esta operação. O arquivo de imagem, se houver, também é removido.
+        esta operação. O arquivo de imagem da tarefa e eventuais arquivos de prova das conclusões
+        associadas também são removidos.
+
+        Tarefas com status `EM_ANALISE` não podem ser excluídas. Tarefas `ABERTA` e `FECHADA` podem ser excluídas.
       operationId: deleteTask
       security:
         - bearerAuth: []
@@ -1584,6 +1674,226 @@ paths:
           description: O usuário autenticado é uma criança ou o responsável não faz parte da família.
         '404':
           description: Tarefa não encontrada ou pertencente a outra família.
+        '409':
+          description: Tarefa em análise não pode ser excluída (`TASK_IN_REVIEW_NOT_DELETABLE`).
+
+  # ============================================================
+  # TASK COMPLETION
+  # ============================================================
+
+  /family/{familyId}/tasks/{taskId}/completions:
+    post:
+      tags:
+        - Task Completion
+      summary: Enviar atividade para análise
+      description: |
+        Permite que uma criança vinculada à família envie a conclusão de uma tarefa com status `ABERTA`.
+        Na mesma transação, cria a `TaskCompletion` com status `EM_ANALISE` e muda a tarefa para `EM_ANALISE`.
+
+        **Regras de prova (foto):**
+        - Envie a foto via `multipart/form-data` no campo `proof` (JPEG, PNG ou WebP, até 5 MB).
+        - Se `requiredProof = true`, a foto é obrigatória (`TASK_PROOF_REQUIRED`).
+        - Se `requiredProof = false`, não envie foto (`TASK_PROOF_NOT_ALLOWED`).
+
+        **Prazo:** se `dueDate` estiver definido e já tiver passado, o envio é bloqueado (`TASK_EXPIRED`).
+      operationId: createTaskCompletion
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/FamilyId'
+        - $ref: '#/components/parameters/TaskId'
+      requestBody:
+        required: false
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SubmitTaskCompletionMultipartRequest'
+            encoding:
+              proof:
+                contentType: image/jpeg, image/png, image/webp
+      responses:
+        '201':
+          description: Atividade enviada para análise com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskCompletionPublicResponseWrapper'
+        '400':
+          description: IDs inválidos (`INVALID_INPUT`), formato/tamanho de imagem inválido, prova obrigatória ausente (`TASK_PROOF_REQUIRED`) ou prova enviada quando não permitida (`TASK_PROOF_NOT_ALLOWED`).
+        '401':
+          description: Token JWT ausente, inválido ou expirado.
+        '403':
+          description: Usuário autenticado não é uma criança.
+        '404':
+          description: Criança não pertence à família ou tarefa não encontrada na família (`RESOURCE_NOT_FOUND`).
+        '409':
+          description: Tarefa não está aberta (`TASK_NOT_OPEN`) ou prazo expirado (`TASK_EXPIRED`).
+
+  /family/{familyId}/completions:
+    get:
+      tags:
+        - Task Completion
+      summary: Listar envios de atividades da família
+      description: |
+        Lista os envios (`TaskCompletion`) ordenados do mais recente para o mais antigo (`completedAt DESC`).
+
+        - **Criança:** vê apenas os próprios envios na família. Aceita filtro `status`.
+        - **Responsável:** vê o histórico completo da família sem filtro por padrão. Aceita filtros `status`, `childId` e `taskId`.
+      operationId: listTaskCompletions
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/FamilyId'
+        - name: status
+          in: query
+          required: false
+          description: Filtra envios pelo status (`EM_ANALISE`, `APROVADA`, `RECUSADA`).
+          schema:
+            $ref: '#/components/schemas/TaskCompletionStatus'
+        - name: childId
+          in: query
+          required: false
+          description: Filtra envios por criança (aplicado apenas para responsáveis).
+          schema:
+            type: string
+            format: uuid
+        - name: taskId
+          in: query
+          required: false
+          description: Filtra envios por tarefa (aplicado apenas para responsáveis).
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Envios de atividades listados com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskCompletionListResponseWrapper'
+        '400':
+          description: ID da família ou filtros de consulta inválidos (`INVALID_INPUT`).
+        '401':
+          description: Token JWT ausente, inválido ou expirado.
+        '403':
+          description: O responsável não faz parte da família.
+        '404':
+          description: A criança não faz parte da família.
+
+  /family/{familyId}/completions/{completionId}:
+    delete:
+      tags:
+        - Task Completion
+      summary: Cancelar envio de atividade
+      description: |
+        Permite que a própria criança dona do envio cancele uma `TaskCompletion` que ainda está `EM_ANALISE`.
+        O registro é excluído, a tarefa volta para `ABERTA` na mesma transação, e eventual arquivo de prova é removido.
+      operationId: cancelTaskCompletion
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/FamilyId'
+        - $ref: '#/components/parameters/CompletionId'
+      responses:
+        '200':
+          description: Envio de atividade cancelado com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeletedResponse'
+              example:
+                success: true
+                code: DELETED
+                message: Envio de atividade cancelado com sucesso.
+                data: null
+        '400':
+          description: IDs inválidos (`INVALID_INPUT`).
+        '401':
+          description: Token JWT ausente, inválido ou expirado.
+        '403':
+          description: Usuário não é criança ou o envio pertence a outra criança (`TASK_COMPLETION_NOT_OWNER`).
+        '404':
+          description: Criança não pertence à família ou envio não encontrado na família (`RESOURCE_NOT_FOUND`).
+        '409':
+          description: Envio não está mais em análise (`TASK_COMPLETION_NOT_IN_REVIEW`).
+
+  /family/{familyId}/completions/{completionId}/approve:
+    patch:
+      tags:
+        - Task Completion
+      summary: Aprovar envio de atividade
+      description: |
+        Permite que qualquer responsável da família aprove um envio com status `EM_ANALISE`.
+        Na mesma transação:
+        1. Atualiza o envio para `APROVADA` com `reviewedById` e `reviewedAt`;
+        2. Fecha a tarefa (`FECHADA`);
+        3. Soma `task.points` ao saldo da criança naquela família (`FamilyChild.points`).
+      operationId: approveTaskCompletion
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/FamilyId'
+        - $ref: '#/components/parameters/CompletionId'
+      responses:
+        '200':
+          description: Atividade aprovada com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskCompletionPublicResponseWrapper'
+        '400':
+          description: IDs inválidos (`INVALID_INPUT`).
+        '401':
+          description: Token JWT ausente, inválido ou expirado.
+        '403':
+          description: Usuário não é responsável ou não faz parte da família.
+        '404':
+          description: Envio não encontrado na família (`RESOURCE_NOT_FOUND`).
+        '409':
+          description: Envio não está em análise (`TASK_COMPLETION_NOT_IN_REVIEW`) ou a criança não pertence mais à família (`CHILD_NOT_IN_FAMILY`).
+
+  /family/{familyId}/completions/{completionId}/reject:
+    patch:
+      tags:
+        - Task Completion
+      summary: Recusar envio de atividade
+      description: |
+        Permite que qualquer responsável da família recuse um envio com status `EM_ANALISE`.
+        Na mesma transação:
+        1. Atualiza o envio para `RECUSADA` com `reviewedById`, `reviewedAt` e `rejectionReason` (opcional);
+        2. Reabre a tarefa (`ABERTA`).
+        Nenhum ponto é creditado e o registro recusado permanece no histórico.
+      operationId: rejectTaskCompletion
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/FamilyId'
+        - $ref: '#/components/parameters/CompletionId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RejectTaskCompletionRequest'
+            example:
+              rejectionReason: Faltou guardar os brinquedos no armário.
+      responses:
+        '200':
+          description: Atividade recusada com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskCompletionPublicResponseWrapper'
+        '400':
+          description: IDs ou corpo inválidos (`INVALID_INPUT`).
+        '401':
+          description: Token JWT ausente, inválido ou expirado.
+        '403':
+          description: Usuário não é responsável ou não faz parte da família.
+        '404':
+          description: Envio não encontrado na família (`RESOURCE_NOT_FOUND`).
+        '409':
+          description: Envio não está em análise (`TASK_COMPLETION_NOT_IN_REVIEW`).
 
   # ============================================================
   # HEALTH
@@ -1669,6 +1979,16 @@ components:
         type: string
         format: uuid
       example: 550e8400-e29b-41d4-a716-446655440003
+
+    CompletionId:
+      name: completionId
+      in: path
+      required: true
+      description: ID do envio de atividade (`TaskCompletion`).
+      schema:
+        type: string
+        format: uuid
+      example: 550e8400-e29b-41d4-a716-446655440005
 
     RewardId:
       name: rewardId
@@ -1837,6 +2157,115 @@ components:
           format: date-time
         imageUrl:
           $ref: '#/components/schemas/ImageUrl'
+
+    TaskCompletionTaskSummary:
+      type: object
+      required:
+        - id
+        - title
+        - category
+        - points
+        - requiredProof
+        - status
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        category:
+          $ref: '#/components/schemas/TaskCategory'
+        points:
+          type: integer
+        requiredProof:
+          type: boolean
+        status:
+          $ref: '#/components/schemas/TaskStatus'
+
+    TaskCompletionChildSummary:
+      type: object
+      required:
+        - id
+        - name
+        - username
+        - photoUrl
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        username:
+          type: string
+        photoUrl:
+          $ref: '#/components/schemas/PhotoUrl'
+
+    TaskCompletionReviewerSummary:
+      type: object
+      required:
+        - id
+        - name
+        - photoUrl
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        photoUrl:
+          $ref: '#/components/schemas/PhotoUrl'
+
+    TaskCompletionPublic:
+      type: object
+      required:
+        - id
+        - taskId
+        - childId
+        - status
+        - completedAt
+        - reviewedById
+        - reviewedAt
+        - rejectionReason
+        - proofUrl
+        - task
+        - child
+        - reviewedBy
+      properties:
+        id:
+          type: string
+          format: uuid
+        taskId:
+          type: string
+          format: uuid
+        childId:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/TaskCompletionStatus'
+        completedAt:
+          type: string
+          format: date-time
+        reviewedById:
+          type: string
+          format: uuid
+          nullable: true
+        reviewedAt:
+          type: string
+          format: date-time
+          nullable: true
+        rejectionReason:
+          type: string
+          nullable: true
+        proofUrl:
+          $ref: '#/components/schemas/ImageUrl'
+        task:
+          $ref: '#/components/schemas/TaskCompletionTaskSummary'
+        child:
+          $ref: '#/components/schemas/TaskCompletionChildSummary'
+        reviewedBy:
+          allOf:
+            - $ref: '#/components/schemas/TaskCompletionReviewerSummary'
+          nullable: true
 
 
     # ----------------------------------------------------------
@@ -2185,8 +2614,6 @@ components:
         requiredProof:
           type: boolean
           description: Indica se requer comprovação por foto.
-        status:
-          $ref: '#/components/schemas/TaskStatus'
         removeImage:
           type: boolean
           description: Quando true, remove a imagem atual. Não pode ser combinado com o envio de uma imagem nova.
@@ -2220,13 +2647,32 @@ components:
         requiredProof:
           type: boolean
           description: Enviar `true` ou `false`.
-        status:
-          $ref: '#/components/schemas/TaskStatus'
         removeImage:
           type: boolean
           description: Enviar `true` para remover a imagem atual. Não enviar junto com `image`.
         image:
           $ref: '#/components/schemas/ImageFile'
+
+    # --- Envios de Tarefas (TaskCompletion) ---
+
+    SubmitTaskCompletionMultipartRequest:
+      type: object
+      description: |
+        Envio via multipart/form-data. O campo `proof` é obrigatório quando `requiredProof = true`
+        e proibido quando `requiredProof = false`.
+      properties:
+        proof:
+          $ref: '#/components/schemas/ImageFile'
+
+    RejectTaskCompletionRequest:
+      type: object
+      description: Corpo opcional para informar o motivo da recusa.
+      properties:
+        rejectionReason:
+          type: string
+          maxLength: 500
+          nullable: true
+          description: Motivo opcional da recusa do envio.
 
     # --- Recompensas ---
 
@@ -2407,8 +2853,13 @@ components:
     TaskStatus:
       type: string
       enum:
-        - PENDENTE
-        - EM_ANDAMENTO
+        - ABERTA
+        - EM_ANALISE
+        - FECHADA
+
+    TaskCompletionStatus:
+      type: string
+      enum:
         - EM_ANALISE
         - APROVADA
         - RECUSADA
@@ -3086,6 +3537,42 @@ components:
         data:
           $ref: '#/components/schemas/FamilyChild'
 
+    ChildPointsResponse:
+      type: object
+      required:
+        - childId
+        - familyId
+        - points
+      properties:
+        childId:
+          type: string
+          format: uuid
+        familyId:
+          type: string
+          format: uuid
+        points:
+          type: integer
+          example: 45
+
+    ChildPointsResponseWrapper:
+      type: object
+      required:
+        - success
+        - code
+        - message
+        - data
+      properties:
+        success:
+          type: boolean
+          example: true
+        code:
+          type: string
+          example: FETCHED
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/ChildPointsResponse'
+
     LoginCodeResponseWrapper:
       type: object
       required:
@@ -3123,6 +3610,67 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/TaskPublic'
+
+    TaskListResponseWrapper:
+      type: object
+      required:
+        - success
+        - code
+        - message
+        - data
+      properties:
+        success:
+          type: boolean
+          example: true
+        code:
+          type: string
+          example: FETCHED
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/TaskPublic'
+
+    TaskCompletionPublicResponseWrapper:
+      type: object
+      required:
+        - success
+        - code
+        - message
+        - data
+      properties:
+        success:
+          type: boolean
+          example: true
+        code:
+          type: string
+          example: CREATED
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/TaskCompletionPublic'
+
+    TaskCompletionListResponseWrapper:
+      type: object
+      required:
+        - success
+        - code
+        - message
+        - data
+      properties:
+        success:
+          type: boolean
+          example: true
+        code:
+          type: string
+          example: FETCHED
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/TaskCompletionPublic'
 
     RewardResponseWrapper:
       type: object
