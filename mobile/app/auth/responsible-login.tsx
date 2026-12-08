@@ -1,54 +1,50 @@
-import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import React, { useState } from 'react';
+import { useState } from 'react';
 import {
-  ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { getFriendlyApiErrorMessage } from '@/api/error-messages';
 import AuthHeader from '@/components/AuthHeader';
-import { Colors } from '@/constants/colors';
+import { AppText, Button, Card, Input, useToast } from '@/components/ui';
+import { APP_ICONS, Colors, Spacing, TouchTarget } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
-import { ApiError } from '@/errors/ApiError';
 
 export default function ResponsibleLoginScreen() {
   const { signInResponsible } = useAuth();
-  const [email, setEmail] = useState<string>('');
-  const [password, setPassword] = useState<string>('');
-  const [showPassword, setShowPassword] = useState<boolean>(false);
-  const [loading, setLoading] = useState<boolean>(false);
+  const toast = useToast();
 
-  const handleEmailLogin = async (): Promise<void> => {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  async function handleEmailLogin() {
     if (!email.trim() || !password.trim()) {
-      Alert.alert('Atenção', 'Preencha e-mail e senha.');
+      toast.warning('Preencha e-mail e senha para entrar.');
       return;
     }
+
     try {
       setLoading(true);
       await signInResponsible({ email: email.trim(), password });
       router.replace('/(protected)/(responsible)/(main)/home');
     } catch (error) {
-      const apiError = ApiError.from(error);
-      const fieldMessage =
-        apiError.fieldError('email') ?? apiError.fieldError('password');
-      Alert.alert('Erro ao entrar', fieldMessage ?? apiError.displayMessage);
+      toast.error(getFriendlyApiErrorMessage(error, 'Não foi possível entrar.'));
     } finally {
       setLoading(false);
     }
-  };
+  }
 
   return (
     <SafeAreaView style={styles.safe}>
       <AuthHeader />
+
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -57,20 +53,20 @@ export default function ResponsibleLoginScreen() {
           contentContainerStyle={styles.container}
           keyboardShouldPersistTaps="handled"
         >
-          <Text style={styles.subtitle}>Acesse sua conta para continuar</Text>
+          <View style={styles.heading}>
+            <AppText variant="title" style={styles.center}>
+              Entrar como responsável
+            </AppText>
+            <AppText variant="body" color="textSecondary" style={styles.center}>
+              Use seu e-mail e senha cadastrados.
+            </AppText>
+          </View>
 
-          <Text style={styles.label}>E-mail</Text>
-          <View style={styles.inputWrapper}>
-            <Ionicons
-              name="mail-outline"
-              size={20}
-              color={Colors.textGray}
-              style={styles.inputIcon}
-            />
-            <TextInput
-              style={styles.input}
+          <Card style={styles.formCard}>
+            <Input
+              label="E-mail"
+              icon={APP_ICONS.mail}
               placeholder="nome@exemplo.com"
-              placeholderTextColor="#aaa"
               keyboardType="email-address"
               autoCapitalize="none"
               autoCorrect={false}
@@ -78,58 +74,42 @@ export default function ResponsibleLoginScreen() {
               onChangeText={setEmail}
               editable={!loading}
             />
-          </View>
 
-          <Text style={styles.label}>Senha</Text>
-          <View style={styles.inputWrapper}>
-            <Ionicons
-              name="lock-closed-outline"
-              size={20}
-              color={Colors.textGray}
-              style={styles.inputIcon}
-            />
-            <TextInput
-              style={styles.input}
+            <Input
+              label="Senha"
+              icon={APP_ICONS.lock}
               placeholder="Digite sua senha"
-              placeholderTextColor="#aaa"
-              secureTextEntry={!showPassword}
+              isPassword
               value={password}
               onChangeText={setPassword}
               editable={!loading}
             />
-            <TouchableOpacity
+
+            <Button
+              title="Entrar"
+              size="lg"
+              fullWidth
+              loading={loading}
+              haptic
+              onPress={() => void handleEmailLogin()}
+              style={styles.submitButton}
+            />
+          </Card>
+
+          <View style={styles.footerRow}>
+            <AppText variant="body" color="textSecondary">
+              Ainda não tem conta?
+            </AppText>
+            <Pressable
               accessibilityRole="button"
-              accessibilityLabel={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
-              style={styles.eyeButton}
-              onPress={() => setShowPassword((prev) => !prev)}
-            >
-              <Ionicons
-                name={showPassword ? 'eye-off-outline' : 'eye-outline'}
-                size={20}
-                color={Colors.textGray}
-              />
-            </TouchableOpacity>
-          </View>
-
-          <TouchableOpacity
-            style={[styles.primaryButton, loading && styles.disabledButton]}
-            onPress={handleEmailLogin}
-            disabled={loading}
-          >
-            {loading ? (
-              <ActivityIndicator color="#fff" />
-            ) : (
-              <Text style={styles.primaryButtonText}>Entrar</Text>
-            )}
-          </TouchableOpacity>
-
-          <View style={styles.registerRow}>
-            <Text style={styles.registerText}>Ainda não tem conta? </Text>
-            <TouchableOpacity
+              accessibilityLabel="Ir para cadastro"
+              style={styles.linkButton}
               onPress={() => router.push('/auth/responsible-register')}
             >
-              <Text style={styles.registerLink}>Cadastre-se</Text>
-            </TouchableOpacity>
+              <AppText variant="bodyBold" color="primary">
+                Cadastre-se
+              </AppText>
+            </Pressable>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -138,49 +118,42 @@ export default function ResponsibleLoginScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: Colors.background },
-  flex: { flex: 1 },
-  container: { paddingHorizontal: 28, paddingTop: 24, paddingBottom: 32 },
-  subtitle: {
-    fontSize: 14,
-    color: Colors.textGray,
+  safe: {
+    flex: 1,
+    backgroundColor: Colors.background,
+  },
+  flex: {
+    flex: 1,
+  },
+  container: {
+    paddingHorizontal: Spacing.xl,
+    paddingTop: Spacing.md,
+    paddingBottom: Spacing.xxl,
+    gap: Spacing.lg,
+  },
+  heading: {
+    gap: Spacing.xxs,
+    alignItems: 'center',
+  },
+  center: {
     textAlign: 'center',
-    marginBottom: 24,
   },
-  label: {
-    fontSize: 13,
-    color: Colors.textDark,
-    fontWeight: '600',
-    marginBottom: 6,
+  formCard: {
+    gap: Spacing.md,
+    padding: Spacing.lg,
   },
-  inputWrapper: {
+  submitButton: {
+    marginTop: Spacing.xs,
+  },
+  footerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 28,
-    paddingHorizontal: 14,
-    marginBottom: 16,
-    backgroundColor: '#FAFAFA',
-  },
-  inputIcon: { marginRight: 10 },
-  input: { flex: 1, height: 48, fontSize: 15, color: Colors.textDark },
-  eyeButton: {
-    minWidth: 44,
-    minHeight: 44,
-    alignItems: 'center',
     justifyContent: 'center',
+    gap: Spacing.xs,
   },
-  primaryButton: {
-    backgroundColor: Colors.primary,
-    borderRadius: 30,
-    paddingVertical: 15,
-    alignItems: 'center',
-    marginTop: 4,
+  linkButton: {
+    minHeight: TouchTarget.min,
+    justifyContent: 'center',
+    paddingHorizontal: Spacing.xxs,
   },
-  disabledButton: { opacity: 0.6 },
-  primaryButtonText: { color: '#fff', fontSize: 16, fontWeight: '700' },
-  registerRow: { flexDirection: 'row', justifyContent: 'center', marginTop: 12 },
-  registerText: { fontSize: 14, color: Colors.textGray },
-  registerLink: { fontSize: 14, color: Colors.textDark, fontWeight: '600' },
 });

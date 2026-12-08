@@ -1,35 +1,41 @@
-import React from 'react';
-import { View, Text, Image, TouchableOpacity, StyleSheet, SafeAreaView } from 'react-native';
 import { router } from 'expo-router';
-import { Colors } from '@/constants/colors';
+import { Image, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { AppText, Button } from '@/components/ui';
+import { APP_ICONS, Colors, Spacing } from '@/constants/theme';
 
 export default function WelcomeScreen() {
   return (
     <SafeAreaView style={styles.safe}>
       <View style={styles.container}>
+        <View style={styles.hero}>
+          <Image
+            source={require('@/assets/images/logo-principal.png')}
+            style={styles.logoPrincipal}
+            resizeMode="contain"
+            accessibilityLabel="Logo Mereceu"
+          />
+          <Image
+            source={require('@/assets/images/logo.png')}
+            style={styles.logoTexto}
+            resizeMode="contain"
+            accessibilityLabel="Mereceu"
+          />
+          <AppText variant="body" color="textSecondary" style={styles.subtitle}>
+            Transformando tarefas do dia a dia em conquistas em família.
+          </AppText>
+        </View>
 
-        <Image
-          source={require('@/assets/images/logo-principal.png')}
-          style={styles.logoPrincipal}
-          resizeMode="contain"
-        />
-        <Image
-          source={require('@/assets/images/logo.png')}
-          style={styles.logoTexto}
-          resizeMode="contain"
-        />
-
-        <Text style={styles.subtitle}>
-          Transformando tarefas em conquistas
-        </Text>
-
-        <TouchableOpacity
-          style={styles.button}
+        <Button
+          title="Começar"
+          size="lg"
+          icon={APP_ICONS.chevronRight}
+          iconPosition="right"
+          fullWidth
+          haptic
           onPress={() => router.push('/auth/select-role')}
-        >
-          <Text style={styles.buttonText}>Começar</Text>
-        </TouchableOpacity>
-
+        />
       </View>
     </SafeAreaView>
   );
@@ -42,36 +48,27 @@ const styles = StyleSheet.create({
   },
   container: {
     flex: 1,
-    justifyContent: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: Spacing.xl,
+    paddingVertical: Spacing.xxl,
+  },
+  hero: {
+    flex: 1,
     alignItems: 'center',
-    paddingHorizontal: 28,
+    justifyContent: 'center',
+    gap: Spacing.sm,
   },
   logoPrincipal: {
-    width: 160,
-    height: 160,
+    width: 156,
+    height: 156,
   },
   logoTexto: {
-    width: 140,
-    height: 60,
-    marginBottom: 8,
+    width: 148,
+    height: 52,
   },
   subtitle: {
-    fontSize: 16,
-    color: Colors.textGray,
     textAlign: 'center',
-    marginBottom: 40,
-    lineHeight: 24,
-  },
-  button: {
-    backgroundColor: Colors.primary,
-    borderRadius: 30,
-    paddingVertical: 16,
-    paddingHorizontal: 48,
-    alignItems: 'center',
-  },
-  buttonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '700',
+    maxWidth: 300,
+    marginTop: Spacing.xs,
   },
 });
