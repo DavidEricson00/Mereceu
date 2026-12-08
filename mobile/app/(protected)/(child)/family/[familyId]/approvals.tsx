@@ -1,4 +1,9 @@
 import { useGlobalSearchParams } from 'expo-router';
+
+import {
+  StyleSheet,
+  View,
+} from 'react-native';
 import { StyleSheet, View } from 'react-native';
 
 import {
@@ -8,6 +13,8 @@ import {
 import ChildPointsCard from '@/components/ChildPointsCard';
 
 import {
+  RewardRedemptionsScreen,
+} from '@/components/reward-redemptions/RewardRedemptionsScreen';
   useChildSession,
 } from '@/hooks/use-child-session';
 
@@ -17,12 +24,31 @@ import {
 
 import { Colors } from '@/constants/colors';
 
+import {
+  useChildSession,
+} from '@/hooks/use-child-session';
+
+import {
+  useChildPoints,
+} from '@/hooks/use-child-points';
+
 export default function ChildApprovalsScreen() {
+  const params =
   const { familyId } =
     useGlobalSearchParams<{
       familyId: string;
     }>();
 
+  const familyId =
+    typeof params.familyId === 'string'
+      ? params.familyId
+      : undefined;
+
+  const { session } =
+    useChildSession();
+
+  const points =
+    useChildPoints(familyId);
   const { session } = useChildSession();
 
   const points = useChildPoints(familyId);
@@ -32,6 +58,16 @@ export default function ChildApprovalsScreen() {
       <View style={styles.points}>
         <ChildPointsCard
           points={points.points}
+          familyName={points.familyName}
+          isLoading={points.isLoading}
+          errorMessage={points.errorMessage}
+          onRetry={() =>
+            void points.retry()
+          }
+        />
+      </View>
+
+      <RewardRedemptionsScreen
           familyName={points.familyName ?? undefined}
           isLoading={points.isLoading}
           errorMessage={points.errorMessage}
@@ -44,6 +80,9 @@ export default function ChildApprovalsScreen() {
         role="child"
         childId={session.user.id}
         onRefreshPoints={points.refresh}
+        isRefreshingPoints={
+          points.isRefreshing
+        }
         isRefreshingPoints={points.isRefreshing}
       />
     </View>
