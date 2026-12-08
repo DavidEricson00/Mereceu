@@ -4,6 +4,7 @@ import { taskCategorySchema } from '@/validations/shared/enums.schema.js';
 import {
   booleanFromForm,
   nullableDateFromForm,
+  nullableDescriptionFromForm,
 } from '@/validations/task/create.schema.js';
 
 export const updateTaskSchema = z.object({
@@ -13,12 +14,7 @@ export const updateTaskSchema = z.object({
     .min(1, 'Título é obrigatório.')
     .max(100, 'Título deve possuir no máximo 100 caracteres.')
     .optional(),
-  description: z
-    .string()
-    .trim()
-    .max(500, 'Descrição deve possuir no máximo 500 caracteres.')
-    .nullable()
-    .optional(),
+  description: nullableDescriptionFromForm.optional(),
   category: taskCategorySchema.optional(),
   points: z.coerce
     .number()

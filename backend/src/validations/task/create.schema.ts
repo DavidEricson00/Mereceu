@@ -2,6 +2,18 @@ import { z } from 'zod';
 
 import { taskCategorySchema } from '@/validations/shared/enums.schema.js';
 
+const emptyToNull = (value: unknown) =>
+  typeof value === 'string' && value.trim() === '' ? null : value;
+
+export const nullableDescriptionFromForm = z.preprocess(
+  emptyToNull,
+  z
+    .string()
+    .trim()
+    .max(500, 'Descrição deve possuir no máximo 500 caracteres.')
+    .nullable(),
+);
+
 export const booleanFromForm = z.preprocess((value) => {
   if (value === 'true') {
     return true;
@@ -24,12 +36,7 @@ export const createTaskSchema = z.object({
     .trim()
     .min(1, 'Título é obrigatório.')
     .max(100, 'Título deve possuir no máximo 100 caracteres.'),
-  description: z
-    .string()
-    .trim()
-    .max(500, 'Descrição deve possuir no máximo 500 caracteres.')
-    .nullable()
-    .optional(),
+  description: nullableDescriptionFromForm.optional(),
   category: taskCategorySchema,
   points: z.coerce
     .number()
