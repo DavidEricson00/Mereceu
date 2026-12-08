@@ -1,15 +1,51 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { useGlobalSearchParams } from 'expo-router';
+import { StyleSheet, View } from 'react-native';
+
+import {
+  TaskCompletionsScreen,
+} from '@/components/task-completions/TaskCompletionsScreen';
+
+import ChildPointsCard from '@/components/ChildPointsCard';
+
+import {
+  useChildSession,
+} from '@/hooks/use-child-session';
+
+import {
+  useChildPoints,
+} from '@/hooks/use-child-points';
 
 import { Colors } from '@/constants/colors';
 
 export default function ChildApprovalsScreen() {
+  const { familyId } =
+    useGlobalSearchParams<{
+      familyId: string;
+    }>();
+
+  const { session } = useChildSession();
+
+  const points = useChildPoints(familyId);
+
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Aprovações</Text>
+      <View style={styles.points}>
+        <ChildPointsCard
+          points={points.points}
+          familyName={points.familyName ?? undefined}
+          isLoading={points.isLoading}
+          errorMessage={points.errorMessage}
+          onRetry={() => void points.retry()}
+        />
+      </View>
 
-      <Text style={styles.emptyText}>
-        Nenhuma aprovação disponível no momento.
-      </Text>
+      <TaskCompletionsScreen
+        familyId={familyId}
+        role="child"
+        childId={session.user.id}
+        onRefreshPoints={points.refresh}
+        isRefreshingPoints={points.isRefreshing}
+      />
     </View>
   );
 }
@@ -18,16 +54,10 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: Colors.background,
-    padding: 24,
   },
-  title: {
-    color: Colors.textDark,
-    fontSize: 26,
-    fontWeight: '700',
-    marginBottom: 24,
-  },
-  emptyText: {
-    color: Colors.textGray,
-    fontSize: 15,
+
+  points: {
+    paddingHorizontal: 20,
+    paddingTop: 16,
   },
 });

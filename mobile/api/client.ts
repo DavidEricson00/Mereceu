@@ -1,3 +1,4 @@
+
 import axios, { type AxiosError } from 'axios';
 
 import type { ApiErrorBody } from '@/api/types';
@@ -11,16 +12,15 @@ const API_URL = env.API_URL;
 export const apiClient = axios.create({
   baseURL: API_URL,
   timeout: 15000,
-  headers: {
-    'Content-Type': 'application/json',
-  },
 });
 
 apiClient.interceptors.request.use(async (config) => {
   const token = await tokenStorage.getToken();
+
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
+
   return config;
 });
 
@@ -46,9 +46,12 @@ apiClient.interceptors.response.use(
 
     if (error.request) {
       const isTimeout = error.code === 'ECONNABORTED';
+
       return Promise.reject(
         new ApiError(
-          isTimeout ? ERROR_CODES.TIMEOUT : ERROR_CODES.NETWORK_ERROR,
+          isTimeout
+            ? ERROR_CODES.TIMEOUT
+            : ERROR_CODES.NETWORK_ERROR,
           isTimeout
             ? 'O servidor demorou muito para responder.'
             : 'Não foi possível conectar ao servidor.',
@@ -58,6 +61,13 @@ apiClient.interceptors.response.use(
       );
     }
 
-    return Promise.reject(new ApiError(ERROR_CODES.UNKNOWN_ERROR, error.message, 0, null));
+    return Promise.reject(
+      new ApiError(
+        ERROR_CODES.UNKNOWN_ERROR,
+        error.message,
+        0,
+        null,
+      ),
+    );
   },
 );
