@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { rewardRedemptionStatusSchema } from '@/validations/shared/enums.schema.js';
+
 export const rewardRedemptionResponseSchema = z.object({
   id: z.uuid(),
   familyId: z.uuid(),
@@ -7,7 +9,7 @@ export const rewardRedemptionResponseSchema = z.object({
   rewardId: z.uuid().nullable(),
   rewardName: z.string(),
   costPoints: z.number().int(),
-  status: z.enum(['PENDENTE', 'APROVADO', 'RECUSADO']),
+  status: rewardRedemptionStatusSchema,
   approvedById: z.uuid().nullable(),
   createdAt: z.date(),
   approvedAt: z.date().nullable(),
@@ -17,7 +19,3 @@ export const rewardRedemptionResponseSchema = z.object({
     photoUrl: z.string().nullable(),
   }),
 });
-
-export const rewardRedemptionListResponseSchema = z.array(
-  rewardRedemptionResponseSchema,
-);

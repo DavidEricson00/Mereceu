@@ -1,8 +1,10 @@
 import { z } from 'zod';
 
+import { REWARD_REDEMPTION_STATUSES } from '@/constants/enums.js';
+
 export const listRedemptionsQuerySchema = z.object({
   status: z
-    .enum(['PENDENTE', 'APROVADO', 'RECUSADO'], {
+    .enum(REWARD_REDEMPTION_STATUSES, {
       error: 'status deve ser PENDENTE, APROVADO ou RECUSADO.',
     })
     .optional(),
