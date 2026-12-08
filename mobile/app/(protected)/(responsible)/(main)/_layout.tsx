@@ -2,16 +2,23 @@ import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 import { Image } from 'react-native';
 
+import { APP_ICONS, Colors, FontFamily } from '@/constants/theme';
+
 export default function ResponsibleMainLayout() {
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: '#004AC6',
-        tabBarInactiveTintColor: '#737686',
+        animation: 'none',
+        tabBarActiveTintColor: Colors.primary,
+        tabBarInactiveTintColor: Colors.textGray,
+        tabBarLabelStyle: {
+          fontFamily: FontFamily.bodyBold,
+          fontSize: 12,
+        },
         tabBarStyle: {
-          backgroundColor: '#FFFFFF',
-          borderTopColor: '#C3C6D7',
+          backgroundColor: Colors.surface,
+          borderTopColor: Colors.borderSubtle,
         },
       }}
     >
@@ -23,23 +30,17 @@ export default function ResponsibleMainLayout() {
           headerTitle: () => (
             <Image
               source={require('@/assets/images/logo.png')}
-              style={{
-                width: 120,
-                height: 40,
-              }}
+              style={{ width: 120, height: 38 }}
               resizeMode="contain"
+              accessibilityLabel="Mereceu"
             />
           ),
           headerStyle: {
-            backgroundColor: '#FFFFFF',
+            backgroundColor: Colors.surface,
           },
-          headerShadowVisible: true,
+          headerShadowVisible: false,
           tabBarIcon: ({ color, size }) => (
-            <Ionicons
-              name="people-outline"
-              size={size}
-              color={color}
-            />
+            <Ionicons name={APP_ICONS.family} size={size} color={color} />
           ),
         }}
       />
@@ -49,11 +50,7 @@ export default function ResponsibleMainLayout() {
         options={{
           title: 'Perfil',
           tabBarIcon: ({ color, size }) => (
-            <Ionicons
-              name="person-outline"
-              size={size}
-              color={color}
-            />
+            <Ionicons name={APP_ICONS.profile} size={size} color={color} />
           ),
         }}
       />
