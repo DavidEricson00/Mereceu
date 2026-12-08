@@ -2588,12 +2588,13 @@ components:
         points:
           type: integer
           minimum: 1
+          maximum: 100000
           description: Quantidade de pontos atribuídos ao concluir a tarefa.
         dueDate:
           type: string
           format: date-time
           nullable: true
-          description: Data limite para conclusão da tarefa.
+          description: Data limite para conclusão da tarefa. Não pode ser anterior à data atual.
         requiredProof:
           type: boolean
           description: Indica se a conclusão da tarefa requer comprovação por foto.
@@ -2622,11 +2623,12 @@ components:
         points:
           type: integer
           minimum: 1
+          maximum: 100000
           description: Quantidade de pontos atribuídos ao concluir a tarefa.
         dueDate:
           type: string
           format: date-time
-          description: Data limite para conclusão. String vazia equivale a sem data.
+          description: Data limite para conclusão. String vazia equivale a sem data. Não pode ser anterior à data atual.
         requiredProof:
           type: boolean
           description: Enviar `true` ou `false`.
@@ -2652,12 +2654,13 @@ components:
         points:
           type: integer
           minimum: 1
+          maximum: 100000
           description: Quantidade de pontos da tarefa.
         dueDate:
           type: string
           format: date-time
           nullable: true
-          description: Data limite para conclusão. Pode ser null para remover.
+          description: Data limite para conclusão. Pode ser null para remover. Quando informada, não pode ser anterior à data atual.
         requiredProof:
           type: boolean
           description: Indica se requer comprovação por foto.
@@ -2749,6 +2752,7 @@ components:
         redemptionLimit:
           type: integer
           minimum: 1
+          maximum: 100000
           nullable: true
           description: Quantidade máxima de resgates da recompensa (`null` ou ausente = ilimitado). Quando `redeemedQuantity` atinge este limite, novos resgates retornam `409`.
         active:
@@ -2815,6 +2819,7 @@ components:
         redemptionLimit:
           type: integer
           minimum: 1
+          maximum: 100000
           nullable: true
           description: 'Quantidade máxima de resgates (`null` remove o limite). Não pode ser menor que `redeemedQuantity` (unidades comprometidas: pendentes + aprovadas; retorna `409`).'
         active:
