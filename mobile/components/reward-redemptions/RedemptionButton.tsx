@@ -1,14 +1,7 @@
-import { Ionicons } from '@expo/vector-icons';
+import { StyleSheet, View } from 'react-native';
 
-import {
-  ActivityIndicator,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
-
-import { Colors } from '@/constants/colors';
+import { AppText, Button } from '@/components/ui';
+import { REWARD_TYPE_ICONS, Spacing } from '@/constants/theme';
 
 interface RedemptionButtonProps {
   blockedReason: string | null;
@@ -23,92 +16,36 @@ export function RedemptionButton({
   disabled = false,
   onPress,
 }: RedemptionButtonProps) {
-  const unavailable =
-    disabled ||
-    isProcessing ||
-    blockedReason !== null;
+  const unavailable = disabled || isProcessing || blockedReason !== null;
 
   return (
     <View style={styles.container}>
-      <Pressable
-        style={({ pressed }) => [
-          styles.button,
-
-          unavailable &&
-            styles.disabledButton,
-
-          pressed &&
-            !unavailable &&
-            styles.pressed,
-        ]}
-        onPress={onPress}
+      <Button
+        title={isProcessing ? 'Solicitando resgate...' : 'Resgatar recompensa'}
+        icon={REWARD_TYPE_ICONS.ITEM}
+        variant="gold"
+        size="lg"
+        fullWidth
+        loading={isProcessing}
         disabled={unavailable}
-        accessibilityRole="button"
-        accessibilityLabel="Resgatar recompensa"
-        accessibilityState={{
-          disabled: unavailable,
-          busy: isProcessing,
-        }}
-      >
-        {isProcessing ? (
-          <ActivityIndicator color="#FFFFFF" />
-        ) : (
-          <Ionicons
-            name="gift-outline"
-            size={21}
-            color="#FFFFFF"
-          />
-        )}
+        haptic
+        onPress={onPress}
+      />
 
-        <Text style={styles.buttonText}>
-          {isProcessing
-            ? 'Solicitando resgate...'
-            : 'Resgatar'}
-        </Text>
-      </Pressable>
-
-      {blockedReason && (
-        <Text style={styles.warning}>
+      {blockedReason ? (
+        <AppText variant="caption" color="danger" style={styles.warning}>
           {blockedReason}
-        </Text>
-      )}
+        </AppText>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    gap: 8,
+    gap: Spacing.xs,
   },
-
-  button: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Colors.primary,
-    padding: 14,
-    borderRadius: 28,
-    gap: 8,
-  },
-
-  disabledButton: {
-    opacity: 0.5,
-  },
-
-  pressed: {
-    opacity: 0.85,
-  },
-
-  buttonText: {
-    color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '700',
-  },
-
   warning: {
-    color: '#B42318',
-    fontSize: 13,
-    lineHeight: 19,
     textAlign: 'center',
   },
 });

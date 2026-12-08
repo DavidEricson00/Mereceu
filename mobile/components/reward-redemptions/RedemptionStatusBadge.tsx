@@ -1,59 +1,26 @@
-import {
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
-
-import {
-  REWARD_REDEMPTION_STATUSES,
-} from '@/constants/reward-redemptions';
-
-import type {
-  RewardRedemptionStatus,
-} from '@/schemas/reward-redemption/reward-redemption-enums.schema';
+import { Badge, type BadgeTone } from '@/components/ui';
+import { REWARD_REDEMPTION_STATUSES } from '@/constants/reward-redemptions';
+import { REDEMPTION_STATUS_ICONS } from '@/constants/theme';
+import type { RewardRedemptionStatus } from '@/schemas/reward-redemption/reward-redemption-enums.schema';
 
 interface RedemptionStatusBadgeProps {
   status: RewardRedemptionStatus;
 }
 
-export function RedemptionStatusBadge({
-  status,
-}: RedemptionStatusBadgeProps) {
-  const info =
-    REWARD_REDEMPTION_STATUSES[status];
+const TONE_MAP: Record<RewardRedemptionStatus, BadgeTone> = {
+  PENDENTE: 'warning',
+  APROVADO: 'success',
+  RECUSADO: 'danger',
+};
+
+export function RedemptionStatusBadge({ status }: RedemptionStatusBadgeProps) {
+  const info = REWARD_REDEMPTION_STATUSES[status];
 
   return (
-    <View
-      style={[
-        styles.badge,
-        {
-          backgroundColor:
-            info.backgroundColor,
-        },
-      ]}
-    >
-      <Text
-        style={[
-          styles.text,
-          { color: info.color },
-        ]}
-      >
-        {info.label}
-      </Text>
-    </View>
+    <Badge
+      label={info.label}
+      tone={TONE_MAP[status]}
+      icon={REDEMPTION_STATUS_ICONS[status]}
+    />
   );
 }
-
-const styles = StyleSheet.create({
-  badge: {
-    alignSelf: 'flex-start',
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 16,
-  },
-
-  text: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
-});
