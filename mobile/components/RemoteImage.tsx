@@ -1,15 +1,9 @@
-
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useRef, useState } from 'react';
+import { Image, StyleSheet, View } from 'react-native';
 
-import {
-  ActivityIndicator,
-  Image,
-  StyleSheet,
-  View,
-} from 'react-native';
-
-import { Colors } from '@/constants/colors';
+import { SkeletonBox } from '@/components/ui';
+import { APP_ICONS, Colors, IconSize, Radius } from '@/constants/theme';
 
 interface RemoteImageProps {
   imageUrl: string | null;
@@ -45,20 +39,13 @@ export function RemoteImage({
   }, [imageUrl]);
 
   async function handleError() {
-    if (attemptedRef.current) {
-      setFailed(true);
-      return;
-    }
-
-    if (!onRefreshUrl) {
+    if (attemptedRef.current || !onRefreshUrl) {
       setFailed(true);
       return;
     }
 
     attemptedRef.current = true;
-
     const requestId = ++requestIdRef.current;
-
     setRefreshing(true);
 
     try {
@@ -89,7 +76,7 @@ export function RemoteImage({
   return (
     <View style={[styles.container, { height }]}>
       {refreshing ? (
-        <ActivityIndicator color={Colors.primary} />
+        <SkeletonBox width="100%" height={height} borderRadius={Radius.md} />
       ) : uri && !failed ? (
         <Image
           source={{ uri }}
@@ -99,8 +86,8 @@ export function RemoteImage({
         />
       ) : (
         <Ionicons
-          name="image-outline"
-          size={36}
+          name={APP_ICONS.image}
+          size={IconSize.xl}
           color={Colors.textGray}
         />
       )}
@@ -111,8 +98,9 @@ export function RemoteImage({
 const styles = StyleSheet.create({
   container: {
     width: '100%',
-    borderRadius: 12,
-    backgroundColor: '#E8EDF8',
+    borderRadius: Radius.md,
+    borderCurve: 'continuous',
+    backgroundColor: Colors.primarySoft,
     overflow: 'hidden',
     justifyContent: 'center',
     alignItems: 'center',

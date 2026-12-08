@@ -1,32 +1,50 @@
-import { View, Text, Image, TouchableOpacity, StyleSheet } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { Colors } from '@/constants/colors';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 
-interface Props {
-  title?: string; // opcional — se tiver título (ex: "Entrar na conta")
+import { AppText } from '@/components/ui';
+import {
+  APP_ICONS,
+  Colors,
+  IconSize,
+  Radius,
+  Spacing,
+  TouchTarget,
+} from '@/constants/theme';
+
+interface AuthHeaderProps {
+  title?: string;
 }
 
-export default function AuthHeader({ title }: Props) {
+export default function AuthHeader({ title }: AuthHeaderProps) {
   return (
-        <View style={styles.header}>
-          <TouchableOpacity
-            style={styles.backButton}
-            onPress={() => router.back()}
-          >
-            <Image
-              source={require('@/assets/images/seta-voltar.png')}
-              style={styles.backIcon}
-              resizeMode="contain"
-            />
-          </TouchableOpacity>
+    <View style={styles.header}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Voltar"
+        onPress={() => router.back()}
+        style={({ pressed }) => [
+          styles.backButton,
+          pressed && styles.backButtonPressed,
+        ]}
+      >
+        <Ionicons
+          name={APP_ICONS.back}
+          size={IconSize.md}
+          color={Colors.textDark}
+        />
+      </Pressable>
 
       {title ? (
-        <Text style={styles.title}>{title}</Text>
+        <AppText variant="subtitle" color="primary" numberOfLines={1}>
+          {title}
+        </AppText>
       ) : (
         <Image
           source={require('@/assets/images/logo.png')}
           style={styles.logo}
           resizeMode="contain"
+          accessibilityLabel="Mereceu"
         />
       )}
     </View>
@@ -35,35 +53,31 @@ export default function AuthHeader({ title }: Props) {
 
 const styles = StyleSheet.create({
   header: {
-    height: 90,
-    justifyContent: 'flex-end',
+    minHeight: 64,
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     backgroundColor: Colors.background,
-    paddingBottom: 12,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.sm,
   },
-
   backButton: {
     position: 'absolute',
-    left: 24,
-    bottom: 12,
-    padding: 8,
+    left: Spacing.lg,
+    minWidth: TouchTarget.min,
+    minHeight: TouchTarget.min,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.borderSubtle,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-
-  backIcon: {
-    width: 20,
-    height: 20,
+  backButtonPressed: {
+    backgroundColor: Colors.primarySoft,
   },
-
   logo: {
-    width: 160,
-    height: 50,
-    marginBottom: -4,
-  },
-
-  title: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: Colors.primary,
-    marginBottom: 8,
+    width: 148,
+    height: 44,
   },
 });

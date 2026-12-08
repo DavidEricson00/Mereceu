@@ -1,6 +1,14 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Colors } from '@/constants/colors';
+import { AppText, Card } from '@/components/ui';
+import {
+  APP_ICONS,
+  Colors,
+  IconSize,
+  Radius,
+  Spacing,
+} from '@/constants/theme';
 import type {
   FamilySummary,
   FamilySummaryAdmin,
@@ -14,54 +22,64 @@ interface FamilyCardProps {
 export function FamilyCard({ family, onPress }: FamilyCardProps) {
   return (
     <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Acessar família ${family.name}`}
       disabled={!onPress}
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.card,
-        pressed && onPress ? styles.cardPressed : null,
-      ]}
+      style={({ pressed }) => [pressed && onPress ? styles.pressed : null]}
     >
-      <Text style={styles.name}>{family.name}</Text>
-      <Text style={styles.description}>Família vinculada</Text>
+      <Card style={styles.card}>
+        <View style={styles.row}>
+          <View style={styles.iconCircle}>
+            <Ionicons
+              name={APP_ICONS.family}
+              size={IconSize.md}
+              color={Colors.primary}
+            />
+          </View>
 
-      <View style={styles.accessContainer}>
-        <Text style={styles.accessText}>Acessar família</Text>
-      </View>
+          <View style={styles.info}>
+            <AppText variant="headline" numberOfLines={1}>
+              {family.name}
+            </AppText>
+            <AppText variant="caption" color="textGray">
+              Toque para abrir a família
+            </AppText>
+          </View>
+
+          <Ionicons
+            name={APP_ICONS.chevronRight}
+            size={IconSize.md}
+            color={Colors.primary}
+          />
+        </View>
+      </Card>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    width: '100%',
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 12,
-    padding: 16,
+    paddingVertical: Spacing.md,
   },
-  cardPressed: {
-    opacity: 0.7,
+  pressed: {
+    opacity: 0.78,
   },
-  name: {
-    color: Colors.textDark,
-    fontSize: 18,
-    fontWeight: '600',
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
   },
-  description: {
-    color: Colors.textGray,
-    fontSize: 14,
-    marginTop: 4,
+  iconCircle: {
+    width: 48,
+    height: 48,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  accessContainer: {
-    marginTop: 14,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: Colors.border,
-  },
-  accessText: {
-    color: Colors.primary,
-    fontSize: 14,
-    fontWeight: '600',
+  info: {
+    flex: 1,
+    gap: 2,
   },
 });

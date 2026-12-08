@@ -1,21 +1,34 @@
+import { Ionicons } from '@expo/vector-icons';
+import { useEffect } from 'react';
+import { StyleSheet, View } from 'react-native';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSequence,
+  withTiming,
+} from 'react-native-reanimated';
 
+import { AppText, Button, Card, SkeletonBox } from '@/components/ui';
 import {
-  ActivityIndicator,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
-
-import { Colors } from '@/constants/colors';
+  APP_ICONS,
+  Colors,
+  IconSize,
+  Motion,
+  Radius,
+  Spacing,
+} from '@/constants/theme';
 
 interface ChildPointsCardProps {
   points: number | null;
   familyName?: string | null;
   isLoading: boolean;
   errorMessage?: string | null;
-  onRetry: () => void;
+  onRetry?: () => void;
 }
+
+const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
 
 export default function ChildPointsCard({
   points,
@@ -24,97 +37,157 @@ export default function ChildPointsCard({
   errorMessage,
   onRetry,
 }: ChildPointsCardProps) {
-  return (
-    <View style={styles.card}>
-      {familyName ? (
-        <Text style={styles.familyName}>{familyName}</Text>
-      ) : null}
+  const reducedMotion = useReducedMotion();
+  const pulse = useSharedValue(1);
 
-      <Text style={styles.label}>Saldo disponível</Text>
+  useEffect(() => {
+    if (points === null || reducedMotion) {
+      return;
+    }
 
-      {isLoading ? (
-        <ActivityIndicator
-          size="small"
-          color={Colors.primary}
-          style={styles.loading}
-        />
-      ) : errorMessage || points === null ? (
-        <>
-          <Text style={styles.errorText}>
-            {errorMessage ?? 'Saldo indisponível.'}
-          </Text>
+    pulse.set(
+      withSequence(
+        withTiming(1.06, { duration: Motion.fast, easing: EASE_OUT }),
+        withTiming(1, { duration: Motion.base, easing: EASE_OUT }),
+      ),
+    );
+  }, [points, pulse, reducedMotion]);
 
-          <TouchableOpacity
-            style={styles.retryButton}
+  const animatedPointsStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: pulse.get() }],
+  }));
+
+  if (isLoading) {
+    return (
+      <Card variant="gold" style={styles.card}>
+        <SkeletonBox width="45%" height={16} />
+        <SkeletonBox width="55%" height={36} borderRadius={Radius.full} />
+      </Card>
+    );
+  }
+
+  if (errorMessage) {
+    return (
+      <Card variant="default" style={styles.errorCard}>
+        <View style={styles.errorRow}>
+          <Ionicons
+            name={APP_ICONS.warning}
+            size={IconSize.md}
+            color={Colors.danger}
+          />
+          <AppText variant="body" color="danger" style={styles.errorText}>
+            {errorMessage}
+          </AppText>
+        </View>
+        {onRetry ? (
+          <Button
+            title="Tentar novamente"
+            icon={APP_ICONS.refresh}
+            variant="secondary"
+            size="sm"
             onPress={onRetry}
-            accessibilityRole="button"
-          >
-            <Text style={styles.retryText}>
-              Tentar novamente
-            </Text>
-          </TouchableOpacity>
-        </>
-      ) : (
-        <>
-          <Text style={styles.points}>{points}</Text>
-          <Text style={styles.pointsLabel}>pontos</Text>
-        </>
-      )}
-    </View>
+          />
+        ) : null}
+      </Card>
+    );
+  }
+
+  const displayPoints = points ?? 0;
+
+  return (
+    <Card variant="gold" style={styles.card}>
+      <View style={styles.topRow}>
+        <View style={styles.labelGroup}>
+          <AppText variant="label" color="goldDeep">
+            Seu saldo disponível
+          </AppText>
+          {familyName ? (
+            <View style={styles.familyPill}>
+              <Ionicons
+                name={APP_ICONS.family}
+                size={IconSize.xs}
+                color={Colors.goldDeep}
+              />
+              <AppText variant="caption" color="goldDeep" numberOfLines={1}>
+                {familyName}
+              </AppText>
+            </View>
+          ) : null}
+        </View>
+
+        <View style={styles.starCircle}>
+          <Ionicons
+            name={APP_ICONS.points}
+            size={IconSize.lg}
+            color={Colors.goldDark}
+          />
+        </View>
+      </View>
+
+      <Animated.View style={[styles.pointsRow, animatedPointsStyle]}>
+        <AppText variant="pointsLarge" selectable>
+          {displayPoints}
+        </AppText>
+        <AppText variant="subtitle" color="goldDeep">
+          {displayPoints === 1 ? 'ponto' : 'pontos'}
+        </AppText>
+      </Animated.View>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 12,
-    padding: 18,
+    gap: Spacing.sm,
+  },
+  topRow: {
+    flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 16,
+    justifyContent: 'space-between',
+    gap: Spacing.sm,
   },
-  familyName: {
-    color: Colors.textDark,
-    fontSize: 16,
-    fontWeight: '600',
-    marginBottom: 8,
-    textAlign: 'center',
+  labelGroup: {
+    flex: 1,
+    gap: Spacing.xxs,
   },
-  label: {
-    color: Colors.textGray,
-    fontSize: 14,
+  familyPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: Spacing.xxs,
+    backgroundColor: Colors.surface,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 2,
+    borderRadius: Radius.full,
+    borderWidth: 1,
+    borderColor: Colors.goldBorder,
   },
-  points: {
-    color: Colors.primary,
-    fontSize: 32,
-    fontWeight: '700',
-    marginTop: 6,
+  starCircle: {
+    width: 48,
+    height: 48,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.surface,
+    borderWidth: 1.5,
+    borderColor: Colors.goldBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  pointsLabel: {
-    color: Colors.textGray,
-    fontSize: 14,
+  pointsRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: Spacing.xs,
   },
-  loading: {
-    marginVertical: 16,
+  errorCard: {
+    gap: Spacing.sm,
+    borderColor: Colors.dangerBorder,
+    backgroundColor: Colors.dangerSoft,
+  },
+  errorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
   },
   errorText: {
-    color: Colors.textDark,
-    fontSize: 14,
-    textAlign: 'center',
-    marginTop: 12,
-  },
-  retryButton: {
-    borderWidth: 1,
-    borderColor: Colors.primary,
-    borderRadius: 20,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    marginTop: 12,
-  },
-  retryText: {
-    color: Colors.primary,
-    fontSize: 14,
-    fontWeight: '600',
+    flex: 1,
   },
 });
