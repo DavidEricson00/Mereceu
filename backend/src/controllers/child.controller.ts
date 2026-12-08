@@ -61,7 +61,7 @@ export async function regenerateMyLoginCode(
   try {
     const requesterId = req.user.id;
 
-    const newLoginCode = await regenerateChildLoginCode(requesterId);
+    const result = await regenerateChildLoginCode(requesterId);
 
     return res
       .status(HTTP_STATUS.OK)
@@ -69,7 +69,7 @@ export async function regenerateMyLoginCode(
         successResponse(
           SUCCESS_CODES.UPDATED,
           'Código de acesso regenerado com sucesso.',
-          { loginCode: newLoginCode },
+          result,
         ),
       );
   } catch (error) {
