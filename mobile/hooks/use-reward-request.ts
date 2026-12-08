@@ -1,21 +1,9 @@
-import {
-  useRef,
-} from 'react';
+import { useState } from 'react';
 
-import { Alert } from 'react-native';
-
-import {
-  getRedemptionBlockedReason,
-} from '@/utils/rewardRedemption';
-
-import {
-  useRewardRedemptionActions,
-} from '@/hooks/use-reward-redemption-actions';
-
-import type {
-  RewardSummary,
-} from '@/schemas/reward/reward-response.schema';
-
+import { useCelebration, useToast } from '@/components/ui';
+import { useRewardRedemptionActions } from '@/hooks/use-reward-redemption-actions';
+import type { RewardSummary } from '@/schemas/reward/reward-response.schema';
+import { getRedemptionBlockedReason } from '@/utils/rewardRedemption';
 import {
   getRewardRedemptionErrorMessage,
   shouldRefreshAfterRedemptionError,
@@ -36,35 +24,31 @@ export function useRewardRequest({
   isLoadingPoints,
   onRefresh,
 }: RewardRequestOptions) {
-  const actions =
-    useRewardRedemptionActions();
+  const toast = useToast();
+  const celebration = useCelebration();
+  const actions = useRewardRedemptionActions();
 
-  const confirmationRef = useRef(false);
+  const [pendingReward, setPendingReward] = useState<RewardSummary | null>(
+    null,
+  );
 
-  function getBlockedReason(
-    reward: RewardSummary,
-    ): string | null {
+  function getBlockedReason(reward: RewardSummary): string | null {
     if (!canRedeem) {
-        return 'Permissão de resgate indisponível.';
+      return 'Permissão de resgate indisponível.';
     }
 
     if (!familyId) {
-        return 'Família não identificada.';
+      return 'Família não identificada.';
     }
 
     if (isLoadingPoints) {
-        return 'Consultando saldo disponível...';
+      return 'Consultando saldo disponível...';
     }
 
-    return getRedemptionBlockedReason(
-        reward,
-        points,
-    );
+    return getRedemptionBlockedReason(reward, points);
   }
 
-  async function handleRequest(
-    reward: RewardSummary,
-  ) {
+  async function executeRequest(reward: RewardSummary) {
     if (
       !familyId ||
       actions.isProcessing ||
@@ -86,75 +70,53 @@ export function useRewardRequest({
         return;
       }
 
-      Alert.alert(
-        'Resgate solicitado',
-        'Sua solicitação foi enviada. Acompanhe o resultado em Meus resgates.',
-      );
+      setPendingReward(null);
+
+      celebration.celebrate({
+        title: 'Resgate solicitado!',
+        subtitle: `Pedido de "${reward.name}" enviado. Acompanhe o resultado em Aprovações.`,
+      });
     } catch (error) {
-      if (
-        shouldRefreshAfterRedemptionError(
-          error,
-        )
-      ) {
+      if (shouldRefreshAfterRedemptionError(error)) {
         await onRefresh();
       }
 
-      Alert.alert(
-        'Não foi possível solicitar o resgate',
-        getRewardRedemptionErrorMessage(
-          error,
-          'request',
-        ),
-      );
+      setPendingReward(null);
+      toast.error(getRewardRedemptionErrorMessage(error, 'request'));
     }
   }
 
-  function confirmRequest(
-    reward: RewardSummary,
-  ) {
+  function confirmRequest(reward: RewardSummary) {
     if (
-      confirmationRef.current ||
+      pendingReward !== null ||
       actions.isProcessing ||
       getBlockedReason(reward) !== null
     ) {
       return;
     }
 
-    confirmationRef.current = true;
+    setPendingReward(reward);
+  }
 
-    Alert.alert(
-      'Confirmar resgate',
+  function cancelPendingRequest() {
+    if (!actions.isProcessing) {
+      setPendingReward(null);
+    }
+  }
 
-      `Deseja solicitar "${reward.name}" por ${reward.costPoints} pontos?\n\nOs pontos ficam reservados até o responsável decidir. Se ele recusar, voltam para você.`,
-
-      [
-        {
-          text: 'Cancelar',
-          style: 'cancel',
-          onPress: () => {
-            confirmationRef.current = false;
-          },
-        },
-        {
-          text: 'Resgatar',
-          onPress: () => {
-            confirmationRef.current = false;
-            void handleRequest(reward);
-          },
-        },
-      ],
-
-      {
-        cancelable: false,
-      },
-    );
+  function submitPendingRequest() {
+    if (pendingReward) {
+      void executeRequest(pendingReward);
+    }
   }
 
   return {
     getBlockedReason,
     confirmRequest,
+    pendingReward,
+    cancelPendingRequest,
+    submitPendingRequest,
     isProcessing: actions.isProcessing,
-    processingRewardId:
-      actions.processing?.targetId ?? null,
+    processingRewardId: actions.processing?.targetId ?? null,
   };
 }
