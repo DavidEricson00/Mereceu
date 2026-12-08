@@ -44,6 +44,8 @@ tags:
     description: Gerenciamento de tarefas da família.
   - name: Reward
     description: Gerenciamento de recompensas da família.
+  - name: Reward Redemption
+    description: Solicitação, listagem, aprovação e recusa de resgates de recompensas.
   - name: Health
     description: Verificação de disponibilidade da API e banco de dados.
 
@@ -864,7 +866,9 @@ paths:
         **Multipart:** campos numéricos e booleanos chegam como texto (`"50"`, `"true"`, `"false"`).
         Para deixar `description` ou `redemptionLimit` sem valor, omita o campo ou envie string vazia.
 
-        `redeemedQuantity` é somente leitura: se enviado no corpo, é ignorado.
+        `redeemedQuantity` é somente leitura (se enviado no corpo, é ignorado) e representa a
+        quantidade de unidades comprometidas da recompensa (**resgates pendentes + aprovados**;
+        resgates recusados devolvem a unidade).
         Não existe rota de listagem; as recompensas da família vêm em `GET /family/{familyId}`.
       operationId: createReward
       security:
@@ -996,13 +1000,16 @@ paths:
         **Limpar valores:** `description` e `redemptionLimit` aceitam `null` no JSON. No multipart,
         que não tem `null`, envie string vazia.
 
-        **Limite:** `redemptionLimit` não pode ser menor que `redeemedQuantity` (retorna `409`).
-        Aumentar ou remover o limite é sempre permitido.
+        **Limite:** `redemptionLimit` define a quantidade máxima de resgates (`null` = ilimitado) e
+        não pode ser menor que `redeemedQuantity` (unidades comprometidas: pendentes + aprovadas;
+        retorna `409`). Quando `redeemedQuantity` atinge `redemptionLimit`, a recompensa não pode
+        mais ser resgatada (`409`). Aumentar ou remover o limite é sempre permitido.
 
         **Ativação:** `active=false` esconde a recompensa das crianças sem perder o histórico;
         `active=true` volta a exibi-la.
 
-        `redeemedQuantity` é somente leitura: se enviado no corpo, é ignorado.
+        `redeemedQuantity` é somente leitura (se enviado no corpo, é ignorado) e contabiliza
+        unidades comprometidas (**pendentes + aprovados**; resgates recusados devolvem a unidade).
       operationId: updateReward
       security:
         - bearerAuth: []
@@ -1075,7 +1082,7 @@ paths:
         '404':
           description: Recompensa não encontrada ou pertencente a outra família.
         '409':
-          description: O novo `redemptionLimit` é menor que `redeemedQuantity`.
+          description: 'O novo `redemptionLimit` é menor que `redeemedQuantity` (unidades comprometidas: pendentes + aprovadas).'
 
     delete:
       tags:
@@ -1084,6 +1091,11 @@ paths:
       description: |
         Exclui uma recompensa definitivamente. Qualquer responsável vinculado à família pode realizar
         esta operação. O arquivo da imagem, se houver, também é removido.
+
+        **Histórico de resgates:** a exclusão da recompensa **não apaga** os resgates já registrados.
+        O histórico é preservado: os resgates permanecem com `rewardId = null` e mantêm o snapshot
+        de `rewardName` e `costPoints`, podendo inclusive ser aprovados ou recusados normalmente se
+        estiverem pendentes.
       operationId: deleteReward
       security:
         - bearerAuth: []
@@ -1092,7 +1104,7 @@ paths:
         - $ref: '#/components/parameters/RewardId'
       responses:
         '200':
-          description: Recompensa excluída com sucesso.
+          description: Recompensa excluída com sucesso. Resgates existentes são preservados com `rewardId = null` e snapshot intacto.
           content:
             application/json:
               schema:
@@ -1110,6 +1122,218 @@ paths:
           description: O usuário autenticado é uma criança ou o responsável não faz parte da família.
         '404':
           description: Recompensa não encontrada ou pertencente a outra família.
+
+  # ============================================================
+  # REWARD REDEMPTION
+  # ============================================================
+
+  /family/{familyId}/rewards/{rewardId}/redemptions:
+    post:
+      tags:
+        - Reward Redemption
+      summary: Solicitar resgate de recompensa
+      description: |
+        Permite que uma criança vinculada à família solicite o resgate de uma recompensa ativa.
+        Em uma única operação atômica:
+        1. Valida que a recompensa existe na família e está ativa;
+        2. Reserva (desconta) os pontos (`costPoints`) do saldo da criança na família;
+        3. Reserva 1 unidade da recompensa (respeitando `redemptionLimit`, quando definido);
+        4. Cria o resgate com status `PENDENTE` e grava o snapshot (`familyId`, `rewardName`, `costPoints`).
+      operationId: requestRewardRedemption
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/FamilyId'
+        - $ref: '#/components/parameters/RewardId'
+      responses:
+        '201':
+          description: Resgate solicitado com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RewardRedemptionResponseWrapper'
+              example:
+                success: true
+                code: CREATED
+                message: Resgate solicitado com sucesso.
+                data:
+                  id: 550e8400-e29b-41d4-a716-446655440005
+                  familyId: 550e8400-e29b-41d4-a716-446655440000
+                  rewardId: 550e8400-e29b-41d4-a716-446655440004
+                  rewardName: Sorvete no fim de semana
+                  costPoints: 50
+                  status: PENDENTE
+                  approvedById: null
+                  createdAt: '2026-09-28T12:00:00.000Z'
+                  approvedAt: null
+                  child:
+                    id: 550e8400-e29b-41d4-a716-446655440002
+                    name: Lucas Silva
+                    photoUrl: null
+        '400':
+          description: ID da família ou da recompensa inválido (`INVALID_INPUT`).
+        '401':
+          description: Token JWT ausente, inválido ou expirado.
+        '403':
+          description: Usuário autenticado é um responsável (apenas crianças podem solicitar resgates).
+        '404':
+          description: Criança não faz parte da família, ou recompensa inexistente, pertencente a outra família ou inativa (`RESOURCE_NOT_FOUND`).
+        '409':
+          description: Saldo de pontos insuficiente ou limite de resgates da recompensa esgotado (`CONFLICT`).
+
+  /family/{familyId}/reward-redemptions:
+    get:
+      tags:
+        - Reward Redemption
+      summary: Listar resgates de recompensas da família
+      description: |
+        Lista os resgates registrados na família ordenados do mais recente para o mais antigo.
+
+        - **Responsável** (administrador ou comum) vinculado à família: visualiza todos os resgates da família e pode filtrar por `status` e `childId`.
+        - **Criança** vinculada à família: visualiza apenas os próprios resgates (qualquer `childId` informado na query é ignorado) e pode filtrar por `status`.
+
+        Cada item retorna `rewardName` e `costPoints` do snapshot gravado na solicitação, `rewardId` (`null` se a recompensa foi excluída) e `child` (`id`, `name`, `photoUrl`).
+      operationId: listRewardRedemptions
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/FamilyId'
+        - name: status
+          in: query
+          required: false
+          description: Filtra resgates pelo status (`PENDENTE`, `APROVADO` ou `RECUSADO`).
+          schema:
+            $ref: '#/components/schemas/RewardRedemptionStatus'
+        - name: childId
+          in: query
+          required: false
+          description: Filtra resgates por criança (aplicado apenas quando o chamador é responsável).
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Resgates listados com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RewardRedemptionListResponseWrapper'
+        '400':
+          description: ID da família ou filtros de consulta inválidos (`INVALID_INPUT`).
+        '401':
+          description: Token JWT ausente, inválido ou expirado.
+        '403':
+          description: O responsável autenticado não faz parte da família (`FORBIDDEN`).
+        '404':
+          description: A criança autenticada não faz parte da família (`RESOURCE_NOT_FOUND`).
+
+  /family/{familyId}/reward-redemptions/{redemptionId}/approve:
+    post:
+      tags:
+        - Reward Redemption
+      summary: Aprovar resgate de recompensa
+      description: |
+        Aprova um resgate com status `PENDENTE`. Qualquer responsável vinculado à família
+        (administrador ou comum) pode realizar esta operação.
+
+        Não altera o saldo da criança nem a quantidade comprometida da recompensa (a reserva já foi
+        efetuada na solicitação). Funciona normalmente mesmo se a recompensa tiver sido inativada ou
+        excluída após a solicitação.
+      operationId: approveRewardRedemption
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/FamilyId'
+        - $ref: '#/components/parameters/RedemptionId'
+      responses:
+        '200':
+          description: Resgate aprovado com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RewardRedemptionResponseWrapper'
+              example:
+                success: true
+                code: UPDATED
+                message: Resgate aprovado com sucesso.
+                data:
+                  id: 550e8400-e29b-41d4-a716-446655440005
+                  familyId: 550e8400-e29b-41d4-a716-446655440000
+                  rewardId: 550e8400-e29b-41d4-a716-446655440004
+                  rewardName: Sorvete no fim de semana
+                  costPoints: 50
+                  status: APROVADO
+                  approvedById: 550e8400-e29b-41d4-a716-446655440001
+                  createdAt: '2026-09-28T12:00:00.000Z'
+                  approvedAt: '2026-09-28T13:00:00.000Z'
+                  child:
+                    id: 550e8400-e29b-41d4-a716-446655440002
+                    name: Lucas Silva
+                    photoUrl: null
+        '400':
+          description: ID da família ou do resgate inválido (`INVALID_INPUT`).
+        '401':
+          description: Token JWT ausente, inválido ou expirado.
+        '403':
+          description: Usuário autenticado é uma criança ou o responsável não faz parte da família (`FORBIDDEN`).
+        '404':
+          description: Resgate não encontrado na família (`RESOURCE_NOT_FOUND`).
+        '409':
+          description: O resgate não está mais pendente (`CONFLICT`).
+
+  /family/{familyId}/reward-redemptions/{redemptionId}/reject:
+    post:
+      tags:
+        - Reward Redemption
+      summary: Recusar resgate de recompensa
+      description: |
+        Recusa um resgate com status `PENDENTE`. Qualquer responsável vinculado à família
+        (administrador ou comum) pode realizar esta operação.
+
+        Na mesma transação, altera o status para `RECUSADO`, devolve `costPoints` (do snapshot) ao
+        saldo da criança na família (se ainda vinculada) e libera 1 unidade reservada da recompensa
+        caso ela ainda exista (`rewardId` não nulo).
+      operationId: rejectRewardRedemption
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/FamilyId'
+        - $ref: '#/components/parameters/RedemptionId'
+      responses:
+        '200':
+          description: Resgate recusado com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RewardRedemptionResponseWrapper'
+              example:
+                success: true
+                code: UPDATED
+                message: Resgate recusado com sucesso.
+                data:
+                  id: 550e8400-e29b-41d4-a716-446655440005
+                  familyId: 550e8400-e29b-41d4-a716-446655440000
+                  rewardId: 550e8400-e29b-41d4-a716-446655440004
+                  rewardName: Sorvete no fim de semana
+                  costPoints: 50
+                  status: RECUSADO
+                  approvedById: 550e8400-e29b-41d4-a716-446655440001
+                  createdAt: '2026-09-28T12:00:00.000Z'
+                  approvedAt: '2026-09-28T13:00:00.000Z'
+                  child:
+                    id: 550e8400-e29b-41d4-a716-446655440002
+                    name: Lucas Silva
+                    photoUrl: null
+        '400':
+          description: ID da família ou do resgate inválido (`INVALID_INPUT`).
+        '401':
+          description: Token JWT ausente, inválido ou expirado.
+        '403':
+          description: Usuário autenticado é uma criança ou o responsável não faz parte da família (`FORBIDDEN`).
+        '404':
+          description: Resgate não encontrado na família (`RESOURCE_NOT_FOUND`).
+        '409':
+          description: O resgate não está mais pendente (`CONFLICT`).
 
   # ============================================================
   # TASK
@@ -1455,6 +1679,16 @@ components:
         type: string
         format: uuid
       example: 550e8400-e29b-41d4-a716-446655440004
+
+    RedemptionId:
+      name: redemptionId
+      in: path
+      required: true
+      description: ID do resgate de recompensa.
+      schema:
+        type: string
+        format: uuid
+      example: 550e8400-e29b-41d4-a716-446655440005
 
   # ============================================================
   # SCHEMAS
@@ -2023,7 +2257,7 @@ components:
           type: integer
           minimum: 1
           nullable: true
-          description: Quantidade máxima de resgates. Ausente ou null significa sem limite.
+          description: Quantidade máxima de resgates da recompensa (`null` ou ausente = ilimitado). Quando `redeemedQuantity` atinge este limite, novos resgates retornam `409`.
         active:
           type: boolean
           default: true
@@ -2056,7 +2290,7 @@ components:
         redemptionLimit:
           type: integer
           minimum: 1
-          description: String vazia ou ausente significa sem limite.
+          description: Quantidade máxima de resgates da recompensa. String vazia ou ausente significa ilimitado. Quando `redeemedQuantity` atinge este limite, novos resgates retornam `409`.
         active:
           type: boolean
           default: true
@@ -2089,7 +2323,7 @@ components:
           type: integer
           minimum: 1
           nullable: true
-          description: Pode ser null para remover o limite. Não pode ser menor que `redeemedQuantity`.
+          description: 'Quantidade máxima de resgates (`null` remove o limite). Não pode ser menor que `redeemedQuantity` (unidades comprometidas: pendentes + aprovadas; retorna `409`).'
         active:
           type: boolean
           description: Alterna a visibilidade para as crianças. Se omitido, não é alterado.
@@ -2120,7 +2354,7 @@ components:
         redemptionLimit:
           type: integer
           minimum: 1
-          description: String vazia remove o limite. Não pode ser menor que `redeemedQuantity`.
+          description: 'String vazia remove o limite. Não pode ser menor que `redeemedQuantity` (unidades comprometidas: pendentes + aprovadas; retorna `409`).'
         active:
           type: boolean
           description: Enviar `true` ou `false`.
@@ -2485,8 +2719,10 @@ components:
         redemptionLimit:
           type: integer
           nullable: true
+          description: Quantidade máxima de resgates da recompensa (`null` = ilimitado). Quando `redeemedQuantity` atinge este limite, a recompensa não pode mais ser resgatada (`409`). Não pode ser definido abaixo de `redeemedQuantity` (`409`).
         redeemedQuantity:
           type: integer
+          description: Quantidade de unidades já comprometidas da recompensa (resgates pendentes + aprovados). Resgates recusados devolvem a unidade.
         imageUrl:
           $ref: '#/components/schemas/ImageUrl'
         active:
@@ -2906,6 +3142,110 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/Reward'
+
+    RewardRedemptionChild:
+      type: object
+      required:
+        - id
+        - name
+        - photoUrl
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        photoUrl:
+          $ref: '#/components/schemas/PhotoUrl'
+
+    RewardRedemption:
+      type: object
+      description: Registro de resgate de recompensa com snapshot do nome e custo no momento da solicitação.
+      required:
+        - id
+        - familyId
+        - rewardId
+        - rewardName
+        - costPoints
+        - status
+        - approvedById
+        - createdAt
+        - approvedAt
+        - child
+      properties:
+        id:
+          type: string
+          format: uuid
+        familyId:
+          type: string
+          format: uuid
+        rewardId:
+          type: string
+          format: uuid
+          nullable: true
+          description: ID da recompensa original, ou `null` quando a recompensa foi excluída após o resgate.
+        rewardName:
+          type: string
+          description: Nome da recompensa no momento da solicitação (snapshot).
+        costPoints:
+          type: integer
+          description: Custo em pontos no momento da solicitação (snapshot).
+        status:
+          $ref: '#/components/schemas/RewardRedemptionStatus'
+        approvedById:
+          type: string
+          format: uuid
+          nullable: true
+          description: ID do responsável que aprovou ou recusou o resgate (`null` se pendente ou se o responsável foi excluído).
+        createdAt:
+          type: string
+          format: date-time
+        approvedAt:
+          type: string
+          format: date-time
+          nullable: true
+        child:
+          $ref: '#/components/schemas/RewardRedemptionChild'
+
+    RewardRedemptionResponseWrapper:
+      type: object
+      required:
+        - success
+        - code
+        - message
+        - data
+      properties:
+        success:
+          type: boolean
+          example: true
+        code:
+          type: string
+          example: CREATED
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/RewardRedemption'
+
+    RewardRedemptionListResponseWrapper:
+      type: object
+      required:
+        - success
+        - code
+        - message
+        - data
+      properties:
+        success:
+          type: boolean
+          example: true
+        code:
+          type: string
+          example: FETCHED
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/RewardRedemption'
 
     UpdatedResponse:
       type: object
