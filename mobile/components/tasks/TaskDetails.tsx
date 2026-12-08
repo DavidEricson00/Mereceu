@@ -1,25 +1,18 @@
-
 import { Ionicons } from '@expo/vector-icons';
-
-import {
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { RemoteImage } from '@/components/RemoteImage';
-import { Colors } from '@/constants/colors';
-
+import { AppText, Badge, Button, Card } from '@/components/ui';
 import {
-  TASK_CATEGORIES,
-  TASK_STATUS_LABELS,
-} from '@/constants/tasks';
-
-import type {
-  TaskResponse,
-} from '@/schemas/task/task-response.schema';
-
+  APP_ICONS,
+  Colors,
+  IconSize,
+  Radius,
+  Spacing,
+  TASK_STATUS_ICONS,
+} from '@/constants/theme';
+import { TASK_CATEGORIES, TASK_STATUS_LABELS } from '@/constants/tasks';
+import type { TaskResponse } from '@/schemas/task/task-response.schema';
 import { formatTaskDate } from '@/utils/taskForm';
 
 interface TaskDetailsProps {
@@ -30,6 +23,12 @@ interface TaskDetailsProps {
   onDelete?: () => void;
   disabled?: boolean;
 }
+
+const STATUS_TONE = {
+  ABERTA: 'primary',
+  EM_ANALISE: 'gold',
+  FECHADA: 'success',
+} as const;
 
 export function TaskDetails({
   task,
@@ -49,224 +48,168 @@ export function TaskDetails({
         onRefreshUrl={onRefreshImage}
       />
 
-      <View style={styles.categoryRow}>
-        <Ionicons
-          name={category.icon}
-          size={20}
-          color={Colors.primary}
+      <View style={styles.badgesRow}>
+        <Badge
+          label={category.label}
+          tone="primary"
+          icon={category.icon}
         />
-
-        <Text style={styles.category}>
-          {category.label}
-        </Text>
-      </View>
-
-      <Text style={styles.title}>
-        {task.title}
-      </Text>
-
-      <View style={styles.pointsCard}>
-        <Ionicons
-          name="star-outline"
-          size={28}
-          color="#986900"
+        <Badge
+          label={TASK_STATUS_LABELS[task.status]}
+          tone={STATUS_TONE[task.status]}
+          icon={TASK_STATUS_ICONS[task.status]}
         />
-
-        <Text style={styles.points}>
-          {task.points}{' '}
-          {task.points === 1 ? 'ponto' : 'pontos'}
-        </Text>
       </View>
 
-      <View style={styles.section}>
-        <Text style={styles.label}>
-          Descrição
-        </Text>
+      <AppText variant="title">{task.title}</AppText>
 
-        <Text style={styles.value}>
-          {task.description ||
-            'Nenhuma descrição informada.'}
-        </Text>
-      </View>
-
-      <View style={styles.section}>
-        <Text style={styles.label}>
-          Data limite
-        </Text>
-
-        <Text style={styles.value}>
-          {task.dueDate
-            ? formatTaskDate(task.dueDate)
-            : 'Sem prazo definido'}
-        </Text>
-      </View>
-
-      <View style={styles.section}>
-        <Text style={styles.label}>
-          Comprovação
-        </Text>
-
-        <Text style={styles.value}>
-          {task.requiredProof
-            ? 'Comprovação obrigatória'
-            : 'Comprovação não obrigatória'}
-        </Text>
-      </View>
-
-      <View style={styles.section}>
-        <Text style={styles.label}>
-          Status
-        </Text>
-
-        <Text style={styles.value}>
-          {TASK_STATUS_LABELS[task.status]}
-        </Text>
-      </View>
-
-      {onEdit && (
-        <Pressable
-          style={[
-            styles.primaryButton,
-            disabled && styles.disabled,
-          ]}
-          onPress={onEdit}
-          disabled={disabled}
-        >
+      <Card variant="gold" style={styles.pointsCard}>
+        <View style={styles.pointsIconCircle}>
           <Ionicons
-            name="create-outline"
-            size={20}
-            color="#FFFFFF"
+            name={APP_ICONS.points}
+            size={IconSize.lg}
+            color={Colors.goldDark}
           />
+        </View>
+        <View style={styles.pointsText}>
+          <AppText variant="caption" color="goldDark">
+            Recompensa ao concluir
+          </AppText>
+          <AppText variant="pointsMedium" color="goldDark">
+            {task.points} {task.points === 1 ? 'ponto' : 'pontos'}
+          </AppText>
+        </View>
+      </Card>
 
-          <Text style={styles.primaryText}>
-            Editar tarefa
-          </Text>
-        </Pressable>
-      )}
+      <Card variant="elevated" style={styles.infoCard}>
+        <View style={styles.infoItem}>
+          <AppText variant="label" color="textDark">
+            Descrição
+          </AppText>
+          <AppText variant="body" color="textSecondary">
+            {task.description || 'Nenhuma descrição informada.'}
+          </AppText>
+        </View>
 
-      {onDelete && (
-        <Pressable
-          style={[
-            styles.deleteButton,
-            disabled && styles.disabled,
-          ]}
-          onPress={onDelete}
-          disabled={disabled}
-        >
+        <View style={styles.divider} />
+
+        <View style={styles.infoRow}>
           <Ionicons
-            name="trash-outline"
-            size={20}
-            color="#B42318"
+            name={APP_ICONS.calendar}
+            size={IconSize.md}
+            color={Colors.primary}
           />
+          <View style={styles.infoRowText}>
+            <AppText variant="caption" color="textGray">
+              Data limite
+            </AppText>
+            <AppText variant="bodySemiBold">
+              {task.dueDate
+                ? formatTaskDate(task.dueDate)
+                : 'Sem prazo definido'}
+            </AppText>
+          </View>
+        </View>
 
-          <Text style={styles.deleteText}>
-            Excluir tarefa
-          </Text>
-        </Pressable>
-      )}
+        <View style={styles.divider} />
 
-      <Pressable
-        style={styles.closeButton}
-        onPress={onClose}
-        disabled={disabled}
-      >
-        <Text style={styles.closeText}>
-          Voltar para tarefas
-        </Text>
-      </Pressable>
+        <View style={styles.infoRow}>
+          <Ionicons
+            name={APP_ICONS.camera}
+            size={IconSize.md}
+            color={Colors.primary}
+          />
+          <View style={styles.infoRowText}>
+            <AppText variant="caption" color="textGray">
+              Comprovação
+            </AppText>
+            <AppText variant="bodySemiBold">
+              {task.requiredProof
+                ? 'Foto obrigatória ao concluir'
+                : 'Foto não obrigatória'}
+            </AppText>
+          </View>
+        </View>
+      </Card>
+
+      <View style={styles.actions}>
+        {onEdit ? (
+          <Button
+            title="Editar tarefa"
+            variant="primary"
+            icon={APP_ICONS.edit}
+            onPress={onEdit}
+            disabled={disabled}
+          />
+        ) : null}
+
+        {onDelete ? (
+          <Button
+            title="Excluir tarefa"
+            variant="danger"
+            icon={APP_ICONS.trash}
+            onPress={onDelete}
+            disabled={disabled}
+          />
+        ) : null}
+
+        <Button
+          title="Voltar para tarefas"
+          variant="ghost"
+          onPress={onClose}
+          disabled={disabled}
+        />
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    gap: 18,
+    gap: Spacing.md,
   },
-  categoryRow: {
+  badgesRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  category: {
-    color: Colors.primary,
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  title: {
-    color: Colors.textDark,
-    fontSize: 25,
-    fontWeight: '700',
+    flexWrap: 'wrap',
+    gap: Spacing.xs,
   },
   pointsCard: {
-    backgroundColor: '#FFF5D6',
-    padding: 16,
-    borderRadius: 14,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: Spacing.md,
   },
-  points: {
-    color: '#986900',
-    fontSize: 23,
-    fontWeight: '700',
-  },
-  section: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 14,
-    padding: 16,
-    gap: 7,
-  },
-  label: {
-    color: Colors.textDark,
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  value: {
-    color: Colors.textGray,
-    fontSize: 15,
-    lineHeight: 22,
-  },
-  primaryButton: {
-    flexDirection: 'row',
+  pointsIconCircle: {
+    width: 48,
+    height: 48,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.surface,
+    alignItems: 'center',
     justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: Colors.primary,
-    padding: 15,
-    borderRadius: 28,
-    gap: 8,
   },
-  primaryText: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-    fontSize: 15,
+  pointsText: {
+    flex: 1,
+    gap: 2,
   },
-  deleteButton: {
+  infoCard: {
+    gap: Spacing.md,
+  },
+  infoItem: {
+    gap: Spacing.xxs,
+  },
+  infoRow: {
     flexDirection: 'row',
-    justifyContent: 'center',
     alignItems: 'center',
-    borderColor: '#B42318',
-    borderWidth: 1,
-    borderRadius: 28,
-    padding: 14,
-    gap: 8,
+    gap: Spacing.sm,
   },
-  deleteText: {
-    color: '#B42318',
-    fontWeight: '600',
-    fontSize: 15,
+  infoRowText: {
+    flex: 1,
+    gap: 2,
   },
-  closeButton: {
-    alignItems: 'center',
-    padding: 12,
+  divider: {
+    height: 1,
+    backgroundColor: Colors.borderSubtle,
   },
-  closeText: {
-    color: Colors.textGray,
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  disabled: {
-    opacity: 0.5,
+  actions: {
+    gap: Spacing.sm,
   },
 });

@@ -1,8 +1,14 @@
-
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Colors } from '@/constants/colors';
+import { AppText } from '@/components/ui';
+import {
+  Colors,
+  IconSize,
+  Radius,
+  Spacing,
+  TouchTarget,
+} from '@/constants/theme';
 import { TASK_CATEGORIES } from '@/constants/tasks';
 import {
   taskCategorySchema,
@@ -22,7 +28,9 @@ export function TaskCategoryPicker({
 }: TaskCategoryPickerProps) {
   return (
     <View style={styles.container}>
-      <Text style={styles.label}>Categoria *</Text>
+      <AppText variant="label" color="textDark">
+        Categoria *
+      </AppText>
 
       <View style={styles.options}>
         {taskCategorySchema.options.map((category) => {
@@ -39,29 +47,21 @@ export function TaskCategoryPicker({
                 checked: selected,
                 disabled,
               }}
-              style={[
-                styles.option,
-                selected && styles.selected,
-              ]}
+              style={[styles.option, selected && styles.selected]}
             >
               <Ionicons
                 name={info.icon}
-                size={18}
-                color={
-                  selected
-                    ? '#FFFFFF'
-                    : Colors.primary
-                }
+                size={IconSize.sm}
+                color={selected ? Colors.onPrimary : Colors.primary}
               />
 
-              <Text
-                style={[
-                  styles.optionText,
-                  selected && styles.selectedText,
-                ]}
+              <AppText
+                variant="caption"
+                color={selected ? 'onPrimary' : 'textDark'}
+                style={styles.optionText}
               >
                 {info.label}
-              </Text>
+              </AppText>
             </Pressable>
           );
         })}
@@ -72,39 +72,30 @@ export function TaskCategoryPicker({
 
 const styles = StyleSheet.create({
   container: {
-    gap: 10,
-  },
-  label: {
-    color: Colors.textDark,
-    fontSize: 14,
-    fontWeight: '600',
+    gap: Spacing.xs,
   },
   options: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: Spacing.xs,
   },
   option: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderWidth: 1,
+    gap: Spacing.xs,
+    minHeight: TouchTarget.min,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs,
+    borderWidth: 1.5,
     borderColor: Colors.border,
-    borderRadius: 20,
-    backgroundColor: '#FFFFFF',
+    borderRadius: Radius.full,
+    backgroundColor: Colors.surface,
   },
   selected: {
     backgroundColor: Colors.primary,
     borderColor: Colors.primary,
   },
   optionText: {
-    color: Colors.textDark,
-    fontSize: 13,
-    fontWeight: '500',
-  },
-  selectedText: {
-    color: '#FFFFFF',
+    fontWeight: '600',
   },
 });
