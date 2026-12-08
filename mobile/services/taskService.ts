@@ -229,6 +229,17 @@ export async function updateTask(
   );
 }
 
+export async function reopenTask(
+  familyId: string,
+  taskId: string,
+): Promise<TaskResponse> {
+  const { data } = await apiClient.post<ApiSuccessBody<unknown>>(
+    `${taskEndpoint(familyId, taskId)}/reopen`,
+  );
+
+  return parseResponse(taskResponseSchema, data.data);
+}
+
 export async function deleteTask(
   familyId: string,
   taskId: string,

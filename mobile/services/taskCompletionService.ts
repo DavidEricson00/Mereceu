@@ -224,11 +224,11 @@ export async function cancelTaskCompletion(
 export async function refreshCompletionProofUrl(
   familyId: string,
   completionId: string,
-  taskId: string,
+  taskId?: string,
 ): Promise<string | null> {
   const completions = await getTaskCompletions(
     familyId,
-    { taskId },
+    taskId ? { taskId } : {},
   );
 
   const completion = completions.find(
