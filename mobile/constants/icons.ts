@@ -69,6 +69,8 @@ export const APP_ICONS = {
   storeActive: 'storefront',
   review: 'clipboard-outline',
   reviewActive: 'clipboard',
+  history: 'time-outline',
+  historyActive: 'time',
   rewards: 'gift-outline',
   child: 'happy-outline',
   shield: 'shield-checkmark-outline',
