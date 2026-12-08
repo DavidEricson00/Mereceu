@@ -1072,7 +1072,7 @@ describe('TaskCompletion (Fluxo de aprovação de atividades)', () => {
       );
     });
 
-    it('deve bloquear edição de task FECHADA, mas permitir exclusão limpando os arquivos de prova', async () => {
+    it('deve bloquear edição de task FECHADA, mas permitir exclusão preservando o histórico de conclusões com snapshots', async () => {
       const { admin, familyId } = await setupFamily();
       const child = await addChild(admin.token, familyId);
       const task = await createTask(admin.token, familyId, {
@@ -1106,13 +1106,19 @@ describe('TaskCompletion (Fluxo de aprovação de atividades)', () => {
       expect(
         await prisma.task.findUnique({ where: { id: taskId } }),
       ).toBeNull();
-      expect(
-        await prisma.taskCompletion.findUnique({ where: { id: completionId } }),
-      ).toBeNull();
+
+      const preserved = await prisma.taskCompletion.findUnique({
+        where: { id: completionId },
+      });
+      expect(preserved).not.toBeNull();
+      expect(preserved?.taskId).toBeNull();
+      expect(preserved?.taskTitle).toBe('Arrumar o quarto');
+      expect(preserved?.taskPoints).toBe(20);
+      expect(preserved?.taskCategory).toBe('ORGANIZACAO');
       expect(
         await prisma.file.findUnique({ where: { id: storedProof!.id } }),
-      ).toBeNull();
-      expect(await checkS3ObjectExists(storedProof!.storageKey)).toBe(false);
+      ).not.toBeNull();
+      expect(await checkS3ObjectExists(storedProof!.storageKey)).toBe(true);
     });
 
     it('deve permitir edição e exclusão normalmente quando a task está ABERTA', async () => {
@@ -1133,6 +1139,151 @@ describe('TaskCompletion (Fluxo de aprovação de atividades)', () => {
         .set('Authorization', bearer(admin.token));
 
       expect(deleteRes.status).toBe(200);
+    });
+  });
+
+  describe('Reabertura de tarefa concluída (POST /family/:familyId/tasks/:taskId/reopen)', () => {
+    const reopenPath = (familyId: string, taskId: string) =>
+      `${taskPath(familyId, taskId)}/reopen`;
+
+    it('deve reabrir tarefa FECHADA preservando histórico, snapshots e pontos, e permitir nova conclusão independente', async () => {
+      const { admin, familyId } = await setupFamily();
+      const child = await addChild(admin.token, familyId);
+      const task = await createTask(admin.token, familyId, {
+        title: 'Arrumar a cama',
+        points: 25,
+      });
+      const taskId = task.body.data.id as string;
+
+      const firstSubmit = await submitCompletion(child.token, familyId, taskId);
+      const firstCompletionId = firstSubmit.body.data.id as string;
+      await approveCompletion(admin.token, familyId, firstCompletionId);
+
+      const pointsAfterFirst = await getChildPoints(
+        familyId,
+        child.childUser.id,
+      );
+      expect(pointsAfterFirst).toBe(25);
+
+      const reopenRes = await request(app)
+        .post(reopenPath(familyId, taskId))
+        .set('Authorization', bearer(admin.token));
+
+      expect(reopenRes.status).toBe(200);
+      expect(reopenRes.body.data.status).toBe('ABERTA');
+
+      // Pontos já creditados permanecem intactos
+      expect(await getChildPoints(familyId, child.childUser.id)).toBe(25);
+
+      // Editar título e pontos da tarefa reaberta NÃO altera o snapshot da conclusão antiga
+      await request(app)
+        .patch(taskPath(familyId, taskId))
+        .set('Authorization', bearer(admin.token))
+        .send({ title: 'Arrumar a cama (v2)', points: 40 });
+
+      const secondSubmit = await submitCompletion(
+        child.token,
+        familyId,
+        taskId,
+      );
+      expect(secondSubmit.status).toBe(201);
+      const secondCompletionId = secondSubmit.body.data.id as string;
+      expect(secondCompletionId).not.toBe(firstCompletionId);
+
+      await approveCompletion(admin.token, familyId, secondCompletionId);
+      expect(await getChildPoints(familyId, child.childUser.id)).toBe(65);
+
+      const listRes = await request(app)
+        .get(`/family/${familyId}/completions`)
+        .set('Authorization', bearer(admin.token));
+      expect(listRes.status).toBe(200);
+      const firstInList = listRes.body.data.find(
+        (c: { id: string }) => c.id === firstCompletionId,
+      );
+      const secondInList = listRes.body.data.find(
+        (c: { id: string }) => c.id === secondCompletionId,
+      );
+
+      expect(firstInList.taskTitle).toBe('Arrumar a cama');
+      expect(firstInList.taskPoints).toBe(25);
+      expect(secondInList.taskTitle).toBe('Arrumar a cama (v2)');
+      expect(secondInList.taskPoints).toBe(40);
+    });
+
+    it('deve impedir reabertura de tarefa ABERTA ou EM_ANALISE com 409', async () => {
+      const { admin, familyId } = await setupFamily();
+      const child = await addChild(admin.token, familyId);
+      const task = await createTask(admin.token, familyId);
+      const taskId = task.body.data.id as string;
+
+      const openReopen = await request(app)
+        .post(reopenPath(familyId, taskId))
+        .set('Authorization', bearer(admin.token));
+      expect(openReopen.status).toBe(409);
+      expect(openReopen.body.code).toBe(ERROR_CODES.TASK_NOT_CLOSED);
+
+      await submitCompletion(child.token, familyId, taskId);
+
+      const inReviewReopen = await request(app)
+        .post(reopenPath(familyId, taskId))
+        .set('Authorization', bearer(admin.token));
+      expect(inReviewReopen.status).toBe(409);
+      expect(inReviewReopen.body.code).toBe(ERROR_CODES.TASK_NOT_CLOSED);
+    });
+
+    it('deve impedir dupla reabertura concorrente (1 sucesso e 1 conflito 409)', async () => {
+      const { admin, familyId } = await setupFamily();
+      const child = await addChild(admin.token, familyId);
+      const task = await createTask(admin.token, familyId);
+      const taskId = task.body.data.id as string;
+
+      const sub = await submitCompletion(child.token, familyId, taskId);
+      await approveCompletion(admin.token, familyId, sub.body.data.id);
+
+      const [r1, r2] = await Promise.all([
+        request(app)
+          .post(reopenPath(familyId, taskId))
+          .set('Authorization', bearer(admin.token)),
+        request(app)
+          .post(reopenPath(familyId, taskId))
+          .set('Authorization', bearer(admin.token)),
+      ]);
+
+      expect([r1.status, r2.status].sort()).toEqual([200, 409]);
+    });
+
+    it('deve bloquear criança (403), responsável de fora (403) e tarefa de outra família (404)', async () => {
+      const familyA = await setupFamily('Família A');
+      const familyB = await setupFamily('Família B');
+      const childA = await addChild(familyA.admin.token, familyA.familyId);
+      const taskA = await createTask(familyA.admin.token, familyA.familyId);
+      const taskAId = taskA.body.data.id as string;
+
+      const sub = await submitCompletion(
+        childA.token,
+        familyA.familyId,
+        taskAId,
+      );
+      await approveCompletion(
+        familyA.admin.token,
+        familyA.familyId,
+        sub.body.data.id,
+      );
+
+      const childRes = await request(app)
+        .post(reopenPath(familyA.familyId, taskAId))
+        .set('Authorization', bearer(childA.token));
+      expect(childRes.status).toBe(403);
+
+      const outsiderRes = await request(app)
+        .post(reopenPath(familyA.familyId, taskAId))
+        .set('Authorization', bearer(familyB.admin.token));
+      expect(outsiderRes.status).toBe(403);
+
+      const crossFamilyRes = await request(app)
+        .post(reopenPath(familyB.familyId, taskAId))
+        .set('Authorization', bearer(familyB.admin.token));
+      expect(crossFamilyRes.status).toBe(404);
     });
   });
 });

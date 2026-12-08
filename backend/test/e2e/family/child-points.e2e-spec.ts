@@ -147,16 +147,24 @@ describe('Family Child Points (GET /family/:familyId/children/:childId/points)',
     });
   });
 
-  it('deve retornar 404 quando uma criança tenta consultar o saldo de outra criança da mesma família', async () => {
+  it('deve permitir que uma criança consulte o saldo de outra criança ativa da mesma família', async () => {
     const { admin, familyId } = await setupFamily();
     const child1 = await addChild(admin.token, familyId);
     const child2 = await addChild(admin.token, familyId);
+    const child2Id = child2.childUser.id as string;
+
+    await setChildPoints(familyId, child2Id, 42);
 
     const response = await request(app)
-      .get(pointsPath(familyId, child2.childUser.id as string))
+      .get(pointsPath(familyId, child2Id))
       .set('Authorization', bearer(child1.token));
 
-    expect(response.status).toBe(404);
+    expect(response.status).toBe(200);
+    expect(response.body.data).toEqual({
+      childId: child2Id,
+      familyId,
+      points: 42,
+    });
   });
 
   it('deve retornar 404 quando uma criança que não pertence à família tenta consultar saldo', async () => {

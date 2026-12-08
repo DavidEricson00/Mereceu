@@ -1,6 +1,7 @@
 import request from 'supertest';
 
 import app from '../../../src/app.js';
+import prisma from '../../../src/config/prisma.js';
 import {
   parsePresignedUrl,
   VALID_JPEG_BUFFER,
@@ -750,6 +751,93 @@ describe('Family', () => {
       expect(childWithPhoto.child).not.toHaveProperty('loginCode');
       expect(childWithPhoto.child).not.toHaveProperty('storageKey');
       expect(childWithPhoto.child).not.toHaveProperty('photoFileId');
+    });
+  });
+
+  describe('Código de convite inválido e preservação de pontos ao sair e voltar', () => {
+    it('deve retornar mensagem contextual ao tentar entrar com código de família inexistente', async () => {
+      const { token } = await createAndLoginResponsible(
+        app,
+        'join_invalid_code_msg',
+      );
+
+      const response = await request(app)
+        .post('/family/join')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ inviteCode: 'ZZZ999' });
+
+      expect(response.status).toBe(404);
+      expect(response.body.message).toBe(
+        'Não foi possível encontrar a família. Confira o código e tente de novo.',
+      );
+    });
+
+    it('deve revogar acesso ao sair, ocultar de listagens e preservar pontos ao reentrar por código sem duplicar vínculo', async () => {
+      const { token: adminToken } = await createAndLoginResponsible(
+        app,
+        'soft_leave_admin',
+      );
+      const familyRes = await request(app)
+        .post('/family')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ name: 'Família Pontos Preservados' });
+      const familyId = familyRes.body.data.id as string;
+      const inviteCode = familyRes.body.data.inviteCode as string;
+
+      const child = await createAndLoginChild(app, 'soft_leave_child');
+      const childId = child.childUser.id as string;
+
+      await request(app)
+        .post('/family/join')
+        .set('Authorization', `Bearer ${child.token}`)
+        .send({ inviteCode });
+
+      await prisma.familyChild.update({
+        where: { familyId_childId: { familyId, childId } },
+        data: { points: 135 },
+      });
+
+      // Criança sai da família
+      const leaveRes = await request(app)
+        .delete(`/family/${familyId}/membership`)
+        .set('Authorization', `Bearer ${child.token}`);
+      expect(leaveRes.status).toBe(200);
+
+      // Acesso revogado e oculta das listagens
+      const childGetRes = await request(app)
+        .get(`/family/${familyId}`)
+        .set('Authorization', `Bearer ${child.token}`);
+      expect(childGetRes.status).toBe(404);
+
+      const childListRes = await request(app)
+        .get('/family')
+        .set('Authorization', `Bearer ${child.token}`);
+      expect(childListRes.status).toBe(200);
+      expect(childListRes.body.data).toHaveLength(0);
+
+      const adminDetailsRes = await request(app)
+        .get(`/family/${familyId}`)
+        .set('Authorization', `Bearer ${adminToken}`);
+      expect(adminDetailsRes.status).toBe(200);
+      expect(adminDetailsRes.body.data.children).toHaveLength(0);
+
+      // Reentrada por código reativa o vínculo e preserva os 135 pontos
+      const rejoinRes = await request(app)
+        .post('/family/join')
+        .set('Authorization', `Bearer ${child.token}`)
+        .send({ inviteCode });
+      expect(rejoinRes.status).toBe(200);
+
+      const linksCount = await prisma.familyChild.count({
+        where: { familyId, childId },
+      });
+      expect(linksCount).toBe(1);
+
+      const pointsRes = await request(app)
+        .get(`/family/${familyId}/children/${childId}/points`)
+        .set('Authorization', `Bearer ${child.token}`);
+      expect(pointsRes.status).toBe(200);
+      expect(pointsRes.body.data.points).toBe(135);
     });
   });
 });
