@@ -2,8 +2,8 @@ import {
   create,
   findByIdInFamily,
   findManyInFamily,
-  findProofFilesByTaskId,
   remove,
+  reopenIfClosed,
   update,
   type CreateTaskData,
   type Task,
@@ -199,6 +199,36 @@ export async function updateTask(
   return toTaskResponse(updatedTask);
 }
 
+export async function reopenTask(
+  familyId: string,
+  taskId: string,
+  responsibleId: string,
+) {
+  await requireFamilyResponsible(familyId, responsibleId);
+
+  const reopened = await reopenIfClosed(familyId, taskId);
+
+  if (!reopened) {
+    const existing = await findByIdInFamily(familyId, taskId);
+
+    if (!existing) {
+      throw new AppError(
+        HTTP_STATUS.NOT_FOUND,
+        ERROR_CODES.NOT_FOUND,
+        'Tarefa não encontrada.',
+      );
+    }
+
+    throw new AppError(
+      HTTP_STATUS.CONFLICT,
+      ERROR_CODES.TASK_NOT_CLOSED,
+      'Apenas tarefas concluídas podem ser reabertas.',
+    );
+  }
+
+  return toTaskResponse(reopened);
+}
+
 export async function deleteTask(
   familyId: string,
   taskId: string,
@@ -216,14 +246,9 @@ export async function deleteTask(
     );
   }
 
-  const proofFiles = await findProofFilesByTaskId(taskId);
-
   await remove(familyId, taskId);
 
-  const filesToDiscard = [
-    ...(currentTask.image ? [currentTask.image] : []),
-    ...proofFiles,
-  ];
-
-  await Promise.all(filesToDiscard.map((file) => discardFile(file)));
+  if (currentTask.image) {
+    await discardFile(currentTask.image);
+  }
 }

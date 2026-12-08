@@ -3,6 +3,7 @@ import {
   findAll,
   findById,
   remove,
+  reopen,
   update,
 } from '@controllers/task.controller.js';
 import { create as createCompletion } from '@controllers/taskCompletion.controller.js';
@@ -59,6 +60,13 @@ router.patch(
   upload.single('image'),
   validate(updateTaskSchema, 'body'),
   update,
+);
+
+router.post(
+  '/:taskId/reopen',
+  ...protect('RESPONSIBLE'),
+  validate(taskParamsSchema, 'params'),
+  reopen,
 );
 
 router.delete(
