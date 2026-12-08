@@ -1890,5 +1890,65 @@ describe('Task', () => {
       expect(response.body.data.id).toBe(created.body.data.id);
       expect(await checkS3ObjectExists(image!.storageKey)).toBe(true);
     });
+
+    it('deve rejeitar dueDate no passado na criação e na atualização, mas permitir editar ou limpar prazo de tarefa já expirada', async () => {
+      const { admin, familyId } = await setupFamily();
+      const pastDate = new Date(Date.now() - 60_000).toISOString();
+
+      const createPast = await createTask(admin.token, familyId, {
+        dueDate: pastDate,
+      });
+      expect(createPast.status).toBe(400);
+
+      const created = await createTask(admin.token, familyId, {
+        dueDate: '   ',
+      });
+      expect(created.status).toBe(201);
+      expect(created.body.data.dueDate).toBeNull();
+
+      const taskId = created.body.data.id as string;
+
+      const patchPast = await patchTask(admin.token, familyId, taskId, {
+        dueDate: pastDate,
+      });
+      expect(patchPast.status).toBe(400);
+
+      // Simula expiração natural pelo passar do tempo
+      await prisma.task.update({
+        where: { id: taskId },
+        data: { dueDate: new Date(Date.now() - 60_000) },
+      });
+
+      // Editar outro campo sem enviar dueDate continua permitido
+      const patchTitle = await patchTask(admin.token, familyId, taskId, {
+        title: 'Título atualizado após vencer',
+      });
+      expect(patchTitle.status).toBe(200);
+
+      // Remover prazo vencido (dueDate: null) continua permitido
+      const clearDueDate = await patchTask(admin.token, familyId, taskId, {
+        dueDate: null,
+      });
+      expect(clearDueDate.status).toBe(200);
+      expect(clearDueDate.body.data.dueDate).toBeNull();
+    });
+
+    it('deve rejeitar pontos acima de 100000 na criação e atualização', async () => {
+      const { admin, familyId } = await setupFamily();
+
+      const createRes = await createTask(admin.token, familyId, {
+        points: 100_001,
+      });
+      expect(createRes.status).toBe(400);
+
+      const created = await createTask(admin.token, familyId);
+      const patchRes = await patchTask(
+        admin.token,
+        familyId,
+        created.body.data.id,
+        { points: 100_001 },
+      );
+      expect(patchRes.status).toBe(400);
+    });
   });
 });

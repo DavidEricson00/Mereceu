@@ -1874,5 +1874,15 @@ describe('Reward', () => {
       expect(response.status).toBe(200);
       expect(await checkS3ObjectExists(imageB!.storageKey)).toBe(true);
     });
+
+    it('deve rejeitar redemptionLimit acima de 100000', async () => {
+      const { admin, familyId } = await setupFamily();
+
+      const res = await createReward(admin.token, familyId, {
+        redemptionLimit: 100_001,
+      });
+
+      expect(res.status).toBe(400);
+    });
   });
 });

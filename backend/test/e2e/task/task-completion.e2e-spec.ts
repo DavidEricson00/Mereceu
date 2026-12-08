@@ -348,11 +348,13 @@ describe('TaskCompletion (Fluxo de aprovação de atividades)', () => {
     it('deve bloquear envio de tarefa vencida (dueDate no passado)', async () => {
       const { admin, familyId } = await setupFamily();
       const child = await addChild(admin.token, familyId);
-      const pastDate = new Date(Date.now() - 60_000).toISOString();
-      const task = await createTask(admin.token, familyId, {
-        dueDate: pastDate,
-      });
+      const task = await createTask(admin.token, familyId);
       const taskId = task.body.data.id as string;
+
+      await prisma.task.update({
+        where: { id: taskId },
+        data: { dueDate: new Date(Date.now() - 60_000) },
+      });
 
       const response = await submitCompletion(child.token, familyId, taskId);
 
