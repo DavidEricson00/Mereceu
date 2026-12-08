@@ -1,21 +1,32 @@
-
-import { useGlobalSearchParams } from 'expo-router';
-import {
-  RefreshControl,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { router, useGlobalSearchParams } from 'expo-router';
+import { RefreshControl, StyleSheet, View } from 'react-native';
 
 import ChildPointsCard from '@/components/ChildPointsCard';
 import ScreenScrollView from '@/components/Screen';
-import { Colors } from '@/constants/colors';
+import {
+  AppText,
+  Button,
+  EmptyState,
+  ListItem,
+  LoadingState,
+  PointsBadge,
+  SectionTitle,
+} from '@/components/ui';
+import {
+  APP_ICONS,
+  Colors,
+  IconSize,
+  Radius,
+  Spacing,
+  TASK_CATEGORY_ICONS,
+} from '@/constants/theme';
 import { useChildPoints } from '@/hooks/use-child-points';
+import { useChildSession } from '@/hooks/use-child-session';
 
 export default function ChildFamilyHomeScreen() {
-  const { familyId } = useGlobalSearchParams<{
-    familyId: string;
-  }>();
+  const { session } = useChildSession();
+  const { familyId } = useGlobalSearchParams<{ familyId: string }>();
 
   const {
     family,
@@ -28,6 +39,11 @@ export default function ChildFamilyHomeScreen() {
     retry,
   } = useChildPoints(familyId);
 
+  const openTasks =
+    family?.tasks.filter((task) => task.status === 'ABERTA') ?? [];
+  const nextTasks = openTasks.slice(0, 3);
+  const activeRewardsCount = family?.rewards.length ?? 0;
+
   return (
     <ScreenScrollView
       style={styles.screen}
@@ -35,63 +51,115 @@ export default function ChildFamilyHomeScreen() {
       refreshControl={
         <RefreshControl
           refreshing={isRefreshing}
-          onRefresh={refresh}
+          onRefresh={() => void refresh()}
           colors={[Colors.primary]}
           tintColor={Colors.primary}
         />
       }
     >
+      <View style={styles.greetingRow}>
+        <AppText variant="title">Oi, {session.user.name}!</AppText>
+        <AppText variant="body" color="textSecondary">
+          Complete tarefas para ganhar pontos nesta família.
+        </AppText>
+      </View>
+
       <ChildPointsCard
         points={points}
         familyName={familyName}
         isLoading={isLoading}
         errorMessage={errorMessage}
-        onRetry={retry}
+        onRetry={() => void retry()}
       />
 
-      {family && !errorMessage && (
+      {isLoading ? (
+        <LoadingState count={2} cardHeight={80} />
+      ) : family && !errorMessage ? (
         <>
-          <Text style={styles.sectionTitle}>
-            Resumo
-          </Text>
+          <View style={styles.quickActions}>
+            <Button
+              title={
+                openTasks.length > 0
+                  ? `Ver ${openTasks.length} ${openTasks.length === 1 ? 'tarefa aberta' : 'tarefas abertas'}`
+                  : 'Ver minhas tarefas'
+              }
+              icon={APP_ICONS.tasks}
+              size="lg"
+              fullWidth
+              haptic
+              onPress={() =>
+                router.push({
+                  pathname: '/(protected)/(child)/family/[familyId]/tasks',
+                  params: { familyId: family.id },
+                })
+              }
+            />
 
-          <View style={styles.card}>
-            <Text style={styles.cardValue}>
-              {family.responsibles.length}
-            </Text>
-            <Text style={styles.cardLabel}>
-              Responsáveis
-            </Text>
+            <Button
+              title={
+                activeRewardsCount > 0
+                  ? `Explorar loja (${activeRewardsCount})`
+                  : 'Ir para a loja'
+              }
+              icon={APP_ICONS.store}
+              variant="gold"
+              size="lg"
+              fullWidth
+              haptic
+              onPress={() =>
+                router.push({
+                  pathname: '/(protected)/(child)/family/[familyId]/store',
+                  params: { familyId: family.id },
+                })
+              }
+            />
           </View>
 
-          <View style={styles.card}>
-            <Text style={styles.cardValue}>
-              {family.children.length}
-            </Text>
-            <Text style={styles.cardLabel}>
-              Crianças
-            </Text>
-          </View>
+          <SectionTitle
+            title="Próximas tarefas"
+            subtitle="Toque para ver detalhes e enviar"
+          />
 
-          <View style={styles.card}>
-            <Text style={styles.cardValue}>
-              {family.tasks.length}
-            </Text>
-            <Text style={styles.cardLabel}>
-              Tarefas
-            </Text>
-          </View>
-
-          <View style={styles.card}>
-            <Text style={styles.cardValue}>
-              {family.rewards.length}
-            </Text>
-            <Text style={styles.cardLabel}>
-              Recompensas
-            </Text>
-          </View>
+          {nextTasks.length === 0 ? (
+            <EmptyState
+              icon={APP_ICONS.tasks}
+              title="Nenhuma tarefa aberta agora"
+              description="Quando seu responsável criar novas tarefas, elas vão aparecer aqui."
+            />
+          ) : (
+            <View style={styles.list}>
+              {nextTasks.map((task) => (
+                <ListItem
+                  key={task.id}
+                  title={task.title}
+                  subtitle={
+                    task.requiredProof
+                      ? 'Precisa de foto de comprovação'
+                      : 'Sem foto obrigatória'
+                  }
+                  left={
+                    <View style={styles.taskIconBox}>
+                      <Ionicons
+                        name={TASK_CATEGORY_ICONS[task.category]}
+                        size={IconSize.sm}
+                        color={Colors.primary}
+                      />
+                    </View>
+                  }
+                  right={<PointsBadge points={task.points} prefix="+" />}
+                  showChevron
+                  onPress={() =>
+                    router.push({
+                      pathname: '/(protected)/(child)/family/[familyId]/tasks',
+                      params: { familyId: family.id },
+                    })
+                  }
+                />
+              ))}
+            </View>
+          )}
         </>
-      )}
+      ) : null}
     </ScreenScrollView>
   );
 }
@@ -103,32 +171,25 @@ const styles = StyleSheet.create({
   },
   container: {
     flexGrow: 1,
-    padding: 24,
-    paddingBottom: 40,
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.lg,
+    gap: Spacing.lg,
   },
-  sectionTitle: {
-    color: Colors.textDark,
-    fontSize: 18,
-    fontWeight: '700',
-    marginTop: 16,
-    marginBottom: 12,
+  greetingRow: {
+    gap: 2,
   },
-  card: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 12,
-    padding: 18,
-    marginBottom: 12,
+  quickActions: {
+    gap: Spacing.sm,
   },
-  cardValue: {
-    color: Colors.primary,
-    fontSize: 24,
-    fontWeight: '700',
+  list: {
+    gap: Spacing.sm,
   },
-  cardLabel: {
-    color: Colors.textGray,
-    fontSize: 14,
-    marginTop: 4,
+  taskIconBox: {
+    width: 42,
+    height: 42,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

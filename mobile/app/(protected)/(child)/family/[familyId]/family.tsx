@@ -1,34 +1,33 @@
-
-import {
-  router,
-  useGlobalSearchParams,
-} from 'expo-router';
+import { router, useGlobalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  RefreshControl,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { RefreshControl, StyleSheet, View } from 'react-native';
 
+import { getFriendlyApiErrorMessage } from '@/api/error-messages';
 import ChildPointsCard from '@/components/ChildPointsCard';
 import ScreenScrollView from '@/components/Screen';
-import { Colors } from '@/constants/colors';
+import {
+  Avatar,
+  Badge,
+  Button,
+  ConfirmDialog,
+  EmptyState,
+  ListItem,
+  LoadingState,
+  SectionTitle,
+  useToast,
+} from '@/components/ui';
+import { APP_ICONS, Colors, Spacing } from '@/constants/theme';
 import { useChildPoints } from '@/hooks/use-child-points';
 import { useChildSession } from '@/hooks/use-child-session';
 import { leaveFamily } from '@/services/familyService';
 
 export default function ChildFamilyScreen() {
-  const { familyId } = useGlobalSearchParams<{
-    familyId: string;
-  }>();
-
+  const { familyId } = useGlobalSearchParams<{ familyId: string }>();
   const { session } = useChildSession();
+  const toast = useToast();
 
   const [isLeaving, setIsLeaving] = useState(false);
+  const [confirmLeaveVisible, setConfirmLeaveVisible] = useState(false);
 
   const {
     family,
@@ -42,27 +41,7 @@ export default function ChildFamilyScreen() {
   } = useChildPoints(familyId);
 
   const otherChildren =
-    family?.children.filter(
-      (item) => item.childId !== session.user.id,
-    ) ?? [];
-
-  function handleLeaveFamily() {
-    Alert.alert(
-      'Sair da família',
-      'Deseja realmente sair desta família? Sua conta não será excluída.',
-      [
-        {
-          text: 'Cancelar',
-          style: 'cancel',
-        },
-        {
-          text: 'Sair',
-          style: 'destructive',
-          onPress: confirmLeaveFamily,
-        },
-      ],
-    );
-  }
+    family?.children.filter((item) => item.childId !== session.user.id) ?? [];
 
   async function confirmLeaveFamily() {
     if (!familyId) {
@@ -71,20 +50,14 @@ export default function ChildFamilyScreen() {
 
     try {
       setIsLeaving(true);
-
       await leaveFamily(familyId);
-
-      router.replace(
-        '/(protected)/(child)/(main)/home',
-      );
+      setConfirmLeaveVisible(false);
+      toast.info('Você saiu da família.');
+      router.replace('/(protected)/(child)/(main)/home');
     } catch (error) {
-      Alert.alert(
-        'Erro',
-        error instanceof Error
-          ? error.message
-          : 'Não foi possível sair da família.',
+      toast.error(
+        getFriendlyApiErrorMessage(error, 'Não foi possível sair da família.'),
       );
-
       setIsLeaving(false);
     }
   }
@@ -96,7 +69,7 @@ export default function ChildFamilyScreen() {
       refreshControl={
         <RefreshControl
           refreshing={isRefreshing}
-          onRefresh={refresh}
+          onRefresh={() => void refresh()}
           colors={[Colors.primary]}
           tintColor={Colors.primary}
         />
@@ -107,84 +80,100 @@ export default function ChildFamilyScreen() {
         familyName={familyName}
         isLoading={isLoading}
         errorMessage={errorMessage}
-        onRetry={retry}
+        onRetry={() => void retry()}
       />
 
-      {family && !errorMessage && (
+      {isLoading ? (
+        <LoadingState count={2} cardHeight={72} />
+      ) : family && !errorMessage ? (
         <>
-          <Text style={styles.sectionTitle}>
-            Responsáveis
-          </Text>
+          <SectionTitle title="Responsáveis" />
 
           {family.responsibles.length === 0 ? (
-            <Text style={styles.emptyText}>
-              Nenhum responsável encontrado.
-            </Text>
+            <EmptyState
+              icon={APP_ICONS.family}
+              title="Nenhum responsável encontrado"
+            />
           ) : (
-            family.responsibles.map((item) => (
-              <View
-                key={item.id}
-                style={styles.memberCard}
-              >
-                <Text style={styles.memberName}>
-                  {item.responsible.name}
-                </Text>
-
-                <Text style={styles.memberInfo}>
-                  {item.role === 'ADMINISTRADOR'
-                    ? 'Administrador'
-                    : 'Responsável'}
-                </Text>
-              </View>
-            ))
+            <View style={styles.list}>
+              {family.responsibles.map((item) => (
+                <ListItem
+                  key={item.id}
+                  title={item.responsible.name}
+                  left={
+                    <Avatar
+                      name={item.responsible.name}
+                      uri={item.responsible.photoUrl}
+                      size={44}
+                    />
+                  }
+                  right={
+                    <Badge
+                      label={
+                        item.role === 'ADMINISTRADOR'
+                          ? 'Administrador'
+                          : 'Responsável'
+                      }
+                      tone={
+                        item.role === 'ADMINISTRADOR' ? 'primary' : 'neutral'
+                      }
+                    />
+                  }
+                />
+              ))}
+            </View>
           )}
 
-          <Text style={styles.sectionTitle}>
-            Outras crianças
-          </Text>
+          <SectionTitle title="Outras crianças" />
 
           {otherChildren.length === 0 ? (
-            <Text style={styles.emptyText}>
-              Não há outras crianças nesta família.
-            </Text>
+            <EmptyState
+              icon={APP_ICONS.profile}
+              title="Só você por aqui"
+              description="Não há outras crianças vinculadas a esta família."
+            />
           ) : (
-            otherChildren.map((item) => (
-              <View
-                key={item.id}
-                style={styles.memberCard}
-              >
-                <Text style={styles.memberName}>
-                  {item.child.name}
-                </Text>
-
-                <Text style={styles.memberInfo}>
-                  @{item.child.username}
-                </Text>
-              </View>
-            ))
+            <View style={styles.list}>
+              {otherChildren.map((item) => (
+                <ListItem
+                  key={item.id}
+                  title={item.child.name}
+                  subtitle={`@${item.child.username}`}
+                  left={
+                    <Avatar
+                      name={item.child.name}
+                      uri={item.child.photoUrl}
+                      size={44}
+                    />
+                  }
+                />
+              ))}
+            </View>
           )}
 
           <View style={styles.leaveSection}>
-            <TouchableOpacity
-              style={[
-                styles.leaveButton,
-                isLeaving &&
-                  styles.leaveButtonDisabled,
-              ]}
-              onPress={handleLeaveFamily}
-              disabled={isLeaving}
-            >
-              {isLeaving ? (
-                <ActivityIndicator color="#C62828" />
-              ) : (
-                <Text style={styles.leaveButtonText}>
-                  Sair da família
-                </Text>
-              )}
-            </TouchableOpacity>
+            <Button
+              title="Sair da família"
+              icon={APP_ICONS.logout}
+              variant="danger"
+              fullWidth
+              loading={isLeaving}
+              onPress={() => setConfirmLeaveVisible(true)}
+            />
           </View>
         </>
-      )}
+      ) : null}
+
+      <ConfirmDialog
+        visible={confirmLeaveVisible}
+        title="Sair da família?"
+        message="Você deixará de ver as tarefas e recompensas desta família. Sua conta não será excluída."
+        confirmLabel="Sair"
+        tone="danger"
+        loading={isLeaving}
+        onConfirm={() => void confirmLeaveFamily()}
+        onCancel={() => setConfirmLeaveVisible(false)}
+      />
     </ScreenScrollView>
   );
 }
@@ -196,55 +185,14 @@ const styles = StyleSheet.create({
   },
   container: {
     flexGrow: 1,
-    padding: 24,
-    paddingBottom: 40,
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.lg,
+    gap: Spacing.lg,
   },
-  sectionTitle: {
-    color: Colors.textDark,
-    fontSize: 18,
-    fontWeight: '700',
-    marginTop: 16,
-    marginBottom: 12,
-  },
-  memberCard: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 10,
-  },
-  memberName: {
-    color: Colors.textDark,
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  memberInfo: {
-    color: Colors.textGray,
-    fontSize: 14,
-    marginTop: 4,
-  },
-  emptyText: {
-    color: Colors.textGray,
-    fontSize: 14,
+  list: {
+    gap: Spacing.sm,
   },
   leaveSection: {
-    marginTop: 32,
-  },
-  leaveButton: {
-    borderWidth: 1,
-    borderColor: '#C62828',
-    borderRadius: 28,
-    paddingVertical: 15,
-    alignItems: 'center',
-  },
-  leaveButtonDisabled: {
-    borderColor: Colors.border,
-    opacity: 0.6,
-  },
-  leaveButtonText: {
-    color: '#C62828',
-    fontSize: 16,
-    fontWeight: '700',
+    marginTop: Spacing.md,
   },
 });
