@@ -78,7 +78,7 @@ export default function ChildFamilyLayout() {
         tabBarInactiveTintColor: Colors.textGray,
         tabBarLabelStyle: {
           fontFamily: FontFamily.bodyBold,
-          fontSize: 12,
+          fontSize: 11,
         },
         tabBarStyle: {
           backgroundColor: Colors.surface,
@@ -122,6 +122,16 @@ export default function ChildFamilyLayout() {
           title: 'Envios',
           tabBarIcon: ({ color, size }) => (
             <Ionicons name={APP_ICONS.review} color={color} size={size} />
+          ),
+        }}
+      />
+
+      <Tabs.Screen
+        name="history"
+        options={{
+          title: 'Histórico',
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name={APP_ICONS.history} color={color} size={size} />
           ),
         }}
       />

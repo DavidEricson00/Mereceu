@@ -1,4 +1,3 @@
-import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import {
@@ -9,6 +8,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { OneTimeCodeModal } from '@/components/OneTimeCodeModal';
+import { PhotoActionButtons } from '@/components/PhotoActionButtons';
 import {
   getProfileErrorMessage,
   ProfileButton,
@@ -21,12 +22,10 @@ import ScreenScrollView from '@/components/Screen';
 import {
   AppText,
   Avatar,
-  Button,
   ConfirmDialog,
-  SheetModal,
   useToast,
 } from '@/components/ui';
-import { APP_ICONS, Colors, Radius, Spacing } from '@/constants/theme';
+import { APP_ICONS, Colors, Spacing } from '@/constants/theme';
 import { useChildSession } from '@/hooks/use-child-session';
 import type { UpdateChildInput } from '@/schemas/user/update-child.schema';
 import {
@@ -35,7 +34,7 @@ import {
   updateChild,
 } from '@/services/childService';
 import type { UploadImage } from '@/types/upload';
-import { pickUploadImage } from '@/utils/imagePicker';
+import { captureUploadImage, pickUploadImage } from '@/utils/imagePicker';
 
 export default function ChildProfileScreen() {
   const { session, refreshSession, signOut } = useChildSession();
@@ -57,9 +56,12 @@ export default function ChildProfileScreen() {
 
   const isBusy = busy !== null;
 
-  async function handlePickPhoto() {
+  async function handlePickPhoto(source: 'camera' | 'gallery') {
     try {
-      const selected = await pickUploadImage();
+      const selected =
+        source === 'camera'
+          ? await captureUploadImage()
+          : await pickUploadImage();
 
       if (selected) {
         setPhoto(selected);
@@ -148,15 +150,6 @@ export default function ChildProfileScreen() {
     }
   }
 
-  async function handleCopyCode() {
-    if (!generatedCode) {
-      return;
-    }
-
-    await Clipboard.setStringAsync(generatedCode);
-    toast.success('Código copiado!');
-  }
-
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <KeyboardAvoidingView
@@ -182,25 +175,13 @@ export default function ChildProfileScreen() {
           <ProfileSection title="Meu perfil">
             {isEditing ? (
               <>
-                <View style={styles.photoActions}>
-                  <Button
-                    title={photo ? 'Trocar foto' : 'Escolher foto'}
-                    icon={APP_ICONS.camera}
-                    variant="secondary"
-                    size="sm"
-                    disabled={isBusy}
-                    onPress={() => void handlePickPhoto()}
-                  />
-                  {photo ? (
-                    <Button
-                      title="Remover"
-                      variant="ghost"
-                      size="sm"
-                      disabled={isBusy}
-                      onPress={() => setPhoto(null)}
-                    />
-                  ) : null}
-                </View>
+                <PhotoActionButtons
+                  hasImage={Boolean(photo)}
+                  disabled={isBusy}
+                  onCamera={() => void handlePickPhoto('camera')}
+                  onGallery={() => void handlePickPhoto('gallery')}
+                  onRemove={() => setPhoto(null)}
+                />
 
                 <ProfileInput
                   label="Nome"
@@ -333,26 +314,14 @@ export default function ChildProfileScreen() {
         onCancel={() => setConfirmAction(null)}
       />
 
-      <SheetModal
+      <OneTimeCodeModal
         visible={generatedCode !== null}
         title="Novo código de acesso"
         subtitle="Guarde este código com segurança. O anterior não funciona mais."
+        code={generatedCode}
+        copyLabel="Copiar código"
         onClose={() => setGeneratedCode(null)}
-      >
-        <View style={styles.codeBox}>
-          <AppText variant="display" color="primary" selectable>
-            {generatedCode ?? ''}
-          </AppText>
-        </View>
-        <Button
-          title="Copiar código"
-          icon={APP_ICONS.copy}
-          size="lg"
-          fullWidth
-          haptic
-          onPress={() => void handleCopyCode()}
-        />
-      </SheetModal>
+      />
     </SafeAreaView>
   );
 }
@@ -369,18 +338,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.xxs,
     marginBottom: Spacing.xs,
-  },
-  photoActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.xs,
-  },
-  codeBox: {
-    backgroundColor: Colors.primarySurface,
-    borderWidth: 1.5,
-    borderColor: Colors.primarySoft,
-    borderRadius: Radius.xl,
-    paddingVertical: Spacing.lg,
-    alignItems: 'center',
   },
 });

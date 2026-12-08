@@ -13,6 +13,7 @@ import {
   EmptyState,
   ListItem,
   LoadingState,
+  PointsBadge,
   SectionTitle,
   useToast,
 } from '@/components/ui';
@@ -40,8 +41,11 @@ export default function ChildFamilyScreen() {
     retry,
   } = useChildPoints(familyId);
 
-  const otherChildren =
-    family?.children.filter((item) => item.childId !== session.user.id) ?? [];
+  const sortedChildren = [...(family?.children ?? [])].sort((a, b) => {
+    if (a.childId === session.user.id) return -1;
+    if (b.childId === session.user.id) return 1;
+    return b.points - a.points;
+  });
 
   async function confirmLeaveFamily() {
     if (!familyId) {
@@ -124,30 +128,36 @@ export default function ChildFamilyScreen() {
             </View>
           )}
 
-          <SectionTitle title="Outras crianças" />
+          <SectionTitle title="Crianças da família" />
 
-          {otherChildren.length === 0 ? (
+          {sortedChildren.length === 0 ? (
             <EmptyState
               icon={APP_ICONS.profile}
-              title="Só você por aqui"
-              description="Não há outras crianças vinculadas a esta família."
+              title="Nenhuma criança encontrada"
+              description="As crianças vinculadas a esta família aparecerão aqui."
             />
           ) : (
             <View style={styles.list}>
-              {otherChildren.map((item) => (
-                <ListItem
-                  key={item.id}
-                  title={item.child.name}
-                  subtitle={`@${item.child.username}`}
-                  left={
-                    <Avatar
-                      name={item.child.name}
-                      uri={item.child.photoUrl}
-                      size={44}
-                    />
-                  }
-                />
-              ))}
+              {sortedChildren.map((item) => {
+                const isMe = item.childId === session.user.id;
+
+                return (
+                  <ListItem
+                    key={item.id}
+                    title={isMe ? `${item.child.name} (você)` : item.child.name}
+                    subtitle={`@${item.child.username}`}
+                    style={isMe ? styles.selfCard : undefined}
+                    left={
+                      <Avatar
+                        name={item.child.name}
+                        uri={item.child.photoUrl}
+                        size={44}
+                      />
+                    }
+                    right={<PointsBadge points={item.points} size="md" />}
+                  />
+                );
+              })}
             </View>
           )}
 
@@ -191,6 +201,10 @@ const styles = StyleSheet.create({
   },
   list: {
     gap: Spacing.sm,
+  },
+  selfCard: {
+    borderColor: Colors.primary,
+    backgroundColor: Colors.primarySurface,
   },
   leaveSection: {
     marginTop: Spacing.md,
