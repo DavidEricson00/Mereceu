@@ -8,6 +8,7 @@ import type { MeResponse } from '@/schemas/auth/me.schema';
 import type { RegisterResponsibleInput } from '@/schemas/auth/register-responsible.schema';
 import * as authService from '@/services/authService';
 import { tokenStorage } from '@/storage/tokenStorage';
+import type { UploadImage } from '@/types/upload';
 
 type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated';
 
@@ -15,7 +16,10 @@ interface AuthContextValue {
   status: AuthStatus;
   session: MeResponse | null;
   signInResponsible: (input: LoginResponsibleInput) => Promise<void>;
-  registerResponsibleAccount: (input: RegisterResponsibleInput) => Promise<void>;
+  registerResponsibleAccount: (
+    input: RegisterResponsibleInput,
+    photo?: UploadImage,
+  ) => Promise<void>;
   signInChild: (input: LoginChildInput) => Promise<void>;
   refreshSession: () => Promise<void>;
   signOut: () => Promise<void>;
@@ -65,8 +69,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatus('authenticated');
   }
 
-  async function registerResponsibleAccount(input: RegisterResponsibleInput) {
-    await authService.registerResponsible(input);
+  async function registerResponsibleAccount(
+    input: RegisterResponsibleInput,
+    photo?: UploadImage,
+  ) {
+    await authService.registerResponsible(input, photo);
   }
 
   async function signInChild(input: LoginChildInput) {
