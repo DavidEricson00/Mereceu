@@ -45,6 +45,7 @@ export function formatTaskDate(
 
 export function parseTaskDate(
   value: string,
+  options?: { allowPast?: boolean },
 ): string | null {
   const trimmed = value.trim();
 
@@ -85,6 +86,10 @@ export function parseTaskDate(
     throw new Error('Informe uma data válida.');
   }
 
+  if (!options?.allowPast && date.getTime() < Date.now()) {
+    throw new Error('A data limite não pode ser anterior à data atual.');
+  }
+
   return date.toISOString();
 }
 
@@ -103,6 +108,7 @@ export function taskToFormValues(
 
 export function formToCreateInput(
   values: TaskFormValues,
+  options?: { allowPastDueDate?: boolean },
 ): CreateTaskInput {
   if (!values.category) {
     throw new Error('Selecione uma categoria.');
@@ -116,9 +122,9 @@ export function formToCreateInput(
 
   const points = Number(values.points);
 
-  if (!Number.isSafeInteger(points) || points < 1) {
+  if (!Number.isSafeInteger(points) || points < 1 || points > 100_000) {
     throw new Error(
-      'Os pontos devem ser um número inteiro maior que zero.',
+      'Os pontos devem ser um número inteiro entre 1 e 100.000.',
     );
   }
 
@@ -127,7 +133,9 @@ export function formToCreateInput(
     description: values.description.trim() || null,
     category: values.category,
     points,
-    dueDate: parseTaskDate(values.dueDate),
+    dueDate: parseTaskDate(values.dueDate, {
+      allowPast: options?.allowPastDueDate,
+    }),
     requiredProof: values.requiredProof,
   };
 }
@@ -137,7 +145,11 @@ export function buildTaskChanges(
   values: TaskFormValues,
   removeImage: boolean,
 ): UpdateTaskInput {
-  const current = formToCreateInput(values);
+  const dueDateChanged =
+    values.dueDate.trim() !== formatTaskDate(original.dueDate);
+  const current = formToCreateInput(values, {
+    allowPastDueDate: !dueDateChanged,
+  });
   const changes: UpdateTaskInput = {};
 
   if (current.title !== original.title.trim()) {
