@@ -22,7 +22,8 @@ export const createTaskSchema = z.object({
   points: z
     .number()
     .int('Pontos deve ser um número inteiro.')
-    .min(1, 'Pontos deve ser no mínimo 1.'),
+    .min(1, 'Pontos deve ser no mínimo 1.')
+    .max(100_000, 'Pontos deve ser no máximo 100.000.'),
 
   dueDate: z
     .iso.datetime({ offset: true })
