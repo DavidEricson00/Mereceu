@@ -2,6 +2,8 @@
 import { apiClient } from '@/api/client';
 import type { ApiSuccessBody } from '@/api/types';
 import { parseResponse, validateInput } from '@/api/validate';
+import { ERROR_CODES } from '@/constants/error-codes';
+import { ApiError } from '@/errors/ApiError';
 import { responsibleSchema, type Responsible } from '@/schemas/responsible.schema';
 import {
   updateResponsibleSchema,
@@ -11,6 +13,8 @@ import {
   updateResponsiblePasswordSchema,
   type UpdateResponsiblePasswordInput,
 } from '@/schemas/user/update-responsible-password.schema';
+import type { UploadImage } from '@/types/upload';
+import { buildImageMultipartPayload } from '@/utils/formData';
 
 const ENDPOINTS = {
   ME: '/responsible/me',
@@ -19,8 +23,21 @@ const ENDPOINTS = {
 
 export async function updateResponsible(
   input: UpdateResponsibleInput,
+  photo?: UploadImage,
 ): Promise<Responsible> {
-  const payload = validateInput(updateResponsibleSchema, input);
+  const fields = validateInput(updateResponsibleSchema, input);
+  const hasChanges = Object.values(fields).some((value) => value !== undefined);
+
+  if (!hasChanges && !photo) {
+    throw new ApiError(
+      ERROR_CODES.VALIDATION_ERROR,
+      'Informe pelo menos um campo ou uma foto para atualizar.',
+      0,
+      null,
+    );
+  }
+
+  const payload = buildImageMultipartPayload({ ...fields }, 'photo', photo, 'foto');
 
   const { data } = await apiClient.patch<ApiSuccessBody<unknown>>(
     ENDPOINTS.ME,

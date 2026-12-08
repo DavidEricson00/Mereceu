@@ -22,6 +22,7 @@ import {
 } from '@/schemas/task/task-response.schema';
 
 import type {
+  TaskCategory,
   TaskStatus,
 } from '@/schemas/task/task-enums.schema';
 
@@ -102,16 +103,34 @@ function buildTaskPayload(
   return formData;
 }
 
+export interface GetTasksFilters {
+  status?: TaskStatus;
+  category?: TaskCategory;
+}
+
 export async function getTasks(
   familyId: string,
-  status?: TaskStatus,
+  filters?: TaskStatus | GetTasksFilters,
 ): Promise<TaskResponse[]> {
+  const normalizedFilters: GetTasksFilters =
+    typeof filters === 'string' ? { status: filters } : (filters ?? {});
+
+  const params: Record<string, string> = {};
+
+  if (normalizedFilters.status) {
+    params.status = normalizedFilters.status;
+  }
+
+  if (normalizedFilters.category) {
+    params.category = normalizedFilters.category;
+  }
+
   const { data } = await apiClient.get<
     ApiSuccessBody<unknown>
   >(
     tasksEndpoint(familyId),
     {
-      params: status ? { status } : undefined,
+      params: Object.keys(params).length > 0 ? params : undefined,
     },
   );
 

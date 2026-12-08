@@ -17,6 +17,8 @@ import {
 } from '@/schemas/auth/register-responsible.schema';
 import type { Responsible } from '@/schemas/responsible.schema';
 import { tokenStorage } from '@/storage/tokenStorage';
+import type { UploadImage } from '@/types/upload';
+import { buildImageMultipartPayload } from '@/utils/formData';
 
 const ENDPOINTS = {
   REGISTER_RESPONSIBLE: '/auth/responsible/register',
@@ -25,8 +27,12 @@ const ENDPOINTS = {
   ME: '/auth/me',
 } as const;
 
-export async function registerResponsible(input: RegisterResponsibleInput): Promise<Responsible> {
-  const payload = validateInput(registerResponsibleSchema, input);
+export async function registerResponsible(
+  input: RegisterResponsibleInput,
+  photo?: UploadImage,
+): Promise<Responsible> {
+  const fields = validateInput(registerResponsibleSchema, input);
+  const payload = buildImageMultipartPayload({ ...fields }, 'photo', photo, 'foto');
   const { data } = await apiClient.post<ApiSuccessBody<unknown>>(ENDPOINTS.REGISTER_RESPONSIBLE, payload);
   return parseResponse(registerResponsibleResponseSchema, data.data);
 }
