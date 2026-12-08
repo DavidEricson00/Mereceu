@@ -12,6 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { getFriendlyApiErrorMessage } from '@/api/error-messages';
 import AuthHeader from '@/components/AuthHeader';
+import { PhotoActionButtons } from '@/components/PhotoActionButtons';
 import {
   AppText,
   Avatar,
@@ -23,7 +24,7 @@ import {
 import { APP_ICONS, Colors, Spacing, TouchTarget } from '@/constants/theme';
 import { useAuth } from '@/context/AuthContext';
 import type { UploadImage } from '@/types/upload';
-import { pickUploadImage } from '@/utils/imagePicker';
+import { captureUploadImage, pickUploadImage } from '@/utils/imagePicker';
 
 export default function ResponsibleRegisterScreen() {
   const { registerResponsibleAccount } = useAuth();
@@ -36,9 +37,12 @@ export default function ResponsibleRegisterScreen() {
   const [photo, setPhoto] = useState<UploadImage | null>(null);
   const [loading, setLoading] = useState(false);
 
-  async function handlePickPhoto() {
+  async function handlePickPhoto(source: 'camera' | 'gallery') {
     try {
-      const selected = await pickUploadImage();
+      const selected =
+        source === 'camera'
+          ? await captureUploadImage()
+          : await pickUploadImage();
 
       if (selected) {
         setPhoto(selected);
@@ -107,25 +111,13 @@ export default function ResponsibleRegisterScreen() {
           <Card style={styles.formCard}>
             <View style={styles.photoSection}>
               <Avatar name={name || 'Responsável'} uri={photo?.uri} size={76} />
-              <View style={styles.photoActions}>
-                <Button
-                  title={photo ? 'Trocar foto' : 'Adicionar foto'}
-                  icon={APP_ICONS.camera}
-                  variant="secondary"
-                  size="sm"
-                  disabled={loading}
-                  onPress={() => void handlePickPhoto()}
-                />
-                {photo ? (
-                  <Button
-                    title="Remover"
-                    variant="ghost"
-                    size="sm"
-                    disabled={loading}
-                    onPress={() => setPhoto(null)}
-                  />
-                ) : null}
-              </View>
+              <PhotoActionButtons
+                hasImage={Boolean(photo)}
+                disabled={loading}
+                onCamera={() => void handlePickPhoto('camera')}
+                onGallery={() => void handlePickPhoto('gallery')}
+                onRemove={() => setPhoto(null)}
+              />
             </View>
 
             <Input
