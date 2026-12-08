@@ -1,6 +1,7 @@
+import * as Haptics from 'expo-haptics';
 import { useState } from 'react';
 
-import { useCelebration, useToast } from '@/components/ui';
+import { useToast } from '@/components/ui';
 import { useRewardRedemptionActions } from '@/hooks/use-reward-redemption-actions';
 import type { RewardSummary } from '@/schemas/reward/reward-response.schema';
 import { getRedemptionBlockedReason } from '@/utils/rewardRedemption';
@@ -25,7 +26,6 @@ export function useRewardRequest({
   onRefresh,
 }: RewardRequestOptions) {
   const toast = useToast();
-  const celebration = useCelebration();
   const actions = useRewardRedemptionActions();
 
   const [pendingReward, setPendingReward] = useState<RewardSummary | null>(
@@ -71,11 +71,9 @@ export function useRewardRequest({
       }
 
       setPendingReward(null);
-
-      celebration.celebrate({
-        title: 'Resgate solicitado!',
-        subtitle: `Pedido de "${reward.name}" enviado. Acompanhe o resultado em Aprovações.`,
-      });
+      void Haptics.notificationAsync(
+        Haptics.NotificationFeedbackType.Success,
+      ).catch(() => {});
     } catch (error) {
       if (shouldRefreshAfterRedemptionError(error)) {
         await onRefresh();
