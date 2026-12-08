@@ -1,6 +1,7 @@
 import { apiClient } from '@/api/client';
 import type { ApiSuccessBody } from '@/api/types';
 import { parseResponse } from '@/api/validate';
+import { getMe } from '@/services/authService';
 
 import {
   childPointsResponseSchema,
@@ -40,6 +41,13 @@ export async function getChildPoints(
   familyId: string,
   childId: string,
 ): Promise<ChildPoints | null> {
+  const me = await getMe();
+
+  if (me.role !== 'CHILD' || me.user.id !== childId) {
+    throw new Error(
+      'Você não tem permissão para consultar este saldo.',
+    );
+  }
   const [family, balance] = await Promise.all([
     getFamilyById(familyId),
     getChildPointsBalance(familyId, childId),

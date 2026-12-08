@@ -1,23 +1,68 @@
-import { StyleSheet, Text, View } from 'react-native';
 
+import { useGlobalSearchParams } from 'expo-router';
+import {
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+} from 'react-native';
+
+import ChildPointsCard from '@/components/ChildPointsCard';
 import { Colors } from '@/constants/colors';
+import { useChildPoints } from '@/hooks/use-child-points';
 
 export default function ChildStoreScreen() {
+  const { familyId } = useGlobalSearchParams<{
+    familyId: string;
+  }>();
+
+  const {
+    points,
+    familyName,
+    isLoading,
+    isRefreshing,
+    errorMessage,
+    refresh,
+    retry,
+  } = useChildPoints(familyId);
+
   return (
-    <View style={styles.container}>
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={styles.container}
+      refreshControl={
+        <RefreshControl
+          refreshing={isRefreshing}
+          onRefresh={refresh}
+          colors={[Colors.primary]}
+          tintColor={Colors.primary}
+        />
+      }
+    >
       <Text style={styles.title}>Loja</Text>
+
+      <ChildPointsCard
+        points={points}
+        familyName={familyName}
+        isLoading={isLoading}
+        errorMessage={errorMessage}
+        onRetry={retry}
+      />
 
       <Text style={styles.emptyText}>
         Nenhuma recompensa disponível no momento.
       </Text>
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  screen: {
     flex: 1,
     backgroundColor: Colors.background,
+  },
+  container: {
+    flexGrow: 1,
     padding: 24,
   },
   title: {
@@ -29,5 +74,6 @@ const styles = StyleSheet.create({
   emptyText: {
     color: Colors.textGray,
     fontSize: 15,
+    marginTop: 16,
   },
 });

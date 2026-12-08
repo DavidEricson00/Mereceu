@@ -50,9 +50,9 @@ export const familyTaskResponseSchema = z.object({
   dueDate: z.coerce.date().nullable(),
   requiredProof: z.boolean(),
   status: z.enum([
-  'ABERTA',
-  'EM_ANALISE',
-  'FECHADA',
+    'ABERTA',
+    'EM_ANALISE',
+    'FECHADA',
   ]),
   createdAt: z.coerce.date(),
 });

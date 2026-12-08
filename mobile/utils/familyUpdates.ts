@@ -7,6 +7,14 @@ export type FamilyUpdate =
       type: 'points-changed';
       familyId: string;
       childId: string;
+    }
+  | {
+      type: 'rewards-changed';
+      familyId: string;
+    }
+  | {
+      type: 'redemptions-changed';
+      familyId: string;
     };
 
 type FamilyUpdateListener = (
