@@ -1,15 +1,14 @@
 import prisma from '@config/prisma.js';
 
+import type { RewardRedemptionStatus } from '@/constants/enums.js';
 import type { Prisma } from '@/generated/prisma/client.js';
 import { photoSelect } from '@/repositories/file.repository.js';
 
 export type Tx = Prisma.TransactionClient;
 
-export type RedemptionStatus = 'PENDENTE' | 'APROVADO' | 'RECUSADO';
-
 export type ListRedemptionsFilter = {
   familyId: string;
-  status?: RedemptionStatus;
+  status?: RewardRedemptionStatus;
   childId?: string;
 };
 
@@ -109,7 +108,7 @@ export async function transitionFromPending(
   tx: Tx,
   familyId: string,
   redemptionId: string,
-  status: Exclude<RedemptionStatus, 'PENDENTE'>,
+  status: Exclude<RewardRedemptionStatus, 'PENDENTE'>,
   approvedById: string,
 ): Promise<number> {
   const { count } = await tx.rewardRedemption.updateMany({
@@ -151,7 +150,7 @@ export async function list({
       ...(status ? { status } : {}),
       ...(childId ? { childId } : {}),
     },
-    orderBy: { createdAt: 'desc' },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     select: redemptionSelect,
   });
 }

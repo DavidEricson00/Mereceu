@@ -11,14 +11,10 @@ import {
   requireFamilyResponsible,
 } from '@/services/familyAccess.service.js';
 import { withPhotoUrl } from '@/services/file.service.js';
+import type { ListRedemptionsQuery } from '@/validations/reward-redemption/list-query.schema.js';
 import { rewardRedemptionResponseSchema } from '@/validations/reward-redemption/response.schema.js';
 
 type Actor = { id: string; role: AuthRole };
-
-type ListQuery = {
-  status?: repo.RedemptionStatus | undefined;
-  childId?: string | undefined;
-};
 
 type RedemptionRow = Awaited<ReturnType<typeof repo.findById>>;
 
@@ -77,6 +73,12 @@ export async function requestRedemption(
     }
 
     if ((await repo.reserveRewardUnit(tx, familyId, rewardId)) === 0) {
+      const stillActive = await repo.findActiveReward(tx, familyId, rewardId);
+
+      if (!stillActive) {
+        throw notFound('Recompensa não encontrada.');
+      }
+
       throw conflict('O limite de resgates da recompensa foi esgotado.');
     }
 
@@ -163,7 +165,7 @@ export async function rejectRedemption(
 export async function listRedemptions(
   familyId: string,
   actor: Actor,
-  query: ListQuery,
+  query: ListRedemptionsQuery,
 ) {
   await requireFamilyMember(familyId, actor.id, actor.role);
 

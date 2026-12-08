@@ -1,9 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 
-import { ERROR_CODES } from '@/constants/error-codes.js';
 import { HTTP_STATUS } from '@/constants/http-status.js';
 import { SUCCESS_CODES } from '@/constants/success-codes.js';
-import { AppError } from '@/errors/app-error.js';
 import {
   approveRedemption,
   listRedemptions,
@@ -46,24 +44,12 @@ export async function request(req: Request, res: Response, next: NextFunction) {
 export async function list(req: Request, res: Response, next: NextFunction) {
   try {
     const { familyId } = redemptionFamilyParamsSchema.parse(req.params);
-
-    // A query é validada aqui (e não no middleware validate) porque no Express 5
-    // req.query é somente leitura.
-    const parsedQuery = listRedemptionsQuerySchema.safeParse(req.query);
-
-    if (!parsedQuery.success) {
-      throw new AppError(
-        HTTP_STATUS.BAD_REQUEST,
-        ERROR_CODES.INVALID_INPUT,
-        parsedQuery.error.issues[0]?.message ??
-          'Filtros de consulta inválidos.',
-      );
-    }
+    const query = listRedemptionsQuerySchema.parse(req.query);
 
     const redemptions = await listRedemptions(
       familyId,
       { id: req.user.id, role: req.user.role },
-      parsedQuery.data,
+      query,
     );
 
     return res
