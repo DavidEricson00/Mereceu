@@ -1,11 +1,11 @@
-import type {
-  RewardRedemptionStatus,
-} from '@/schemas/reward-redemption/reward-redemption-enums.schema';
+import { Colors } from '@/constants/colors';
+import type { RewardRedemptionStatus } from '@/schemas/reward-redemption/reward-redemption-enums.schema';
 
 interface RedemptionStatusInfo {
   label: string;
   color: string;
   backgroundColor: string;
+  borderColor: string;
 }
 
 export const REWARD_REDEMPTION_STATUSES: Record<
@@ -13,20 +13,21 @@ export const REWARD_REDEMPTION_STATUSES: Record<
   RedemptionStatusInfo
 > = {
   PENDENTE: {
-    label: 'Aguardando aprovação',
-    color: '#986900',
-    backgroundColor: '#FFF5D6',
+    label: 'Esperando o responsável',
+    color: Colors.warning,
+    backgroundColor: Colors.warningSoft,
+    borderColor: Colors.warningBorder,
   },
-
   APROVADO: {
     label: 'Aprovado',
-    color: '#216E39',
-    backgroundColor: '#E8F5E9',
+    color: Colors.success,
+    backgroundColor: Colors.successSoft,
+    borderColor: Colors.successBorder,
   },
-
   RECUSADO: {
     label: 'Recusado',
-    color: '#B42318',
-    backgroundColor: '#FFF1F0',
+    color: Colors.danger,
+    backgroundColor: Colors.dangerSoft,
+    borderColor: Colors.dangerBorder,
   },
 };
