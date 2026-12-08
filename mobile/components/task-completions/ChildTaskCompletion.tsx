@@ -1,3 +1,4 @@
+import * as Haptics from 'expo-haptics';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -7,7 +8,6 @@ import {
   ErrorState,
   LoadingState,
   SectionTitle,
-  useCelebration,
   useToast,
 } from '@/components/ui';
 import { ERROR_CODES } from '@/constants/error-codes';
@@ -50,7 +50,6 @@ export function ChildTaskCompletion({
 }: ChildTaskCompletionProps) {
   const { session } = useChildSession();
   const toast = useToast();
-  const celebration = useCelebration();
   const childId = session.user.id;
 
   const actions = useTaskCompletionActions();
@@ -133,13 +132,9 @@ export function ChildTaskCompletion({
 
       setPendingSubmitProof(null);
       await refreshData();
-
-      celebration.celebrate({
-        title: 'Tarefa enviada!',
-        subtitle:
-          'Agora é só esperar o responsável aprovar para ganhar seus pontos.',
-        points: task.points,
-      });
+      void Haptics.notificationAsync(
+        Haptics.NotificationFeedbackType.Success,
+      ).catch(() => {});
     } catch (error) {
       const apiError = ApiError.from(error);
       let currentStatus = task.status;

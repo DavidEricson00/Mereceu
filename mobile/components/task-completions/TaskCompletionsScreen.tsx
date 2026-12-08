@@ -105,7 +105,7 @@ function TaskCompletionsContent({
 
     const updated = await getTaskCompletions(familyId, {
       childId: completion.childId,
-      taskId: completion.taskId,
+      ...(completion.taskId ? { taskId: completion.taskId } : {}),
     });
 
     const matching = updated.find((item) => item.id === completion.id);
@@ -142,7 +142,7 @@ function TaskCompletionsContent({
         await completions.refresh();
         setPendingDialog(null);
         toast.success(
-          `+${result.task.points} pontos creditados para ${result.child.name}!`,
+          `+${result.taskPoints} pontos creditados para ${result.child.name}!`,
         );
       }
 
@@ -329,7 +329,7 @@ function TaskCompletionsContent({
                   refreshCompletionProofUrl(
                     familyId,
                     completion.id,
-                    completion.taskId,
+                    completion.taskId ?? undefined,
                   )
                 }
                 onRefreshChildPhoto={() => refreshChildPhoto(completion)}
@@ -363,7 +363,7 @@ function TaskCompletionsContent({
         }
         message={
           pendingDialog?.action === 'approve'
-            ? `Deseja aprovar "${pendingDialog.completion.task.title}"? ${pendingDialog.completion.child.name} receberá ${pendingDialog.completion.task.points} pontos.`
+            ? `Deseja aprovar "${pendingDialog.completion.taskTitle}"? ${pendingDialog.completion.child.name} receberá ${pendingDialog.completion.taskPoints} pontos.`
             : 'Sua comprovação será removida e a tarefa voltará a ficar aberta.'
         }
         confirmLabel={
@@ -385,7 +385,7 @@ function TaskCompletionsContent({
         title="Recusar conclusão?"
         subtitle={
           rejectTarget
-            ? `"${rejectTarget.task.title}" voltará a ficar aberta e nenhum ponto será creditado.`
+            ? `"${rejectTarget.taskTitle}" voltará a ficar aberta e nenhum ponto será creditado.`
             : undefined
         }
         onClose={() => {

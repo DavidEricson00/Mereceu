@@ -1,14 +1,7 @@
-import { Ionicons } from '@expo/vector-icons';
 import { useIsFocused } from '@react-navigation/native';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  View,
-} from 'react-native';
+import { RefreshControl, StyleSheet, View } from 'react-native';
 
 import { getFriendlyApiErrorMessage } from '@/api/error-messages';
 import ScreenScrollView from '@/components/Screen';
@@ -22,18 +15,18 @@ import {
   ConfirmDialog,
   EmptyState,
   ErrorState,
+  FilterChips,
   LoadingState,
   SectionTitle,
   useToast,
+  type FilterChipOption,
 } from '@/components/ui';
 import { TASK_CATEGORIES } from '@/constants/tasks';
 import {
   APP_ICONS,
   Colors,
-  IconSize,
-  Radius,
   Spacing,
-  TouchTarget,
+  TASK_STATUS_ICONS,
 } from '@/constants/theme';
 import { useFamilyTasks } from '@/hooks/use-family-tasks';
 import { useScreenBack } from '@/hooks/use-screen-back';
@@ -42,8 +35,10 @@ import { useTaskPermissions } from '@/hooks/use-task-permissions';
 import {
   taskCategorySchema,
   type TaskCategory,
+  type TaskStatus,
 } from '@/schemas/task/task-enums.schema';
-import { deleteTask, getTaskById } from '@/services/taskService';
+import { deleteTask, getTaskById, reopenTask } from '@/services/taskService';
+import { notifyFamilyUpdate } from '@/utils/familyUpdates';
 
 interface TasksScreenProps {
   familyId: string | undefined;
@@ -56,10 +51,34 @@ type ScreenMode =
   | { type: 'details'; taskId: string }
   | { type: 'edit'; taskId: string };
 
+type StatusFilterValue = TaskStatus | 'ALL';
+
+const RESPONSIBLE_STATUS_OPTIONS: readonly FilterChipOption<StatusFilterValue>[] =
+  [
+    { value: 'ALL', label: 'Todas' },
+    { value: 'ABERTA', label: 'Abertas', icon: TASK_STATUS_ICONS.ABERTA },
+    {
+      value: 'EM_ANALISE',
+      label: 'Em análise',
+      icon: TASK_STATUS_ICONS.EM_ANALISE,
+    },
+    { value: 'FECHADA', label: 'Concluídas', icon: TASK_STATUS_ICONS.FECHADA },
+  ];
+
+const CHILD_STATUS_OPTIONS: readonly FilterChipOption<StatusFilterValue>[] = [
+  { value: 'ABERTA', label: 'Para fazer', icon: TASK_STATUS_ICONS.ABERTA },
+  {
+    value: 'EM_ANALISE',
+    label: 'Em análise',
+    icon: TASK_STATUS_ICONS.EM_ANALISE,
+  },
+  { value: 'FECHADA', label: 'Concluídas', icon: TASK_STATUS_ICONS.FECHADA },
+];
+
 export function TasksScreen({ familyId, allowManagement }: TasksScreenProps) {
   return (
     <TasksScreenContent
-      key={familyId ?? 'no-family'}
+      key={`${familyId ?? 'no-family'}:${allowManagement}`}
       familyId={familyId}
       allowManagement={allowManagement}
     />
@@ -69,15 +88,21 @@ export function TasksScreen({ familyId, allowManagement }: TasksScreenProps) {
 function TasksScreenContent({ familyId, allowManagement }: TasksScreenProps) {
   const toast = useToast();
   const [mode, setMode] = useState<ScreenMode>({ type: 'list' });
+  const [selectedStatus, setSelectedStatus] = useState<StatusFilterValue>(
+    allowManagement ? 'ALL' : 'ABERTA',
+  );
   const [selectedCategory, setSelectedCategory] = useState<
     TaskCategory | 'ALL'
   >('ALL');
   const [deleting, setDeleting] = useState(false);
+  const [reopening, setReopening] = useState(false);
   const [deleteDialogVisible, setDeleteDialogVisible] = useState(false);
+  const [reopenDialogVisible, setReopenDialogVisible] = useState(false);
   const [completionProcessing, setCompletionProcessing] = useState(false);
 
   const completionProcessingRef = useRef(false);
   const deletingRef = useRef(false);
+  const reopeningRef = useRef(false);
   const isFocused = useIsFocused();
 
   const handleCompletionProcessingChange = useCallback(
@@ -95,7 +120,10 @@ function TasksScreenContent({ familyId, allowManagement }: TasksScreenProps) {
     errorMessage,
     refresh,
     retry,
-  } = useFamilyTasks(familyId);
+  } = useFamilyTasks(familyId, {
+    status: selectedStatus === 'ALL' ? undefined : selectedStatus,
+    category: selectedCategory === 'ALL' ? undefined : selectedCategory,
+  });
 
   const permissions = useTaskPermissions();
 
@@ -127,22 +155,32 @@ function TasksScreenContent({ familyId, allowManagement }: TasksScreenProps) {
   }, [refresh, retryDetails]);
 
   const canEditTask = canManage && details.task?.status === 'ABERTA';
+  const canReopenTask = canManage && details.task?.status === 'FECHADA';
   const canDeleteTask =
     canManage &&
     details.task !== null &&
     (details.task.status === 'ABERTA' || details.task.status === 'FECHADA');
 
-  const filteredTasks = useMemo(() => {
-    if (selectedCategory === 'ALL') {
-      return tasks;
-    }
-    return tasks.filter((task) => task.category === selectedCategory);
-  }, [tasks, selectedCategory]);
+  const categoryOptions = useMemo<FilterChipOption<TaskCategory | 'ALL'>[]>(
+    () => [
+      { value: 'ALL', label: 'Todas as categorias' },
+      ...taskCategorySchema.options.map((category) => ({
+        value: category,
+        label: TASK_CATEGORIES[category].label,
+        icon: TASK_CATEGORIES[category].icon,
+      })),
+    ],
+    [],
+  );
 
   useScreenBack({
     enabled: isFocused && (mode.type === 'list' || mode.type === 'details'),
     onBack: () => {
-      if (deletingRef.current || completionProcessingRef.current) {
+      if (
+        deletingRef.current ||
+        reopeningRef.current ||
+        completionProcessingRef.current
+      ) {
         return;
       }
 
@@ -194,6 +232,34 @@ function TasksScreenContent({ familyId, allowManagement }: TasksScreenProps) {
     } finally {
       deletingRef.current = false;
       setDeleting(false);
+    }
+  }
+
+  async function handleReopen() {
+    if (
+      !familyId ||
+      !details.task ||
+      !canReopenTask ||
+      reopeningRef.current
+    ) {
+      return;
+    }
+
+    reopeningRef.current = true;
+    setReopening(true);
+
+    try {
+      await reopenTask(familyId, details.task.id);
+      setReopenDialogVisible(false);
+      notifyFamilyUpdate({ type: 'tasks-changed', familyId });
+      await Promise.all([refresh(), retryDetails()]);
+      toast.success('Tarefa reaberta! Já pode ser concluída novamente.');
+    } catch (error) {
+      setReopenDialogVisible(false);
+      toast.error(getFriendlyApiErrorMessage(error));
+    } finally {
+      reopeningRef.current = false;
+      setReopening(false);
     }
   }
 
@@ -253,9 +319,7 @@ function TasksScreenContent({ familyId, allowManagement }: TasksScreenProps) {
           key={details.task.id}
           familyId={familyId}
           task={details.task}
-          onCancel={() =>
-            setMode({ type: 'details', taskId: mode.taskId })
-          }
+          onCancel={() => setMode({ type: 'details', taskId: mode.taskId })}
           onSaved={() => returnToList(true)}
         />
       );
@@ -296,7 +360,12 @@ function TasksScreenContent({ familyId, allowManagement }: TasksScreenProps) {
                 task={details.task}
                 onRefreshImage={details.refreshImageUrl}
                 onClose={() => returnToList()}
-                disabled={deleting || completionProcessing}
+                disabled={deleting || reopening || completionProcessing}
+                onReopen={
+                  canReopenTask
+                    ? () => setReopenDialogVisible(true)
+                    : undefined
+                }
                 onEdit={
                   canEditTask
                     ? () => setMode({ type: 'edit', taskId: mode.taskId })
@@ -339,11 +408,27 @@ function TasksScreenContent({ familyId, allowManagement }: TasksScreenProps) {
         </ScreenScrollView>
 
         <ConfirmDialog
+          visible={reopenDialogVisible}
+          title="Reabrir tarefa?"
+          message={
+            details.task
+              ? `"${details.task.title}" voltará a ficar aberta para ser concluída de novo. O histórico anterior e os pontos já ganhos serão mantidos.`
+              : ''
+          }
+          confirmLabel="Reabrir"
+          cancelLabel="Cancelar"
+          tone="primary"
+          loading={reopening}
+          onCancel={() => setReopenDialogVisible(false)}
+          onConfirm={() => void handleReopen()}
+        />
+
+        <ConfirmDialog
           visible={deleteDialogVisible}
           title="Excluir tarefa?"
           message={
             details.task
-              ? `A tarefa "${details.task.title}" e suas conclusões serão excluídas definitivamente.`
+              ? `A tarefa "${details.task.title}" será excluída definitivamente. O histórico de conclusões já enviadas será preservado.`
               : ''
           }
           confirmLabel="Excluir"
@@ -356,6 +441,10 @@ function TasksScreenContent({ familyId, allowManagement }: TasksScreenProps) {
       </>
     );
   }
+
+  const defaultStatus: StatusFilterValue = allowManagement ? 'ALL' : 'ABERTA';
+  const hasActiveFilter =
+    selectedCategory !== 'ALL' || selectedStatus !== defaultStatus;
 
   return (
     <ScreenScrollView
@@ -399,100 +488,61 @@ function TasksScreenContent({ familyId, allowManagement }: TasksScreenProps) {
         />
       ) : null}
 
-      {tasks.length > 0 ? (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.filterRow}
-        >
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ selected: selectedCategory === 'ALL' }}
-            onPress={() => setSelectedCategory('ALL')}
-            style={[
-              styles.filterChip,
-              selectedCategory === 'ALL' && styles.filterChipActive,
-            ]}
-          >
-            <AppText
-              variant="caption"
-              color={selectedCategory === 'ALL' ? 'onPrimary' : 'textDark'}
-              style={styles.filterText}
-            >
-              Todas
-            </AppText>
-          </Pressable>
-
-          {taskCategorySchema.options.map((category) => {
-            const info = TASK_CATEGORIES[category];
-            const active = selectedCategory === category;
-
-            return (
-              <Pressable
-                key={category}
-                accessibilityRole="button"
-                accessibilityState={{ selected: active }}
-                onPress={() => setSelectedCategory(category)}
-                style={[styles.filterChip, active && styles.filterChipActive]}
-              >
-                <Ionicons
-                  name={info.icon}
-                  size={IconSize.xs}
-                  color={active ? Colors.onPrimary : Colors.primary}
-                />
-                <AppText
-                  variant="caption"
-                  color={active ? 'onPrimary' : 'textDark'}
-                  style={styles.filterText}
-                >
-                  {info.label}
-                </AppText>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-      ) : null}
+      <View style={styles.filtersBlock}>
+        <FilterChips
+          options={
+            allowManagement
+              ? RESPONSIBLE_STATUS_OPTIONS
+              : CHILD_STATUS_OPTIONS
+          }
+          selected={selectedStatus}
+          onSelect={setSelectedStatus}
+        />
+        <FilterChips
+          options={categoryOptions}
+          selected={selectedCategory}
+          onSelect={setSelectedCategory}
+        />
+      </View>
 
       {isLoading ? (
         <LoadingState count={3} />
       ) : errorMessage ? (
-        <ErrorState
-          message={errorMessage}
-          onRetry={() => void retry()}
-        />
-      ) : filteredTasks.length === 0 ? (
+        <ErrorState message={errorMessage} onRetry={() => void retry()} />
+      ) : tasks.length === 0 ? (
         <EmptyState
           icon={APP_ICONS.tasks}
           title={
-            tasks.length === 0
-              ? 'Nenhuma tarefa cadastrada'
-              : 'Nenhuma tarefa nesta categoria'
+            hasActiveFilter
+              ? 'Nenhuma tarefa com estes filtros'
+              : 'Nenhuma tarefa encontrada'
           }
           description={
-            tasks.length === 0
-              ? canManage
+            hasActiveFilter
+              ? 'Tente mudar o status ou a categoria acima.'
+              : canManage
                 ? 'Crie a primeira tarefa para começar a pontuação.'
                 : 'As tarefas aparecerão aqui assim que forem criadas.'
-              : 'Tente selecionar outra categoria acima.'
           }
-          actionLabel={
-            tasks.length > 0 ? 'Ver todas' : undefined
-          }
+          actionLabel={hasActiveFilter ? 'Limpar filtros' : undefined}
           onAction={
-            tasks.length > 0 ? () => setSelectedCategory('ALL') : undefined
+            hasActiveFilter
+              ? () => {
+                  setSelectedStatus(defaultStatus);
+                  setSelectedCategory('ALL');
+                }
+              : undefined
           }
         />
       ) : (
         <View style={styles.list}>
           <SectionTitle
             title={
-              filteredTasks.length === 1
-                ? '1 tarefa'
-                : `${filteredTasks.length} tarefas`
+              tasks.length === 1 ? '1 tarefa' : `${tasks.length} tarefas`
             }
           />
 
-          {filteredTasks.map((task) => (
+          {tasks.map((task) => (
             <TaskCard
               key={task.id}
               task={task}
@@ -531,28 +581,8 @@ const styles = StyleSheet.create({
   headerBlock: {
     gap: Spacing.xxs,
   },
-  filterRow: {
+  filtersBlock: {
     gap: Spacing.xs,
-    paddingVertical: Spacing.xxs,
-  },
-  filterChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.xs,
-    minHeight: TouchTarget.min - 8,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.xs,
-    borderRadius: Radius.full,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    backgroundColor: Colors.surface,
-  },
-  filterChipActive: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primary,
-  },
-  filterText: {
-    fontWeight: '600',
   },
   list: {
     gap: Spacing.md,

@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { getFriendlyApiErrorMessage } from '@/api/error-messages';
 import { Button, Input, SheetModal, useToast } from '@/components/ui';
 import { APP_ICONS, Spacing } from '@/constants/theme';
+import { ApiError } from '@/errors/ApiError';
 import { joinFamily } from '@/services/familyService';
 
 interface JoinFamilyModalProps {
@@ -44,12 +45,18 @@ export function JoinFamilyModal({
       onJoined();
       toast.success('Você entrou na família!');
     } catch (error) {
-      toast.error(
-        getFriendlyApiErrorMessage(
-          error,
-          'Não foi possível entrar na família.',
-        ),
-      );
+      if (error instanceof ApiError && error.statusCode === 404) {
+        toast.error(
+          'Não foi possível encontrar a família. Confira o código e tente de novo.',
+        );
+      } else {
+        toast.error(
+          getFriendlyApiErrorMessage(
+            error,
+            'Não foi possível entrar na família.',
+          ),
+        );
+      }
     } finally {
       setLoading(false);
     }

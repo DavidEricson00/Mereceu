@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRef, useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 
+import { PhotoActionButtons } from '@/components/PhotoActionButtons';
 import { RemoteImage } from '@/components/RemoteImage';
 import { AppText, Button, SkeletonBox } from '@/components/ui';
 import {
@@ -149,38 +150,13 @@ export function ImageUploadField({
         JPEG, PNG ou WebP. Máximo de 5 MB.
       </AppText>
 
-      <View style={styles.actions}>
-        <Button
-          title="Câmera"
-          variant="secondary"
-          size="sm"
-          icon={APP_ICONS.camera}
-          disabled={blocked}
-          onPress={() => void handlePick('camera')}
-          style={styles.actionButton}
-        />
-
-        <Button
-          title="Galeria"
-          variant="secondary"
-          size="sm"
-          icon={APP_ICONS.image}
-          disabled={blocked}
-          onPress={() => void handlePick('gallery')}
-          style={styles.actionButton}
-        />
-
-        {previewUri ? (
-          <Button
-            title="Remover"
-            variant="danger"
-            size="sm"
-            icon={APP_ICONS.trash}
-            disabled={blocked}
-            onPress={handleRemove}
-          />
-        ) : null}
-      </View>
+      <PhotoActionButtons
+        hasImage={Boolean(previewUri)}
+        disabled={blocked}
+        onCamera={() => void handlePick('camera')}
+        onGallery={() => void handlePick('gallery')}
+        onRemove={handleRemove}
+      />
 
       {existingImageUrl && (removeExistingImage || image !== null) ? (
         <Button
@@ -233,13 +209,5 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  actions: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.xs,
-  },
-  actionButton: {
-    flex: 1,
   },
 });

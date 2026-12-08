@@ -19,6 +19,11 @@ export {
 } from '@/components/ui/ConfirmDialog';
 export { EmptyState, type EmptyStateProps } from '@/components/ui/EmptyState';
 export { ErrorState, type ErrorStateProps } from '@/components/ui/ErrorState';
+export {
+  FilterChips,
+  type FilterChipOption,
+  type FilterChipsProps,
+} from '@/components/ui/FilterChips';
 export { Header, type HeaderProps } from '@/components/ui/Header';
 export { Input, type InputProps } from '@/components/ui/Input';
 export { ListItem, type ListItemProps } from '@/components/ui/ListItem';

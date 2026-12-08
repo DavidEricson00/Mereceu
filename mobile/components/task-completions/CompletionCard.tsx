@@ -87,13 +87,20 @@ export function CompletionCard({
       <View style={styles.topRow}>
         <CompletionStatusBadge status={completion.status} />
         <PointsBadge
-          points={completion.task.points}
+          points={completion.taskPoints}
           prefix={approved ? '+' : undefined}
           size="md"
         />
       </View>
 
-      <AppText variant="subtitle">{completion.task.title}</AppText>
+      <View style={styles.titleBlock}>
+        <AppText variant="subtitle">{completion.taskTitle}</AppText>
+        {completion.taskId === null ? (
+          <AppText variant="caption" color="textGray">
+            Tarefa excluída
+          </AppText>
+        ) : null}
+      </View>
 
       <View style={styles.metaGroup}>
         <View style={styles.infoRow}>
@@ -134,8 +141,8 @@ export function CompletionCard({
             color={Colors.success}
           />
           <AppText variant="caption" color="success" style={styles.feedbackText}>
-            Parabéns! {completion.task.points}{' '}
-            {completion.task.points === 1 ? 'ponto creditado.' : 'pontos creditados.'}
+            Parabéns! {completion.taskPoints}{' '}
+            {completion.taskPoints === 1 ? 'ponto creditado.' : 'pontos creditados.'}
           </AppText>
         </View>
       ) : null}
@@ -221,6 +228,9 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     flexWrap: 'wrap',
     gap: Spacing.xs,
+  },
+  titleBlock: {
+    gap: 2,
   },
   metaGroup: {
     gap: Spacing.xxs,

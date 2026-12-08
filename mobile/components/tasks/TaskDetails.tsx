@@ -20,6 +20,7 @@ interface TaskDetailsProps {
   onRefreshImage: () => Promise<string | null>;
   onClose: () => void;
   onEdit?: () => void;
+  onReopen?: () => void;
   onDelete?: () => void;
   disabled?: boolean;
 }
@@ -35,6 +36,7 @@ export function TaskDetails({
   onRefreshImage,
   onClose,
   onEdit,
+  onReopen,
   onDelete,
   disabled = false,
 }: TaskDetailsProps) {
@@ -133,6 +135,17 @@ export function TaskDetails({
       </Card>
 
       <View style={styles.actions}>
+        {onReopen ? (
+          <Button
+            title="Reabrir tarefa"
+            variant="primary"
+            icon={APP_ICONS.refresh}
+            haptic
+            onPress={onReopen}
+            disabled={disabled}
+          />
+        ) : null}
+
         {onEdit ? (
           <Button
             title="Editar tarefa"

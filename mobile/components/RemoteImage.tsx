@@ -2,8 +2,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useRef, useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 
-import { SkeletonBox } from '@/components/ui';
-import { APP_ICONS, Colors, IconSize, Radius } from '@/constants/theme';
+import { AppText, SkeletonBox } from '@/components/ui';
+import { APP_ICONS, Colors, IconSize, Radius, Spacing } from '@/constants/theme';
 
 interface RemoteImageProps {
   imageUrl: string | null;
@@ -85,11 +85,18 @@ export function RemoteImage({
           onError={() => void handleError()}
         />
       ) : (
-        <Ionicons
-          name={APP_ICONS.image}
-          size={IconSize.xl}
-          color={Colors.textGray}
-        />
+        <View style={styles.fallback}>
+          <Ionicons
+            name={failed ? APP_ICONS.warning : APP_ICONS.image}
+            size={IconSize.lg}
+            color={Colors.textGray}
+          />
+          {failed && height >= 80 ? (
+            <AppText variant="caption" color="textGray" style={styles.fallbackText}>
+              Imagem indisponível
+            </AppText>
+          ) : null}
+        </View>
       )}
     </View>
   );
@@ -108,5 +115,14 @@ const styles = StyleSheet.create({
   image: {
     width: '100%',
     height: '100%',
+  },
+  fallback: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.xxs,
+    paddingHorizontal: Spacing.sm,
+  },
+  fallbackText: {
+    textAlign: 'center',
   },
 });
