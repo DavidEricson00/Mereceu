@@ -14,6 +14,7 @@ const config: Config = {
       'ts-jest',
       {
         useESM: true,
+        diagnostics: false,
         tsconfig: '<rootDir>/test/tsconfig.json',
       },
     ],

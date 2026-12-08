@@ -15,6 +15,7 @@ model Family {
   children     FamilyChild[]
   responsibles FamilyResponsible[]
   rewards      Reward[]
+  redemptions  RewardRedemption[]
   tasks        Task[]
 
   @@map("family")
@@ -158,17 +159,23 @@ model Reward {
 
 model RewardRedemption {
   id           String                 @id @default(uuid()) @db.Uuid
-  rewardId     String                 @db.Uuid
+  familyId     String                 @db.Uuid
+  rewardId     String?                @db.Uuid
   childId      String                 @db.Uuid
+  rewardName   String
+  costPoints   Int
   status       RewardRedemptionStatus @default(PENDENTE)
   approvedById String?                @db.Uuid
   createdAt    DateTime               @default(now())
   approvedAt   DateTime?
 
-  approvedBy Responsible? @relation("RewardApprovedBy", fields: [approvedById], references: [id])
+  family     Family       @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  reward     Reward?      @relation(fields: [rewardId], references: [id], onDelete: SetNull)
   child      Child        @relation(fields: [childId], references: [id], onDelete: Cascade)
-  reward     Reward       @relation(fields: [rewardId], references: [id], onDelete: Cascade)
+  approvedBy Responsible? @relation("RewardApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
 
+  @@index([familyId, childId])
+  @@index([status])
   @@map("reward_redemption")
 }
 

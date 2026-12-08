@@ -4,18 +4,22 @@ import {
   useFocusEffect,
   useGlobalSearchParams,
 } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  RefreshControl,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
 
+import ChildMemberPointsCard from '@/components/ChildMemberPointsCard';
 import ScreenScrollView from '@/components/Screen';
 import { Colors } from '@/constants/colors';
+import { subscribeToFamilyUpdates } from '@/utils/familyUpdates';
+import { ApiError } from '@/errors/ApiError';
 import { useResponsibleSession } from '@/hooks/use-responsible-session';
 import type { FamilyDetailsResponse } from '@/schemas/family/family-management.schema';
 import {
@@ -23,59 +27,131 @@ import {
   leaveFamily,
 } from '@/services/familyService';
 
+import { getMe } from '@/services/authService';
+
 export default function FamilyScreen() {
-  const { familyId } = useGlobalSearchParams<{ familyId: string }>();
+  const { familyId } = useGlobalSearchParams<{
+    familyId: string;
+  }>();
+
   const { session } = useResponsibleSession();
 
-  const [family, setFamily] = useState<FamilyDetailsResponse | null>(null);
+  const [family, setFamily] =
+    useState<FamilyDetailsResponse | null>(null);
+
   const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [isLeaving, setIsLeaving] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const [errorMessage, setErrorMessage] =
+    useState<string | null>(null);
+
+  const requestId = useRef(0);
+
+  const loadFamily = useCallback(
+    async (refreshing = false) => {
+      const currentRequest = ++requestId.current;
+
+      try {
+        setIsLoading(!refreshing);
+        setIsRefreshing(refreshing);
+        setErrorMessage(null);
+
+        if (!familyId) {
+          throw new Error('Família inválida.');
+        }
+
+        const me = await getMe();
+
+        if (
+          me.role !== 'RESPONSIBLE' ||
+          me.user.id !== session.user.id
+        ) {
+          throw new Error(
+            'Você não tem permissão para consultar esta família.',
+          );
+        }
+
+        const result = await getFamilyById(familyId);
+
+        if (currentRequest === requestId.current) {
+          setFamily(result);
+        }
+      } catch (error) {
+        if (currentRequest !== requestId.current) {
+          return;
+        }
+
+        const apiError = ApiError.from(error);
+
+        setFamily(null);
+
+        if (apiError.statusCode === 403) {
+          setErrorMessage(
+            'Você não tem permissão para acessar esta família.',
+          );
+        } else if (apiError.statusCode === 404) {
+          setErrorMessage(
+            'Família não encontrada ou indisponível.',
+          );
+        } else {
+          setErrorMessage(apiError.displayMessage);
+        }
+      } finally {
+        if (currentRequest === requestId.current) {
+          setIsLoading(false);
+          setIsRefreshing(false);
+        }
+      }
+    },
+    [familyId, session.user.id],
+  );
 
   useFocusEffect(
-  useCallback(() => {
-    if (!familyId) {
-      setErrorMessage('Família inválida.');
-      setIsLoading(false);
-      return;
-    }
+    useCallback(() => {
+      void loadFamily();
 
-    loadFamily();
-  }, [familyId]),
-);
+      const unsubscribe = subscribeToFamilyUpdates((update) => {
+        if (update.type === 'points-changed' && update.familyId === familyId) {
+          void loadFamily(true);
+        }
+      });
 
-  async function loadFamily() {
-    try {
-      setIsLoading(true);
-      setErrorMessage(null);
-
-      const result = await getFamilyById(familyId);
-      setFamily(result);
-    } catch (error) {
-      setErrorMessage(
-        error instanceof Error
-          ? error.message
-          : 'Não foi possível carregar a família.',
-      );
-    } finally {
-      setIsLoading(false);
-    }
-  }
+      return () => {
+        unsubscribe();
+        requestId.current += 1;
+      };
+    }, [loadFamily, familyId]),
+  );
 
   if (isLoading) {
     return (
       <View style={styles.centerContainer}>
-        <ActivityIndicator size="large" color={Colors.primary} />
+        <ActivityIndicator
+          size="large"
+          color={Colors.primary}
+        />
       </View>
     );
   }
 
-  if (errorMessage || !family) {
+  if (errorMessage || !family || family.id !== familyId) {
     return (
       <View style={styles.centerContainer}>
         <Text style={styles.errorText}>
-          {errorMessage ?? 'Não foi possível carregar a família.'}
+          {errorMessage ??
+            'Não foi possível carregar a família.'}
         </Text>
+
+        <TouchableOpacity
+          style={styles.retryButton}
+          onPress={() => void loadFamily()}
+          accessibilityRole="button"
+        >
+          <Text style={styles.copyButtonText}>
+            Tentar novamente
+          </Text>
+        </TouchableOpacity>
       </View>
     );
   }
@@ -84,7 +160,8 @@ export default function FamilyScreen() {
     (item) => item.responsibleId === session.user.id,
   );
 
-  const isAdmin = currentMembership?.role === 'ADMINISTRADOR';
+  const isAdmin =
+    currentMembership?.role === 'ADMINISTRADOR';
 
   const adminCount = family.responsibles.filter(
     (item) => item.role === 'ADMINISTRADOR',
@@ -118,6 +195,7 @@ export default function FamilyScreen() {
         'Não é possível sair',
         'Você é o único administrador desta família. Promova outro responsável a administrador antes de sair.',
       );
+
       return;
     }
 
@@ -144,7 +222,9 @@ export default function FamilyScreen() {
 
       await leaveFamily(familyId);
 
-      router.replace('/(protected)/(responsible)/(main)/home');
+      router.replace(
+        '/(protected)/(responsible)/(main)/home',
+      );
     } catch (error) {
       Alert.alert(
         'Erro',
@@ -161,10 +241,22 @@ export default function FamilyScreen() {
     <ScreenScrollView
       style={styles.screen}
       contentContainerStyle={styles.container}
+      refreshControl={
+        <RefreshControl
+          refreshing={isRefreshing}
+          onRefresh={() => void loadFamily(true)}
+          colors={[Colors.primary]}
+          tintColor={Colors.primary}
+        />
+      }
     >
-      <Text style={styles.title}>{family.name}</Text>
+      <Text style={styles.title}>
+        {family.name}
+      </Text>
 
-      <Text style={styles.sectionTitle}>Responsáveis</Text>
+      <Text style={styles.sectionTitle}>
+        Responsáveis
+      </Text>
 
       {family.responsibles.length === 0 ? (
         <Text style={styles.emptyText}>
@@ -186,7 +278,9 @@ export default function FamilyScreen() {
         ))
       )}
 
-      <Text style={styles.sectionTitle}>Crianças</Text>
+      <Text style={styles.sectionTitle}>
+        Crianças
+      </Text>
 
       {family.children.length === 0 ? (
         <Text style={styles.emptyText}>
@@ -194,19 +288,13 @@ export default function FamilyScreen() {
         </Text>
       ) : (
         family.children.map((item) => (
-          <View key={item.id} style={styles.memberCard}>
-            <Text style={styles.memberName}>
-              {item.child.name}
-            </Text>
-
-            <Text style={styles.memberInfo}>
-              @{item.child.username}
-            </Text>
-
-            <Text style={styles.points}>
-              {item.points} pontos
-            </Text>
-          </View>
+          <ChildMemberPointsCard
+            key={item.id}
+            name={item.child.name}
+            username={item.child.username}
+            photoUrl={item.child.photoUrl}
+            points={item.points}
+          />
         ))
       )}
 
@@ -261,9 +349,9 @@ export default function FamilyScreen() {
       <View style={styles.leaveSection}>
         {isLastAdmin && (
           <Text style={styles.leaveWarning}>
-            Você não pode sair enquanto for o único administrador da
-            família. Promova outro responsável a administrador antes
-            de sair.
+            Você não pode sair enquanto for o único
+            administrador da família. Promova outro
+            responsável a administrador antes de sair.
           </Text>
         )}
 
@@ -343,12 +431,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     marginTop: 4,
   },
-  points: {
-    color: Colors.primary,
-    fontSize: 14,
-    fontWeight: '600',
-    marginTop: 8,
-  },
   emptyText: {
     color: Colors.textGray,
     fontSize: 14,
@@ -381,6 +463,14 @@ const styles = StyleSheet.create({
     color: Colors.primary,
     fontSize: 14,
     fontWeight: '700',
+  },
+  retryButton: {
+    borderWidth: 1,
+    borderColor: Colors.primary,
+    borderRadius: 20,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    marginTop: 16,
   },
   adminNotice: {
     backgroundColor: '#FFFFFF',

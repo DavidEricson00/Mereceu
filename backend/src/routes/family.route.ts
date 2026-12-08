@@ -16,6 +16,7 @@ import {
 import { protect } from '@middlewares/protect.middleware.js';
 import { validate } from '@middlewares/validate.middleware.js';
 import rewardRoute from '@routes/reward.route.js';
+import rewardRedemptionRoute from '@routes/rewardRedemption.route.js';
 import taskRoute from '@routes/task.route.js';
 import taskCompletionRoute from '@routes/taskCompletion.route.js';
 import { addChildFamilySchema } from '@validations/family/add-child.schema.js';
@@ -121,6 +122,7 @@ router.delete(
 
 router.use('/:familyId/rewards', rewardRoute);
 router.use('/:familyId/tasks', taskRoute);
+router.use('/:familyId', rewardRedemptionRoute);
 router.use('/:familyId/completions', taskCompletionRoute);
 
 export default router;

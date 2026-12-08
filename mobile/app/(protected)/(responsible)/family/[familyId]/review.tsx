@@ -3,6 +3,8 @@ import { useGlobalSearchParams } from 'expo-router';
 import {
   RewardRedemptionsScreen,
 } from '@/components/reward-redemptions/RewardRedemptionsScreen';
+  TaskCompletionsScreen,
+} from '@/components/task-completions/TaskCompletionsScreen';
 
 import {
   useResponsibleSession,
@@ -12,6 +14,7 @@ export default function ReviewScreen() {
   useResponsibleSession();
 
   const params =
+  const { familyId } =
     useGlobalSearchParams<{
       familyId: string;
     }>();
@@ -23,6 +26,10 @@ export default function ReviewScreen() {
 
   return (
     <RewardRedemptionsScreen
+  useResponsibleSession();
+
+  return (
+    <TaskCompletionsScreen
       familyId={familyId}
       role="responsible"
     />

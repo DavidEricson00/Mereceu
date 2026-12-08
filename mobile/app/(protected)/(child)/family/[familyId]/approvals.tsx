@@ -4,12 +4,23 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+
+import {
+  TaskCompletionsScreen,
+} from '@/components/task-completions/TaskCompletionsScreen';
 
 import ChildPointsCard from '@/components/ChildPointsCard';
 
 import {
   RewardRedemptionsScreen,
 } from '@/components/reward-redemptions/RewardRedemptionsScreen';
+  useChildSession,
+} from '@/hooks/use-child-session';
+
+import {
+  useChildPoints,
+} from '@/hooks/use-child-points';
 
 import { Colors } from '@/constants/colors';
 
@@ -23,6 +34,7 @@ import {
 
 export default function ChildApprovalsScreen() {
   const params =
+  const { familyId } =
     useGlobalSearchParams<{
       familyId: string;
     }>();
@@ -37,6 +49,9 @@ export default function ChildApprovalsScreen() {
 
   const points =
     useChildPoints(familyId);
+  const { session } = useChildSession();
+
+  const points = useChildPoints(familyId);
 
   return (
     <View style={styles.container}>
@@ -53,6 +68,14 @@ export default function ChildApprovalsScreen() {
       </View>
 
       <RewardRedemptionsScreen
+          familyName={points.familyName ?? undefined}
+          isLoading={points.isLoading}
+          errorMessage={points.errorMessage}
+          onRetry={() => void points.retry()}
+        />
+      </View>
+
+      <TaskCompletionsScreen
         familyId={familyId}
         role="child"
         childId={session.user.id}
@@ -60,6 +83,7 @@ export default function ChildApprovalsScreen() {
         isRefreshingPoints={
           points.isRefreshing
         }
+        isRefreshingPoints={points.isRefreshing}
       />
     </View>
   );

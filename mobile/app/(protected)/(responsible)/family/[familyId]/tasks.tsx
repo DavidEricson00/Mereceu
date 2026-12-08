@@ -1,32 +1,24 @@
-import { StyleSheet, Text, View } from 'react-native';
 
-import { Colors } from '@/constants/colors';
+import { useGlobalSearchParams } from 'expo-router';
 
-export default function TasksScreen() {
+import { TasksScreen } from
+  '@/components/tasks/TasksScreen';
+
+import { useResponsibleSession } from
+  '@/hooks/use-responsible-session';
+
+export default function ResponsibleTasksScreen() {
+  useResponsibleSession();
+
+  const { familyId } =
+    useGlobalSearchParams<{
+      familyId: string;
+    }>();
+
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Tarefas</Text>
-      <Text style={styles.description}>
-        Nenhuma tarefa disponível no momento.
-      </Text>
-    </View>
+    <TasksScreen
+      familyId={familyId}
+      allowManagement={true}
+    />
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: Colors.background,
-    padding: 24,
-  },
-  title: {
-    color: Colors.textDark,
-    fontSize: 24,
-    fontWeight: '700',
-  },
-  description: {
-    color: Colors.textGray,
-    fontSize: 15,
-    marginTop: 12,
-  },
-});
