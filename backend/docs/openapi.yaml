@@ -513,7 +513,7 @@ paths:
         '403':
           description: Tipo de usuário não permitido.
         '404':
-          description: Família não encontrada.
+          description: Não foi possível encontrar a família. Confira o código e tente de novo.
         '409':
           description: Usuário já faz parte da família.
 
@@ -593,7 +593,7 @@ paths:
         '403':
           description: O usuário não faz parte dessa família.
         '404':
-          description: Família não encontrada.
+          description: Não foi possível encontrar a família. Confira o código e tente de novo.
 
     patch:
       tags:
@@ -627,7 +627,7 @@ paths:
         '403':
           description: Apenas administradores podem realizar essa operação.
         '404':
-          description: Família não encontrada.
+          description: Não foi possível encontrar a família. Confira o código e tente de novo.
 
     delete:
       tags:
@@ -653,7 +653,7 @@ paths:
         '403':
           description: Apenas administradores podem realizar essa operação.
         '404':
-          description: Família não encontrada.
+          description: Não foi possível encontrar a família. Confira o código e tente de novo.
 
   /family/{familyId}/invite-code/regenerate:
     post:
@@ -680,7 +680,7 @@ paths:
         '403':
           description: Apenas administradores podem realizar essa operação.
         '404':
-          description: Família não encontrada.
+          description: Não foi possível encontrar a família. Confira o código e tente de novo.
         '500':
           description: Não foi possível gerar um código de convite único.
 
@@ -709,7 +709,7 @@ paths:
         '403':
           description: Usuário não pertence à família ou não possui uma função permitida.
         '404':
-          description: Família não encontrada.
+          description: Não foi possível encontrar a família. Confira o código e tente de novo.
         '409':
           description: A família precisa ter pelo menos um administrador.
 
@@ -863,8 +863,8 @@ paths:
         Operação somente leitura.
 
         **Permissões:**
-        - **Responsável** (ADMINISTRADOR ou RESPONSAVEL) vinculado à família: pode consultar o saldo de qualquer criança daquela família.
-        - **Criança** vinculada à família: pode consultar apenas o próprio saldo (`childId` do token igual ao `:childId` da URL).
+        - **Responsável** (ADMINISTRADOR ou RESPONSAVEL) vinculado à família: pode consultar o saldo de qualquer criança ativa daquela família.
+        - **Criança** com vínculo ativo na família: pode consultar o próprio saldo e o saldo de outras crianças ativas da mesma família.
       operationId: getChildPoints
       security:
         - bearerAuth: []
@@ -893,7 +893,7 @@ paths:
         '403':
           description: O responsável autenticado não faz parte da família (`FORBIDDEN`).
         '404':
-          description: Criança não pertence à família, vínculo inexistente ou criança tentando consultar o saldo de outra criança (`RESOURCE_NOT_FOUND`).
+          description: Criança autenticada ou criança consultada não possui vínculo ativo na família (`RESOURCE_NOT_FOUND`).
 
   /family/{familyId}/rewards:
     post:
@@ -1677,6 +1677,39 @@ paths:
         '409':
           description: Tarefa em análise não pode ser excluída (`TASK_IN_REVIEW_NOT_DELETABLE`).
 
+  /family/{familyId}/tasks/{taskId}/reopen:
+    post:
+      tags:
+        - Task
+      summary: Reabrir tarefa concluída
+      description: |
+        Reabre uma tarefa com status `FECHADA`, retornando-a para `ABERTA` por meio de transição condicional atômica.
+        Os registros de conclusão anteriores, seus snapshots e os pontos já creditados permanecem intactos (não há estorno).
+        Apenas responsáveis vinculados à família podem reabrir tarefas.
+      operationId: reopenTask
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/FamilyId'
+        - $ref: '#/components/parameters/TaskId'
+      responses:
+        '200':
+          description: Tarefa reaberta com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskPublicResponseWrapper'
+        '400':
+          description: ID da família ou da tarefa inválido.
+        '401':
+          description: Token JWT ausente, inválido ou expirado.
+        '403':
+          description: O usuário autenticado é uma criança ou o responsável não faz parte da família.
+        '404':
+          description: Tarefa não encontrada ou pertencente a outra família.
+        '409':
+          description: A tarefa não está fechada (`TASK_NOT_CLOSED`).
+
   # ============================================================
   # TASK COMPLETION
   # ============================================================
@@ -2221,6 +2254,9 @@ components:
         - id
         - taskId
         - childId
+        - taskTitle
+        - taskPoints
+        - taskCategory
         - status
         - completedAt
         - reviewedById
@@ -2237,9 +2273,18 @@ components:
         taskId:
           type: string
           format: uuid
+          nullable: true
         childId:
           type: string
           format: uuid
+        taskTitle:
+          type: string
+          description: Snapshot do título da tarefa no momento do envio.
+        taskPoints:
+          type: integer
+          description: Snapshot dos pontos da tarefa no momento do envio.
+        taskCategory:
+          $ref: '#/components/schemas/TaskCategory'
         status:
           $ref: '#/components/schemas/TaskCompletionStatus'
         completedAt:
@@ -2259,7 +2304,9 @@ components:
         proofUrl:
           $ref: '#/components/schemas/ImageUrl'
         task:
-          $ref: '#/components/schemas/TaskCompletionTaskSummary'
+          allOf:
+            - $ref: '#/components/schemas/TaskCompletionTaskSummary'
+          nullable: true
         child:
           $ref: '#/components/schemas/TaskCompletionChildSummary'
         reviewedBy:
