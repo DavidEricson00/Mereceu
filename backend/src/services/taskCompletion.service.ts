@@ -129,6 +129,9 @@ export async function createTaskCompletion(
       familyId,
       taskId,
       childId,
+      taskTitle: task.title,
+      taskPoints: task.points,
+      taskCategory: task.category,
       ...(savedProof ? { proofFileId: savedProof.id } : {}),
     });
   } catch (error) {
@@ -245,7 +248,7 @@ export async function approveTaskCompletion(
     completionId,
     taskId: completion.taskId,
     childId: completion.childId,
-    points: completion.task.points,
+    points: completion.taskPoints,
     reviewedById: responsibleId,
     reviewedAt: new Date(),
   });
