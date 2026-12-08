@@ -1,20 +1,18 @@
 import { Ionicons } from '@expo/vector-icons';
-import { getRemainingRedemptions } from '@/utils/rewardForm';
-
-import {
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { RemoteImage } from '@/components/RemoteImage';
-import { Colors } from '@/constants/colors';
+import { AppText, Badge, Button, Card } from '@/components/ui';
 import { REWARD_TYPES } from '@/constants/rewards';
-
-import type {
-  RewardResponse,
-} from '@/schemas/reward/reward-response.schema';
+import {
+  APP_ICONS,
+  Colors,
+  IconSize,
+  Radius,
+  Spacing,
+} from '@/constants/theme';
+import type { RewardResponse } from '@/schemas/reward/reward-response.schema';
+import { getRemainingRedemptions } from '@/utils/rewardForm';
 
 interface RewardDetailsProps {
   reward: RewardResponse;
@@ -36,7 +34,6 @@ export function RewardDetails({
   disabled = false,
 }: RewardDetailsProps) {
   const type = REWARD_TYPES[reward.type];
-
   const remaining = getRemainingRedemptions(reward);
 
   return (
@@ -47,336 +44,180 @@ export function RewardDetails({
         onRefreshUrl={onRefreshImage}
       />
 
-      <View style={styles.typeRow}>
-        <Ionicons
-          name={type.icon}
-          size={20}
-          color={Colors.primary}
+      <View style={styles.badgesRow}>
+        <Badge label={type.label} tone="primary" icon={type.icon} />
+        <Badge
+          label={reward.active ? 'Ativa' : 'Inativa'}
+          tone={reward.active ? 'success' : 'neutral'}
+          icon={reward.active ? APP_ICONS.success : APP_ICONS.eyeOff}
         />
-
-        <Text style={styles.type}>
-          {type.label}
-        </Text>
       </View>
 
-      <Text style={styles.name}>
-        {reward.name}
-      </Text>
+      <AppText variant="title">{reward.name}</AppText>
 
-      <View style={styles.pointsCard}>
-        <Ionicons
-          name="star-outline"
-          size={28}
-          color="#986900"
-        />
-
-        <View style={styles.pointsContent}>
-          <Text style={styles.pointsLabel}>
-            Custo da recompensa
-          </Text>
-
-          <Text style={styles.points}>
-            {reward.costPoints}{' '}
-            {reward.costPoints === 1
-              ? 'ponto'
-              : 'pontos'}
-          </Text>
-        </View>
-      </View>
-
-      <View style={styles.section}>
-        <Text style={styles.label}>
-          Descrição
-        </Text>
-
-        <Text style={styles.value}>
-          {reward.description ||
-            'Nenhuma descrição informada.'}
-        </Text>
-      </View>
-
-      <View style={styles.section}>
-        <Text style={styles.label}>
-          Limite de resgates
-        </Text>
-
-        <Text style={styles.value}>
-          {reward.redemptionLimit === null
-            ? 'Sem limite'
-            : reward.redemptionLimit}
-        </Text>
-
-        <Text style={styles.label}>
-          Quantidade resgatada ou reservada
-        </Text>
-
-        <Text style={styles.value}>
-          {reward.redeemedQuantity}
-        </Text>
-
-        <Text style={styles.label}>
-          Disponibilidade
-        </Text>
-
-        <Text
-          style={[
-            styles.value,
-            remaining === 0 &&
-              styles.unavailable,
-          ]}
-        >
-          {remaining === null
-            ? 'Resgates ilimitados'
-            : remaining === 0
-              ? 'Limite de resgates atingido'
-              : remaining === 1
-                ? 'Resta 1 resgate'
-                : `Restam ${remaining} resgates`}
-        </Text>
-      </View>
-
-      <View style={styles.section}>
-        <Text style={styles.label}>
-          Situação
-        </Text>
-
-        <Text
-          style={[
-            styles.status,
-            reward.active
-              ? styles.activeText
-              : styles.inactiveText,
-          ]}
-        >
-          {reward.active ? 'Ativa' : 'Inativa'}
-        </Text>
-
-        {onToggleActive && (
-          <Text style={styles.hint}>
-            {reward.active
-              ? 'Esta recompensa está visível na loja das crianças.'
-              : 'Esta recompensa está oculta da loja das crianças.'}
-          </Text>
-        )}
-      </View>
-
-      {onEdit && (
-        <Pressable
-          style={[
-            styles.primaryButton,
-            disabled && styles.disabled,
-          ]}
-          onPress={onEdit}
-          disabled={disabled}
-          accessibilityRole="button"
-        >
+      <Card variant="gold" style={styles.pointsCard}>
+        <View style={styles.pointsIconCircle}>
           <Ionicons
-            name="create-outline"
-            size={20}
-            color="#FFFFFF"
+            name={APP_ICONS.points}
+            size={IconSize.lg}
+            color={Colors.goldDark}
           />
+        </View>
+        <View style={styles.pointsContent}>
+          <AppText variant="caption" color="goldDark">
+            Custo da recompensa
+          </AppText>
+          <AppText variant="pointsMedium" color="goldDark">
+            {reward.costPoints}{' '}
+            {reward.costPoints === 1 ? 'ponto' : 'pontos'}
+          </AppText>
+        </View>
+      </Card>
 
-          <Text style={styles.primaryText}>
-            Editar recompensa
-          </Text>
-        </Pressable>
-      )}
+      <Card variant="elevated" style={styles.infoCard}>
+        <View style={styles.infoItem}>
+          <AppText variant="label" color="textDark">
+            Descrição
+          </AppText>
+          <AppText variant="body" color="textSecondary">
+            {reward.description || 'Nenhuma descrição informada.'}
+          </AppText>
+        </View>
 
-      {onToggleActive && (
-        <Pressable
-          style={[
-            styles.secondaryButton,
-            disabled && styles.disabled,
-          ]}
-          onPress={onToggleActive}
-          disabled={disabled}
-          accessibilityRole="button"
-        >
+        <View style={styles.divider} />
+
+        <View style={styles.infoRow}>
           <Ionicons
-            name={
-              reward.active
-                ? 'eye-off-outline'
-                : 'eye-outline'
-            }
-            size={20}
+            name={APP_ICONS.rewards}
+            size={IconSize.md}
             color={Colors.primary}
           />
+          <View style={styles.infoRowText}>
+            <AppText variant="caption" color="textGray">
+              Disponibilidade
+            </AppText>
+            <AppText
+              variant="bodySemiBold"
+              color={remaining === 0 ? 'danger' : 'textDark'}
+            >
+              {remaining === null
+                ? 'Resgates ilimitados'
+                : remaining === 0
+                  ? 'Esgotada (limite atingido)'
+                  : remaining === 1
+                    ? 'Resta 1 resgate'
+                    : `Restam ${remaining} resgates`}
+            </AppText>
+            <AppText variant="caption" color="textGray">
+              {reward.redemptionLimit === null
+                ? `${reward.redeemedQuantity} já resgatado(s)`
+                : `${reward.redeemedQuantity} de ${reward.redemptionLimit} utilizado(s)`}
+            </AppText>
+          </View>
+        </View>
 
-          <Text style={styles.secondaryText}>
-            {reward.active
-              ? 'Desativar recompensa'
-              : 'Ativar recompensa'}
-          </Text>
-        </Pressable>
-      )}
+        {onToggleActive ? (
+          <>
+            <View style={styles.divider} />
+            <AppText variant="caption" color="textGray">
+              {reward.active
+                ? 'Esta recompensa está visível na loja das crianças.'
+                : 'Esta recompensa está oculta da loja das crianças.'}
+            </AppText>
+          </>
+        ) : null}
+      </Card>
 
-      {onDelete && (
-        <Pressable
-          style={[
-            styles.deleteButton,
-            disabled && styles.disabled,
-          ]}
-          onPress={onDelete}
-          disabled={disabled}
-          accessibilityRole="button"
-        >
-          <Ionicons
-            name="trash-outline"
-            size={20}
-            color="#B42318"
+      <View style={styles.actions}>
+        {onEdit ? (
+          <Button
+            title="Editar recompensa"
+            variant="primary"
+            icon={APP_ICONS.edit}
+            onPress={onEdit}
+            disabled={disabled}
           />
+        ) : null}
 
-          <Text style={styles.deleteText}>
-            Excluir recompensa
-          </Text>
-        </Pressable>
-      )}
+        {onToggleActive ? (
+          <Button
+            title={
+              reward.active ? 'Desativar recompensa' : 'Ativar recompensa'
+            }
+            variant="secondary"
+            icon={reward.active ? APP_ICONS.eyeOff : APP_ICONS.eye}
+            onPress={onToggleActive}
+            disabled={disabled}
+          />
+        ) : null}
 
-      <Pressable
-        style={styles.closeButton}
-        onPress={onClose}
-        disabled={disabled}
-        accessibilityRole="button"
-      >
-        <Text style={styles.closeText}>
-          Voltar para a loja
-        </Text>
-      </Pressable>
+        {onDelete ? (
+          <Button
+            title="Excluir recompensa"
+            variant="danger"
+            icon={APP_ICONS.trash}
+            onPress={onDelete}
+            disabled={disabled}
+          />
+        ) : null}
+
+        <Button
+          title="Voltar para a loja"
+          variant="ghost"
+          onPress={onClose}
+          disabled={disabled}
+        />
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    gap: 18,
+    gap: Spacing.md,
   },
-  typeRow: {
+  badgesRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  type: {
-    color: Colors.primary,
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  name: {
-    color: Colors.textDark,
-    fontSize: 25,
-    fontWeight: '700',
+    flexWrap: 'wrap',
+    gap: Spacing.xs,
   },
   pointsCard: {
-    backgroundColor: '#FFF5D6',
-    padding: 16,
-    borderRadius: 14,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: Spacing.md,
+  },
+  pointsIconCircle: {
+    width: 48,
+    height: 48,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   pointsContent: {
     flex: 1,
-    gap: 4,
+    gap: 2,
   },
-  pointsLabel: {
-    color: '#986900',
-    fontSize: 13,
+  infoCard: {
+    gap: Spacing.md,
   },
-  points: {
-    color: '#986900',
-    fontSize: 23,
-    fontWeight: '700',
+  infoItem: {
+    gap: Spacing.xxs,
   },
-  section: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 14,
-    padding: 16,
-    gap: 8,
-  },
-  label: {
-    color: Colors.textDark,
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  value: {
-    color: Colors.textGray,
-    fontSize: 15,
-    lineHeight: 22,
-  },
-  hint: {
-    color: Colors.textGray,
-    fontSize: 13,
-    lineHeight: 19,
-  },
-  unavailable: {
-    color: '#B42318',
-    fontWeight: '600',
-  },
-  status: {
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  activeText: {
-    color: '#216E39',
-  },
-  inactiveText: {
-    color: '#475467',
-  },
-  primaryButton: {
+  infoRow: {
     flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: Colors.primary,
-    padding: 15,
-    borderRadius: 28,
-    gap: 8,
+    alignItems: 'flex-start',
+    gap: Spacing.sm,
   },
-  primaryText: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-    fontSize: 15,
+  infoRowText: {
+    flex: 1,
+    gap: 2,
   },
-  secondaryButton: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderColor: Colors.primary,
-    borderWidth: 1,
-    borderRadius: 28,
-    padding: 14,
-    gap: 8,
+  divider: {
+    height: 1,
+    backgroundColor: Colors.borderSubtle,
   },
-  secondaryText: {
-    color: Colors.primary,
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  deleteButton: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderColor: '#B42318',
-    borderWidth: 1,
-    borderRadius: 28,
-    padding: 14,
-    gap: 8,
-  },
-  deleteText: {
-    color: '#B42318',
-    fontWeight: '600',
-    fontSize: 15,
-  },
-  closeButton: {
-    alignItems: 'center',
-    padding: 12,
-  },
-  closeText: {
-    color: Colors.textGray,
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  disabled: {
-    opacity: 0.5,
+  actions: {
+    gap: Spacing.sm,
   },
 });

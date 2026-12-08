@@ -1,44 +1,39 @@
-import { useRef, useState } from 'react';
 import { useIsFocused } from '@react-navigation/native';
-
+import { useRef, useState } from 'react';
 import {
-  ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Switch,
-  Text,
-  TextInput,
   View,
 } from 'react-native';
 
+import { getFriendlyApiErrorMessage } from '@/api/error-messages';
 import { ImageUploadField } from '@/components/ImageUploadField';
 import { RewardTypePicker } from '@/components/rewards/RewardTypePicker';
-
-import { Colors } from '@/constants/colors';
+import {
+  AppText,
+  Button,
+  Card,
+  ConfirmDialog,
+  Input,
+  useToast,
+} from '@/components/ui';
+import { APP_ICONS, Colors, Radius, Spacing } from '@/constants/theme';
 import { ApiError } from '@/errors/ApiError';
 import { useScreenBack } from '@/hooks/use-screen-back';
-
 import {
   createRewardSchema,
   type CreateRewardInput,
 } from '@/schemas/reward/create-reward.schema';
-
-import type {
-  RewardResponse,
-} from '@/schemas/reward/reward-response.schema';
-
+import type { RewardResponse } from '@/schemas/reward/reward-response.schema';
 import {
   createReward,
-  updateReward,
   getRewardById,
+  updateReward,
 } from '@/services/rewardService';
-
 import type { UploadImage } from '@/types/upload';
-
 import {
   EMPTY_REWARD_FORM,
   buildRewardChanges,
@@ -64,42 +59,27 @@ export function RewardForm({
   onCancel,
   onSaved,
 }: RewardFormProps) {
+  const toast = useToast();
   const isEditing = Boolean(reward);
   const isFocused = useIsFocused();
 
-  const [values, setValues] =
-    useState<RewardFormValues>(() =>
-      reward
-        ? rewardToFormValues(reward)
-        : { ...EMPTY_REWARD_FORM },
-    );
-
-  const [image, setImage] =
-    useState<UploadImage | null>(null);
-
-  const [removeImage, setRemoveImage] =
-    useState(false);
-
+  const [values, setValues] = useState<RewardFormValues>(() =>
+    reward ? rewardToFormValues(reward) : { ...EMPTY_REWARD_FORM },
+  );
+  const [image, setImage] = useState<UploadImage | null>(null);
+  const [removeImage, setRemoveImage] = useState(false);
   const [saving, setSaving] = useState(false);
-
-  const [pickingImage, setPickingImage] =
-    useState(false);
-
-  const [errorMessage, setErrorMessage] =
-    useState<string | null>(null);
-
-  const [redeemedQuantity, setRedeemedQuantity] =
-    useState(reward?.redeemedQuantity ?? 0);
+  const [pickingImage, setPickingImage] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [redeemedQuantity, setRedeemedQuantity] = useState(
+    reward?.redeemedQuantity ?? 0,
+  );
+  const [discardDialogVisible, setDiscardDialogVisible] = useState(false);
 
   const savingRef = useRef(false);
 
   const hasChanges = reward
-    ? hasRewardFormChanges(
-        reward,
-        values,
-        image !== null,
-        removeImage,
-      )
+    ? hasRewardFormChanges(reward, values, image !== null, removeImage)
     : true;
 
   const limitBelowRedeemed =
@@ -108,15 +88,9 @@ export function RewardForm({
     /^\d+$/.test(values.redemptionLimit.trim()) &&
     Number(values.redemptionLimit) < redeemedQuantity;
 
-  const canSave =
-    !saving &&
-    !pickingImage &&
-    hasChanges &&
-    !limitBelowRedeemed;
+  const canSave = !saving && !pickingImage && hasChanges && !limitBelowRedeemed;
 
-  function changeField<
-    K extends keyof RewardFormValues,
-  >(
+  function changeField<K extends keyof RewardFormValues>(
     field: K,
     value: RewardFormValues[K],
   ) {
@@ -135,8 +109,7 @@ export function RewardForm({
 
     const hasDraft = reward
       ? hasChanges
-      : JSON.stringify(values) !==
-          JSON.stringify(EMPTY_REWARD_FORM) ||
+      : JSON.stringify(values) !== JSON.stringify(EMPTY_REWARD_FORM) ||
         image !== null;
 
     if (!hasDraft) {
@@ -144,28 +117,13 @@ export function RewardForm({
       return;
     }
 
-    Alert.alert(
-      'Descartar alterações?',
-      'As alterações não salvas serão perdidas.',
-      [
-        {
-          text: 'Continuar editando',
-          style: 'cancel',
-        },
-        {
-          text: 'Descartar',
-          style: 'destructive',
-          onPress: onCancel,
-        },
-      ],
-    );
+    setDiscardDialogVisible(true);
   }
 
   useScreenBack({
     enabled: isFocused,
     onBack: handleCancel,
-    accessibilityLabel:
-      'Voltar do formulário de recompensa',
+    accessibilityLabel: 'Voltar do formulário de recompensa',
   });
 
   async function handleSave() {
@@ -184,16 +142,13 @@ export function RewardForm({
 
     try {
       const input = formToCreateInput(values);
-
-      const validation =
-        createRewardSchema.safeParse(input);
+      const validation = createRewardSchema.safeParse(input);
 
       if (!validation.success) {
         setErrorMessage(
           validation.error.issues[0]?.message ??
             'Confira os campos informados.',
         );
-
         return;
       }
 
@@ -213,7 +168,6 @@ export function RewardForm({
           ? error.message
           : 'Confira os campos informados.',
       );
-
       return;
     }
 
@@ -224,12 +178,7 @@ export function RewardForm({
 
     try {
       if (reward) {
-        const changes = buildRewardChanges(
-          reward,
-          values,
-          removeImage,
-        );
-
+        const changes = buildRewardChanges(reward, values, removeImage);
         savedReward = await updateReward(
           familyId,
           reward.id,
@@ -250,20 +199,13 @@ export function RewardForm({
         setErrorMessage(LIMIT_CONFLICT_MESSAGE);
 
         try {
-          const updated = await getRewardById(
-            familyId,
-            reward.id,
-          );
-
-          setRedeemedQuantity(
-            updated.redeemedQuantity,
-          );
+          const updated = await getRewardById(familyId, reward.id);
+          setRedeemedQuantity(updated.redeemedQuantity);
         } catch {
-          // Preserva os dados do formulário caso
-          // não seja possível atualizar a quantidade.
+          // Preserva os dados do formulário caso não seja possível atualizar.
         }
       } else {
-        setErrorMessage(apiError.displayMessage);
+        setErrorMessage(getFriendlyApiErrorMessage(error));
       }
 
       return;
@@ -272,294 +214,203 @@ export function RewardForm({
       setSaving(false);
     }
 
-    Alert.alert(
-      'Sucesso',
+    toast.success(
       isEditing
-        ? 'Recompensa atualizada com sucesso.'
-        : 'Recompensa criada com sucesso.',
+        ? 'Recompensa atualizada com sucesso!'
+        : 'Recompensa criada com sucesso!',
     );
 
     onSaved(savedReward);
   }
 
   return (
-    <KeyboardAvoidingView
-      style={styles.container}
-      behavior={
-        Platform.OS === 'ios'
-          ? 'padding'
-          : undefined
-      }
-    >
-      <ScrollView
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
+    <>
+      <KeyboardAvoidingView
+        style={styles.container}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
-        <Text style={styles.heading}>
-          {isEditing
-            ? 'Editar recompensa'
-            : 'Nova recompensa'}
-        </Text>
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View style={styles.headerBlock}>
+            <AppText variant="title">
+              {isEditing ? 'Editar recompensa' : 'Nova recompensa'}
+            </AppText>
+            <AppText variant="body" color="textSecondary">
+              {isEditing
+                ? 'Atualize as informações da recompensa.'
+                : 'Cadastre uma recompensa para motivar as crianças.'}
+            </AppText>
+          </View>
 
-        <Text style={styles.subtitle}>
-          {isEditing
-            ? 'Atualize as informações da recompensa.'
-            : 'Cadastre uma recompensa para a sua família.'}
-        </Text>
-
-        <ImageUploadField
-          image={image}
-          existingImageUrl={reward?.imageUrl}
-          removeExistingImage={removeImage}
-          disabled={saving}
-          onChange={setImage}
-          onRemoveExistingImage={setRemoveImage}
-          onPickingChange={setPickingImage}
-          onRefreshExistingImage={
-            reward
-              ? async () => {
-                  const updated =
-                    await getRewardById(
-                      familyId,
-                      reward.id,
-                    );
-
-                  return updated.imageUrl;
-                }
-              : undefined
-          }
-        />
-
-        <View style={styles.field}>
-          <Text style={styles.label}>
-            Nome *
-          </Text>
-
-          <TextInput
-            style={styles.input}
-            value={values.name}
-            onChangeText={(value) =>
-              changeField('name', value)
+          <ImageUploadField
+            image={image}
+            existingImageUrl={reward?.imageUrl}
+            removeExistingImage={removeImage}
+            disabled={saving}
+            onChange={setImage}
+            onRemoveExistingImage={setRemoveImage}
+            onPickingChange={setPickingImage}
+            onRefreshExistingImage={
+              reward
+                ? async () => {
+                    const updated = await getRewardById(familyId, reward.id);
+                    return updated.imageUrl;
+                  }
+                : undefined
             }
-            placeholder="Ex.: Brinquedo novo"
-            placeholderTextColor={Colors.textGray}
+          />
+
+          <Input
+            label="Nome *"
+            value={values.name}
+            onChangeText={(value) => changeField('name', value)}
+            placeholder="Ex.: Noite de cinema em família"
             maxLength={100}
             editable={!saving}
+            helperText={`${values.name.length}/100 caracteres`}
           />
 
-          <Text style={styles.counter}>
-            {values.name.length}/100
-          </Text>
-        </View>
-
-        <View style={styles.field}>
-          <Text style={styles.label}>
-            Descrição (opcional)
-          </Text>
-
-          <TextInput
-            style={[
-              styles.input,
-              styles.multiline,
-            ]}
+          <Input
+            label="Descrição (opcional)"
             value={values.description}
-            onChangeText={(value) =>
-              changeField('description', value)
-            }
+            onChangeText={(value) => changeField('description', value)}
             placeholder="Descreva a recompensa"
-            placeholderTextColor={Colors.textGray}
             maxLength={500}
             multiline
-            textAlignVertical="top"
             editable={!saving}
+            helperText={`${values.description.length}/500 caracteres`}
           />
 
-          <Text style={styles.counter}>
-            {values.description.length}/500
-          </Text>
-        </View>
+          <RewardTypePicker
+            value={values.type}
+            onChange={(type) => changeField('type', type)}
+            disabled={saving}
+          />
 
-        <RewardTypePicker
-          value={values.type}
-          onChange={(type) =>
-            changeField('type', type)
-          }
-          disabled={saving}
-        />
-
-        <View style={styles.field}>
-          <Text style={styles.label}>
-            Custo em pontos *
-          </Text>
-
-          <TextInput
-            style={styles.input}
+          <Input
+            label="Custo em pontos *"
             value={values.costPoints}
-            onChangeText={(value) =>
-              changeField('costPoints', value)
-            }
+            onChangeText={(value) => changeField('costPoints', value)}
             keyboardType="number-pad"
             placeholder="Ex.: 100"
-            placeholderTextColor={Colors.textGray}
+            icon={APP_ICONS.points}
             editable={!saving}
+            helperText="Informe um número inteiro entre 1 e 100.000 pontos."
           />
 
-          <Text style={styles.hint}>
-            Informe um número inteiro entre
-            1 e 100.000 pontos.
-          </Text>
-        </View>
+          {isEditing ? (
+            <Card variant="default" style={styles.quantityCard}>
+              <AppText variant="label" color="textDark">
+                Quantidade resgatada ou reservada
+              </AppText>
+              <AppText variant="pointsMedium" color="primary">
+                {redeemedQuantity}
+              </AppText>
+              <AppText variant="caption" color="textGray">
+                Esta quantidade é atualizada automaticamente pelo sistema.
+              </AppText>
+            </Card>
+          ) : null}
 
-        {isEditing && (
-          <View style={styles.quantityCard}>
-            <Text style={styles.label}>
-              Quantidade resgatada ou reservada
-            </Text>
+          <View style={styles.limitField}>
+            <Input
+              label="Limite de resgates (opcional)"
+              value={values.redemptionLimit}
+              onChangeText={(value) => changeField('redemptionLimit', value)}
+              keyboardType="number-pad"
+              placeholder="Sem limite"
+              editable={!saving}
+              error={limitBelowRedeemed ? LIMIT_CONFLICT_MESSAGE : undefined}
+              helperText="Deixe vazio para permitir resgates ilimitados."
+            />
 
-            <Text style={styles.quantity}>
-              {redeemedQuantity}
-            </Text>
-
-            <Text style={styles.hint}>
-              Esta quantidade é atualizada pelo
-              sistema e não pode ser editada.
-            </Text>
+            {values.redemptionLimit ? (
+              <Button
+                title="Remover limite de resgates"
+                variant="ghost"
+                size="sm"
+                disabled={saving}
+                onPress={() => changeField('redemptionLimit', '')}
+              />
+            ) : null}
           </View>
-        )}
 
-        <View style={styles.field}>
-          <Text style={styles.label}>
-            Limite de resgates (opcional)
-          </Text>
+          <Card variant="elevated" style={styles.activeCard}>
+            <View style={styles.activeContent}>
+              <AppText variant="bodySemiBold">Recompensa ativa</AppText>
+              <AppText variant="caption" color="textGray">
+                {values.active
+                  ? 'Visível na loja das crianças.'
+                  : 'Oculta da loja das crianças (sem excluir).'}
+              </AppText>
+            </View>
 
-          <TextInput
-            style={[
-              styles.input,
-              limitBelowRedeemed &&
-                styles.invalidInput,
-            ]}
-            value={values.redemptionLimit}
-            onChangeText={(value) =>
-              changeField(
-                'redemptionLimit',
-                value,
-              )
-            }
-            keyboardType="number-pad"
-            placeholder="Sem limite"
-            placeholderTextColor={Colors.textGray}
-            editable={!saving}
-          />
-
-          {Boolean(values.redemptionLimit) && (
-            <Pressable
-              onPress={() =>
-                changeField(
-                  'redemptionLimit',
-                  '',
-                )
-              }
+            <Switch
+              value={values.active}
+              onValueChange={(value) => changeField('active', value)}
               disabled={saving}
+              trackColor={{
+                false: Colors.border,
+                true: Colors.primarySoft,
+              }}
+              thumbColor={values.active ? Colors.primary : Colors.surface}
+            />
+          </Card>
+
+          {errorMessage ? (
+            <View style={styles.errorBox}>
+              <AppText variant="caption" color="danger">
+                {errorMessage}
+              </AppText>
+            </View>
+          ) : null}
+
+          {isEditing && !hasChanges ? (
+            <AppText
+              variant="caption"
+              color="textGray"
+              style={styles.centerText}
             >
-              <Text style={styles.link}>
-                Remover limite de resgates
-              </Text>
-            </Pressable>
-          )}
+              Nenhuma alteração realizada.
+            </AppText>
+          ) : null}
 
-          <Text style={styles.hint}>
-            Deixe vazio para permitir resgates
-            ilimitados.
-          </Text>
+          <View style={styles.actions}>
+            <Button
+              title={isEditing ? 'Salvar alterações' : 'Criar recompensa'}
+              variant="primary"
+              disabled={!canSave}
+              loading={saving}
+              haptic
+              onPress={() => void handleSave()}
+            />
 
-          {limitBelowRedeemed && (
-            <Text style={styles.errorText}>
-              {LIMIT_CONFLICT_MESSAGE}
-            </Text>
-          )}
-        </View>
-
-        <View style={styles.activeCard}>
-          <View style={styles.activeContent}>
-            <Text style={styles.label}>
-              Recompensa ativa
-            </Text>
-
-            <Text style={styles.hint}>
-              {values.active
-                ? 'Visível na loja das crianças.'
-                : 'Oculta da loja das crianças.'}
-            </Text>
-
-            <Text style={styles.hint}>
-              Desativar não exclui a recompensa.
-            </Text>
+            <Button
+              title="Cancelar"
+              variant="ghost"
+              disabled={saving || pickingImage}
+              onPress={handleCancel}
+            />
           </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
 
-          <Switch
-            value={values.active}
-            onValueChange={(value) =>
-              changeField('active', value)
-            }
-            disabled={saving}
-            trackColor={{
-              false: Colors.border,
-              true: '#A9C7FF',
-            }}
-            thumbColor={
-              values.active
-                ? Colors.primary
-                : '#FFFFFF'
-            }
-          />
-        </View>
-
-        {errorMessage && (
-          <View style={styles.errorBox}>
-            <Text style={styles.errorText}>
-              {errorMessage}
-            </Text>
-          </View>
-        )}
-
-        {isEditing && !hasChanges && (
-          <Text style={styles.hint}>
-            Nenhuma alteração realizada.
-          </Text>
-        )}
-
-        <Pressable
-          style={[
-            styles.primaryButton,
-            !canSave && styles.disabledButton,
-          ]}
-          disabled={!canSave}
-          onPress={() => void handleSave()}
-          accessibilityRole="button"
-        >
-          {saving ? (
-            <ActivityIndicator color="#FFFFFF" />
-          ) : (
-            <Text style={styles.primaryButtonText}>
-              {isEditing
-                ? 'Salvar alterações'
-                : 'Criar recompensa'}
-            </Text>
-          )}
-        </Pressable>
-
-        <Pressable
-          style={styles.cancelButton}
-          onPress={handleCancel}
-          disabled={saving || pickingImage}
-          accessibilityRole="button"
-        >
-          <Text style={styles.cancelText}>
-            Cancelar
-          </Text>
-        </Pressable>
-      </ScrollView>
-    </KeyboardAvoidingView>
+      <ConfirmDialog
+        visible={discardDialogVisible}
+        title="Descartar alterações?"
+        message="As alterações não salvas serão perdidas."
+        confirmLabel="Descartar"
+        cancelLabel="Continuar editando"
+        tone="danger"
+        onCancel={() => setDiscardDialogVisible(false)}
+        onConfirm={() => {
+          setDiscardDialogVisible(false);
+          onCancel();
+        }}
+      />
+    </>
   );
 }
 
@@ -569,119 +420,39 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background,
   },
   content: {
-    padding: 24,
-    paddingBottom: 48,
-    gap: 20,
+    padding: Spacing.lg,
+    paddingBottom: Spacing.xxxl,
+    gap: Spacing.md,
   },
-  heading: {
-    color: Colors.textDark,
-    fontSize: 25,
-    fontWeight: '700',
-  },
-  subtitle: {
-    color: Colors.textGray,
-    fontSize: 14,
-    marginTop: -12,
-  },
-  field: {
-    gap: 8,
-  },
-  label: {
-    color: Colors.textDark,
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  input: {
-    backgroundColor: '#FFFFFF',
-    borderColor: Colors.border,
-    borderWidth: 1,
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 13,
-    color: Colors.textDark,
-    fontSize: 15,
-  },
-  invalidInput: {
-    borderColor: '#B42318',
-  },
-  multiline: {
-    minHeight: 110,
-  },
-  counter: {
-    textAlign: 'right',
-    fontSize: 12,
-    color: Colors.textGray,
-  },
-  hint: {
-    color: Colors.textGray,
-    fontSize: 12,
-    lineHeight: 18,
-  },
-  link: {
-    color: Colors.primary,
-    fontSize: 13,
-    fontWeight: '600',
+  headerBlock: {
+    gap: Spacing.xxs,
   },
   quantityCard: {
-    backgroundColor: '#FFFFFF',
-    borderColor: Colors.border,
-    borderWidth: 1,
-    borderRadius: 14,
-    padding: 16,
-    gap: 8,
+    gap: Spacing.xxs,
   },
-  quantity: {
-    color: Colors.primary,
-    fontSize: 26,
-    fontWeight: '700',
+  limitField: {
+    gap: Spacing.xxs,
   },
   activeCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    padding: 14,
-    gap: 12,
+    gap: Spacing.md,
   },
   activeContent: {
     flex: 1,
-    gap: 5,
+    gap: Spacing.xxs,
   },
   errorBox: {
-    backgroundColor: '#FFF1F0',
-    borderRadius: 12,
-    padding: 14,
+    backgroundColor: Colors.dangerSoft,
+    borderRadius: Radius.md,
+    borderCurve: 'continuous',
+    padding: Spacing.md,
   },
-  errorText: {
-    color: '#B42318',
-    fontSize: 14,
-    lineHeight: 20,
+  centerText: {
+    textAlign: 'center',
   },
-  primaryButton: {
-    backgroundColor: Colors.primary,
-    borderRadius: 28,
-    minHeight: 50,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 16,
-  },
-  primaryButtonText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  disabledButton: {
-    opacity: 0.5,
-  },
-  cancelButton: {
-    paddingVertical: 12,
-    alignItems: 'center',
-  },
-  cancelText: {
-    color: Colors.textGray,
-    fontSize: 15,
-    fontWeight: '600',
+  actions: {
+    gap: Spacing.xs,
+    marginTop: Spacing.xs,
   },
 });
