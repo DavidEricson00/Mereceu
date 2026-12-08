@@ -39,6 +39,7 @@ import {
 } from '@/schemas/task/task-enums.schema';
 import { deleteTask, getTaskById, reopenTask } from '@/services/taskService';
 import { notifyFamilyUpdate } from '@/utils/familyUpdates';
+import { isTaskExpired } from '@/utils/taskCompletion';
 
 interface TasksScreenProps {
   familyId: string | undefined;
@@ -412,7 +413,11 @@ function TasksScreenContent({ familyId, allowManagement }: TasksScreenProps) {
           title="Reabrir tarefa?"
           message={
             details.task
-              ? `"${details.task.title}" voltará a ficar aberta para ser concluída de novo. O histórico anterior e os pontos já ganhos serão mantidos.`
+              ? `"${details.task.title}" voltará a ficar aberta para ser concluída de novo. O histórico anterior e os pontos já ganhos serão mantidos.${
+                  isTaskExpired(details.task.dueDate)
+                    ? '\n\nAtenção: o prazo desta tarefa já venceu. Depois de reabrir, atualize ou remova a data limite para que ela possa ser enviada.'
+                    : ''
+                }`
               : ''
           }
           confirmLabel="Reabrir"

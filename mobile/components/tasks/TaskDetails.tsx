@@ -13,6 +13,7 @@ import {
 } from '@/constants/theme';
 import { TASK_CATEGORIES, TASK_STATUS_LABELS } from '@/constants/tasks';
 import type { TaskResponse } from '@/schemas/task/task-response.schema';
+import { isTaskExpired } from '@/utils/taskCompletion';
 import { formatTaskDate } from '@/utils/taskForm';
 
 interface TaskDetailsProps {
@@ -41,6 +42,7 @@ export function TaskDetails({
   disabled = false,
 }: TaskDetailsProps) {
   const category = TASK_CATEGORIES[task.category];
+  const expired = task.status === 'ABERTA' && isTaskExpired(task.dueDate);
 
   return (
     <View style={styles.container}>
@@ -57,9 +59,9 @@ export function TaskDetails({
           icon={category.icon}
         />
         <Badge
-          label={TASK_STATUS_LABELS[task.status]}
-          tone={STATUS_TONE[task.status]}
-          icon={TASK_STATUS_ICONS[task.status]}
+          label={expired ? 'Expirada' : TASK_STATUS_LABELS[task.status]}
+          tone={expired ? 'danger' : STATUS_TONE[task.status]}
+          icon={expired ? APP_ICONS.clock : TASK_STATUS_ICONS[task.status]}
         />
       </View>
 
@@ -99,15 +101,20 @@ export function TaskDetails({
           <Ionicons
             name={APP_ICONS.calendar}
             size={IconSize.md}
-            color={Colors.primary}
+            color={expired ? Colors.danger : Colors.primary}
           />
           <View style={styles.infoRowText}>
             <AppText variant="caption" color="textGray">
               Data limite
             </AppText>
-            <AppText variant="bodySemiBold">
+            <AppText
+              variant="bodySemiBold"
+              color={expired ? 'danger' : 'textDark'}
+            >
               {task.dueDate
-                ? formatTaskDate(task.dueDate)
+                ? expired
+                  ? `${formatTaskDate(task.dueDate)} (prazo encerrado)`
+                  : formatTaskDate(task.dueDate)
                 : 'Sem prazo definido'}
             </AppText>
           </View>

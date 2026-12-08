@@ -14,6 +14,7 @@ import {
 } from '@/constants/theme';
 import type { TaskListItem } from '@/hooks/use-family-tasks';
 import type { TaskStatus } from '@/schemas/task/task-enums.schema';
+import { isTaskExpired } from '@/utils/taskCompletion';
 import { formatTaskDate } from '@/utils/taskForm';
 
 interface TaskCardProps {
@@ -30,6 +31,7 @@ const STATUS_TONE: Record<TaskStatus, 'primary' | 'warning' | 'success'> = {
 
 export function TaskCard({ task, onPress, onRefreshImage }: TaskCardProps) {
   const category = TASK_CATEGORIES[task.category];
+  const expired = task.status === 'ABERTA' && isTaskExpired(task.dueDate);
 
   return (
     <Pressable
@@ -73,12 +75,16 @@ export function TaskCard({ task, onPress, onRefreshImage }: TaskCardProps) {
         <View style={styles.metadata}>
           <View style={styles.infoRow}>
             <Ionicons
-              name="calendar-outline"
+              name={APP_ICONS.calendar}
               size={IconSize.xs}
-              color={Colors.textGray}
+              color={expired ? Colors.danger : Colors.textGray}
             />
-            <AppText variant="caption" color="textGray">
-              {task.dueDate ? formatTaskDate(task.dueDate) : 'Sem prazo'}
+            <AppText variant="caption" color={expired ? 'danger' : 'textGray'}>
+              {task.dueDate
+                ? expired
+                  ? `${formatTaskDate(task.dueDate)} (expirada)`
+                  : formatTaskDate(task.dueDate)
+                : 'Sem prazo'}
             </AppText>
           </View>
 
@@ -96,9 +102,9 @@ export function TaskCard({ task, onPress, onRefreshImage }: TaskCardProps) {
 
         <View style={styles.footer}>
           <Badge
-            label={TASK_STATUS_LABELS[task.status]}
-            tone={STATUS_TONE[task.status]}
-            icon={TASK_STATUS_ICONS[task.status]}
+            label={expired ? 'Expirada' : TASK_STATUS_LABELS[task.status]}
+            tone={expired ? 'danger' : STATUS_TONE[task.status]}
+            icon={expired ? APP_ICONS.clock : TASK_STATUS_ICONS[task.status]}
           />
 
           <View style={styles.details}>

@@ -29,6 +29,7 @@ import type { UploadImage } from '@/types/upload';
 import {
   EMPTY_TASK_FORM,
   buildTaskChanges,
+  formatTaskDate,
   formToCreateInput,
   hasTaskFormChanges,
   taskToFormValues,
@@ -121,7 +122,12 @@ export function TaskForm({
     let payload;
 
     try {
-      payload = formToCreateInput(values);
+      const dueDateUnchanged =
+        Boolean(task) &&
+        values.dueDate.trim() === formatTaskDate(task?.dueDate ?? null);
+      payload = formToCreateInput(values, {
+        allowPastDueDate: dueDateUnchanged,
+      });
 
       const validation = createTaskSchema.safeParse(payload);
       if (!validation.success) {
