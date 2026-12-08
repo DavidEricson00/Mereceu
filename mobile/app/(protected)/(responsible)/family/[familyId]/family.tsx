@@ -5,46 +5,43 @@ import {
   useGlobalSearchParams,
 } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  RefreshControl,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { RefreshControl, StyleSheet, View } from 'react-native';
 
+import { getFriendlyApiErrorMessage } from '@/api/error-messages';
 import ChildMemberPointsCard from '@/components/ChildMemberPointsCard';
 import ScreenScrollView from '@/components/Screen';
-import { Colors } from '@/constants/colors';
-import { subscribeToFamilyUpdates } from '@/utils/familyUpdates';
+import {
+  AppText,
+  Avatar,
+  Badge,
+  Button,
+  Card,
+  ConfirmDialog,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  SectionTitle,
+  useToast,
+} from '@/components/ui';
+import { APP_ICONS, Colors, Radius, Spacing } from '@/constants/theme';
 import { ApiError } from '@/errors/ApiError';
 import { useResponsibleSession } from '@/hooks/use-responsible-session';
 import type { FamilyDetailsResponse } from '@/schemas/family/family-management.schema';
-import {
-  getFamilyById,
-  leaveFamily,
-} from '@/services/familyService';
-
 import { getMe } from '@/services/authService';
+import { getFamilyById, leaveFamily } from '@/services/familyService';
+import { subscribeToFamilyUpdates } from '@/utils/familyUpdates';
 
 export default function FamilyScreen() {
-  const { familyId } = useGlobalSearchParams<{
-    familyId: string;
-  }>();
-
+  const toast = useToast();
+  const { familyId } = useGlobalSearchParams<{ familyId: string }>();
   const { session } = useResponsibleSession();
 
-  const [family, setFamily] =
-    useState<FamilyDetailsResponse | null>(null);
-
+  const [family, setFamily] = useState<FamilyDetailsResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isLeaving, setIsLeaving] = useState(false);
-
-  const [errorMessage, setErrorMessage] =
-    useState<string | null>(null);
+  const [leaveDialogVisible, setLeaveDialogVisible] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const requestId = useRef(0);
 
@@ -63,10 +60,7 @@ export default function FamilyScreen() {
 
         const me = await getMe();
 
-        if (
-          me.role !== 'RESPONSIBLE' ||
-          me.user.id !== session.user.id
-        ) {
+        if (me.role !== 'RESPONSIBLE' || me.user.id !== session.user.id) {
           throw new Error(
             'Você não tem permissão para consultar esta família.',
           );
@@ -83,7 +77,6 @@ export default function FamilyScreen() {
         }
 
         const apiError = ApiError.from(error);
-
         setFamily(null);
 
         if (apiError.statusCode === 403) {
@@ -91,11 +84,9 @@ export default function FamilyScreen() {
             'Você não tem permissão para acessar esta família.',
           );
         } else if (apiError.statusCode === 404) {
-          setErrorMessage(
-            'Família não encontrada ou indisponível.',
-          );
+          setErrorMessage('Família não encontrada ou indisponível.');
         } else {
-          setErrorMessage(apiError.displayMessage);
+          setErrorMessage(getFriendlyApiErrorMessage(error));
         }
       } finally {
         if (currentRequest === requestId.current) {
@@ -126,32 +117,19 @@ export default function FamilyScreen() {
 
   if (isLoading) {
     return (
-      <View style={styles.centerContainer}>
-        <ActivityIndicator
-          size="large"
-          color={Colors.primary}
-        />
+      <View style={styles.standaloneState}>
+        <LoadingState count={3} />
       </View>
     );
   }
 
   if (errorMessage || !family || family.id !== familyId) {
     return (
-      <View style={styles.centerContainer}>
-        <Text style={styles.errorText}>
-          {errorMessage ??
-            'Não foi possível carregar a família.'}
-        </Text>
-
-        <TouchableOpacity
-          style={styles.retryButton}
-          onPress={() => void loadFamily()}
-          accessibilityRole="button"
-        >
-          <Text style={styles.copyButtonText}>
-            Tentar novamente
-          </Text>
-        </TouchableOpacity>
+      <View style={styles.standaloneState}>
+        <ErrorState
+          message={errorMessage ?? 'Não foi possível carregar a família.'}
+          onRetry={() => void loadFamily()}
+        />
       </View>
     );
   }
@@ -160,13 +138,10 @@ export default function FamilyScreen() {
     (item) => item.responsibleId === session.user.id,
   );
 
-  const isAdmin =
-    currentMembership?.role === 'ADMINISTRADOR';
-
+  const isAdmin = currentMembership?.role === 'ADMINISTRADOR';
   const adminCount = family.responsibles.filter(
     (item) => item.role === 'ADMINISTRADOR',
   ).length;
-
   const isLastAdmin = isAdmin && adminCount === 1;
 
   async function handleCopyInviteCode() {
@@ -176,161 +151,89 @@ export default function FamilyScreen() {
 
     try {
       await Clipboard.setStringAsync(family.inviteCode);
-
-      Alert.alert(
-        'Código copiado',
-        'O código de convite foi copiado para a área de transferência.',
-      );
+      toast.success('Código de convite copiado!');
     } catch {
-      Alert.alert(
-        'Erro',
-        'Não foi possível copiar o código de convite.',
-      );
+      toast.error('Não foi possível copiar o código de convite.');
     }
-  }
-
-  function handleLeaveFamily() {
-    if (isLastAdmin) {
-      Alert.alert(
-        'Não é possível sair',
-        'Você é o único administrador desta família. Promova outro responsável a administrador antes de sair.',
-      );
-
-      return;
-    }
-
-    Alert.alert(
-      'Sair da família',
-      'Deseja realmente sair desta família? Sua conta não será excluída.',
-      [
-        {
-          text: 'Cancelar',
-          style: 'cancel',
-        },
-        {
-          text: 'Sair',
-          style: 'destructive',
-          onPress: confirmLeaveFamily,
-        },
-      ],
-    );
   }
 
   async function confirmLeaveFamily() {
     try {
       setIsLeaving(true);
-
       await leaveFamily(familyId);
-
-      router.replace(
-        '/(protected)/(responsible)/(main)/home',
-      );
+      setLeaveDialogVisible(false);
+      toast.info('Você saiu da família.');
+      router.replace('/(protected)/(responsible)/(main)/home');
     } catch (error) {
-      Alert.alert(
-        'Erro',
-        error instanceof Error
-          ? error.message
-          : 'Não foi possível sair da família.',
-      );
-
+      setLeaveDialogVisible(false);
+      toast.error(getFriendlyApiErrorMessage(error));
       setIsLeaving(false);
     }
   }
 
   return (
-    <ScreenScrollView
-      style={styles.screen}
-      contentContainerStyle={styles.container}
-      refreshControl={
-        <RefreshControl
-          refreshing={isRefreshing}
-          onRefresh={() => void loadFamily(true)}
-          colors={[Colors.primary]}
-          tintColor={Colors.primary}
-        />
-      }
-    >
-      <Text style={styles.title}>
-        {family.name}
-      </Text>
-
-      <Text style={styles.sectionTitle}>
-        Responsáveis
-      </Text>
-
-      {family.responsibles.length === 0 ? (
-        <Text style={styles.emptyText}>
-          Nenhum responsável encontrado.
-        </Text>
-      ) : (
-        family.responsibles.map((item) => (
-          <View key={item.id} style={styles.memberCard}>
-            <Text style={styles.memberName}>
-              {item.responsible.name}
-            </Text>
-
-            <Text style={styles.memberInfo}>
-              {item.role === 'ADMINISTRADOR'
-                ? 'Administrador'
-                : 'Responsável'}
-            </Text>
-          </View>
-        ))
-      )}
-
-      <Text style={styles.sectionTitle}>
-        Crianças
-      </Text>
-
-      {family.children.length === 0 ? (
-        <Text style={styles.emptyText}>
-          Nenhuma criança na família.
-        </Text>
-      ) : (
-        family.children.map((item) => (
-          <ChildMemberPointsCard
-            key={item.id}
-            name={item.child.name}
-            username={item.child.username}
-            photoUrl={item.child.photoUrl}
-            points={item.points}
+    <>
+      <ScreenScrollView
+        style={styles.screen}
+        contentContainerStyle={styles.container}
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefreshing}
+            onRefresh={() => void loadFamily(true)}
+            colors={[Colors.primary]}
+            tintColor={Colors.primary}
           />
-        ))
-      )}
-
-      {isAdmin && 'inviteCode' in family && (
-        <View style={styles.adminSection}>
-          <Text style={styles.sectionTitle}>
-            Código de convite
-          </Text>
-
-          <View style={styles.inviteContainer}>
-            <Text style={styles.inviteCode}>
-              {family.inviteCode}
-            </Text>
-
-            <TouchableOpacity
-              style={styles.copyButton}
-              onPress={handleCopyInviteCode}
-            >
-              <Text style={styles.copyButtonText}>
-                Copiar código
-              </Text>
-            </TouchableOpacity>
+        }
+      >
+        <View style={styles.headerBlock}>
+          <View style={styles.titleRow}>
+            <AppText variant="title" style={styles.titleText}>
+              {family.name}
+            </AppText>
+            {isAdmin ? (
+              <Badge
+                label="Administrador"
+                tone="primary"
+                icon={APP_ICONS.shield}
+              />
+            ) : null}
           </View>
+          <AppText variant="body" color="textSecondary">
+            Membros e configurações da família.
+          </AppText>
         </View>
-      )}
 
-      {isAdmin && (
-        <>
-          <View style={styles.adminNotice}>
-            <Text style={styles.adminNoticeText}>
-              Você é administrador desta família.
-            </Text>
-          </View>
+        {isAdmin && 'inviteCode' in family ? (
+          <Card variant="elevated" style={styles.inviteCard}>
+            <View style={styles.inviteHeader}>
+              <AppText variant="subtitle">Código de convite</AppText>
+              <AppText variant="caption" color="textGray">
+                Compartilhe com outro responsável para entrar nesta família.
+              </AppText>
+            </View>
 
-          <TouchableOpacity
-            style={styles.manageButton}
+            <View style={styles.inviteCodeBox}>
+              <AppText variant="pointsMedium" color="primary" style={styles.inviteCode}>
+                {family.inviteCode}
+              </AppText>
+            </View>
+
+            <Button
+              title="Copiar código"
+              variant="secondary"
+              icon={APP_ICONS.copy}
+              haptic
+              onPress={() => void handleCopyInviteCode()}
+            />
+          </Card>
+        ) : null}
+
+        {isAdmin ? (
+          <Button
+            title="Gerenciar família"
+            variant="primary"
+            icon={APP_ICONS.settings}
+            haptic
             onPress={() =>
               router.push({
                 pathname:
@@ -338,48 +241,106 @@ export default function FamilyScreen() {
                 params: { familyId },
               })
             }
-          >
-            <Text style={styles.manageButtonText}>
-              Gerenciar família
-            </Text>
-          </TouchableOpacity>
-        </>
-      )}
+          />
+        ) : null}
 
-      <View style={styles.leaveSection}>
-        {isLastAdmin && (
-          <Text style={styles.leaveWarning}>
-            Você não pode sair enquanto for o único
-            administrador da família. Promova outro
-            responsável a administrador antes de sair.
-          </Text>
-        )}
+        <View style={styles.section}>
+          <SectionTitle title="Responsáveis" />
 
-        <TouchableOpacity
-          style={[
-            styles.leaveButton,
-            (isLastAdmin || isLeaving) &&
-              styles.leaveButtonDisabled,
-          ]}
-          onPress={handleLeaveFamily}
-          disabled={isLastAdmin || isLeaving}
-        >
-          {isLeaving ? (
-            <ActivityIndicator color="#C62828" />
+          {family.responsibles.length === 0 ? (
+            <EmptyState
+              icon={APP_ICONS.family}
+              title="Nenhum responsável"
+              description="Os responsáveis vinculados aparecerão aqui."
+            />
           ) : (
-            <Text
-              style={[
-                styles.leaveButtonText,
-                isLastAdmin &&
-                  styles.leaveButtonTextDisabled,
-              ]}
-            >
-              Sair da família
-            </Text>
+            <View style={styles.list}>
+              {family.responsibles.map((item) => (
+                <Card key={item.id} variant="elevated" style={styles.memberCard}>
+                  <Avatar
+                    name={item.responsible.name}
+                    uri={item.responsible.photoUrl}
+                    size={48}
+                  />
+                  <View style={styles.memberInfo}>
+                    <AppText variant="bodySemiBold" numberOfLines={1}>
+                      {item.responsible.name}
+                      {item.responsibleId === session.user.id ? ' (você)' : ''}
+                    </AppText>
+                    <Badge
+                      label={
+                        item.role === 'ADMINISTRADOR'
+                          ? 'Administrador'
+                          : 'Responsável'
+                      }
+                      tone={
+                        item.role === 'ADMINISTRADOR' ? 'primary' : 'neutral'
+                      }
+                    />
+                  </View>
+                </Card>
+              ))}
+            </View>
           )}
-        </TouchableOpacity>
-      </View>
-    </ScreenScrollView>
+        </View>
+
+        <View style={styles.section}>
+          <SectionTitle title="Crianças" />
+
+          {family.children.length === 0 ? (
+            <EmptyState
+              icon={APP_ICONS.child}
+              title="Nenhuma criança na família"
+              description="Adicione crianças em Gerenciar família para começar."
+            />
+          ) : (
+            <View style={styles.list}>
+              {family.children.map((item) => (
+                <ChildMemberPointsCard
+                  key={item.id}
+                  name={item.child.name}
+                  username={item.child.username}
+                  photoUrl={item.child.photoUrl}
+                  points={item.points}
+                />
+              ))}
+            </View>
+          )}
+        </View>
+
+        <View style={styles.leaveSection}>
+          {isLastAdmin ? (
+            <Card variant="gold" style={styles.warningCard}>
+              <AppText variant="caption" color="goldDark">
+                Você é o único administrador desta família. Promova outro
+                responsável antes de sair.
+              </AppText>
+            </Card>
+          ) : null}
+
+          <Button
+            title="Sair da família"
+            variant="danger"
+            icon={APP_ICONS.logout}
+            disabled={isLastAdmin || isLeaving}
+            loading={isLeaving}
+            onPress={() => setLeaveDialogVisible(true)}
+          />
+        </View>
+      </ScreenScrollView>
+
+      <ConfirmDialog
+        visible={leaveDialogVisible}
+        title="Sair da família?"
+        message="Você deixará de participar desta família, mas sua conta não será excluída."
+        confirmLabel="Sair"
+        cancelLabel="Cancelar"
+        tone="danger"
+        loading={isLeaving}
+        onCancel={() => setLeaveDialogVisible(false)}
+        onConfirm={() => void confirmLeaveFamily()}
+      />
+    </>
   );
 }
 
@@ -389,145 +350,65 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background,
   },
   container: {
-    flexGrow: 1,
-    padding: 24,
-    paddingBottom: 40,
+    padding: Spacing.lg,
+    gap: Spacing.lg,
   },
-  centerContainer: {
+  standaloneState: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
     backgroundColor: Colors.background,
-    padding: 24,
+    padding: Spacing.lg,
+    justifyContent: 'center',
   },
-  title: {
-    color: Colors.textDark,
-    fontSize: 26,
-    fontWeight: '700',
-    marginBottom: 24,
+  headerBlock: {
+    gap: Spacing.xxs,
   },
-  sectionTitle: {
-    color: Colors.textDark,
-    fontSize: 18,
-    fontWeight: '700',
-    marginTop: 16,
-    marginBottom: 12,
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
   },
-  memberCard: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 10,
+  titleText: {
+    flexShrink: 1,
   },
-  memberName: {
-    color: Colors.textDark,
-    fontSize: 16,
-    fontWeight: '600',
+  inviteCard: {
+    gap: Spacing.md,
   },
-  memberInfo: {
-    color: Colors.textGray,
-    fontSize: 14,
-    marginTop: 4,
+  inviteHeader: {
+    gap: Spacing.xxs,
   },
-  emptyText: {
-    color: Colors.textGray,
-    fontSize: 14,
-  },
-  adminSection: {
-    marginTop: 8,
-  },
-  inviteContainer: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 12,
-    padding: 16,
+  inviteCodeBox: {
+    backgroundColor: Colors.primarySoft,
+    borderRadius: Radius.md,
+    borderCurve: 'continuous',
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.lg,
+    alignItems: 'center',
   },
   inviteCode: {
-    color: Colors.textDark,
-    fontSize: 20,
-    fontWeight: '700',
-    letterSpacing: 2,
+    letterSpacing: 3,
   },
-  copyButton: {
-    borderWidth: 1,
-    borderColor: Colors.primary,
-    borderRadius: 20,
-    paddingVertical: 10,
+  section: {
+    gap: Spacing.sm,
+  },
+  list: {
+    gap: Spacing.sm,
+  },
+  memberCard: {
+    flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 12,
+    gap: Spacing.sm,
   },
-  copyButtonText: {
-    color: Colors.primary,
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  retryButton: {
-    borderWidth: 1,
-    borderColor: Colors.primary,
-    borderRadius: 20,
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    marginTop: 16,
-  },
-  adminNotice: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 12,
-    padding: 16,
-    marginTop: 24,
-  },
-  adminNoticeText: {
-    color: Colors.textDark,
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  manageButton: {
-    backgroundColor: Colors.primary,
-    borderRadius: 28,
-    paddingVertical: 15,
-    alignItems: 'center',
-    marginTop: 16,
-  },
-  manageButtonText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '700',
+  memberInfo: {
+    flex: 1,
+    alignItems: 'flex-start',
+    gap: Spacing.xxs,
   },
   leaveSection: {
-    marginTop: 32,
+    gap: Spacing.sm,
+    marginTop: Spacing.sm,
   },
-  leaveWarning: {
-    color: '#A15C00',
-    fontSize: 14,
-    lineHeight: 20,
-    marginBottom: 12,
-  },
-  leaveButton: {
-    borderWidth: 1,
-    borderColor: '#C62828',
-    borderRadius: 28,
-    paddingVertical: 15,
-    alignItems: 'center',
-  },
-  leaveButtonDisabled: {
-    borderColor: Colors.border,
-    opacity: 0.6,
-  },
-  leaveButtonText: {
-    color: '#C62828',
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  leaveButtonTextDisabled: {
-    color: Colors.textGray,
-  },
-  errorText: {
-    color: Colors.textDark,
-    fontSize: 15,
-    textAlign: 'center',
+  warningCard: {
+    gap: Spacing.xs,
   },
 });

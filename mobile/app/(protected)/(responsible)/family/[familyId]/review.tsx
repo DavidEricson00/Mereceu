@@ -1,10 +1,16 @@
-import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useGlobalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { RewardRedemptionsScreen } from '@/components/reward-redemptions/RewardRedemptionsScreen';
 import { TaskCompletionsScreen } from '@/components/task-completions/TaskCompletionsScreen';
-import { Colors } from '@/constants/colors';
+import { AppText } from '@/components/ui';
+import {
+  Colors,
+  Radius,
+  Spacing,
+  TouchTarget,
+} from '@/constants/theme';
 import { useResponsibleSession } from '@/hooks/use-responsible-session';
 
 type ReviewTab = 'tasks' | 'redemptions';
@@ -13,7 +19,8 @@ export default function ReviewScreen() {
   useResponsibleSession();
 
   const params = useGlobalSearchParams<{ familyId: string }>();
-  const familyId = typeof params.familyId === 'string' ? params.familyId : undefined;
+  const familyId =
+    typeof params.familyId === 'string' ? params.familyId : undefined;
   const [activeTab, setActiveTab] = useState<ReviewTab>('tasks');
 
   return (
@@ -26,25 +33,29 @@ export default function ReviewScreen() {
             style={[styles.tab, activeTab === 'tasks' && styles.tabActive]}
             onPress={() => setActiveTab('tasks')}
           >
-            <Text style={[styles.tabText, activeTab === 'tasks' && styles.tabTextActive]}>
+            <AppText
+              variant="bodySemiBold"
+              color={activeTab === 'tasks' ? 'onPrimary' : 'textDark'}
+            >
               Atividades
-            </Text>
+            </AppText>
           </Pressable>
 
           <Pressable
             accessibilityRole="tab"
             accessibilityState={{ selected: activeTab === 'redemptions' }}
-            style={[styles.tab, activeTab === 'redemptions' && styles.tabActive]}
+            style={[
+              styles.tab,
+              activeTab === 'redemptions' && styles.tabActive,
+            ]}
             onPress={() => setActiveTab('redemptions')}
           >
-            <Text
-              style={[
-                styles.tabText,
-                activeTab === 'redemptions' && styles.tabTextActive,
-              ]}
+            <AppText
+              variant="bodySemiBold"
+              color={activeTab === 'redemptions' ? 'onPrimary' : 'textDark'}
             >
               Resgates
-            </Text>
+            </AppText>
           </Pressable>
         </View>
       </View>
@@ -64,34 +75,28 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background,
   },
   tabsWrapper: {
-    paddingHorizontal: 20,
-    paddingTop: 16,
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.md,
   },
   tabsRow: {
     flexDirection: 'row',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.lg,
+    borderCurve: 'continuous',
     borderWidth: 1,
     borderColor: Colors.border,
-    padding: 4,
-    gap: 4,
+    padding: Spacing.xxs,
+    gap: Spacing.xxs,
   },
   tab: {
     flex: 1,
-    minHeight: 44,
-    borderRadius: 8,
+    minHeight: TouchTarget.min,
+    borderRadius: Radius.md,
+    borderCurve: 'continuous',
     alignItems: 'center',
     justifyContent: 'center',
   },
   tabActive: {
     backgroundColor: Colors.primary,
-  },
-  tabText: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: Colors.textDark,
-  },
-  tabTextActive: {
-    color: '#FFFFFF',
   },
 });
