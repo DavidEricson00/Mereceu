@@ -1,26 +1,26 @@
 import { Ionicons } from '@expo/vector-icons';
+import { StyleSheet, View } from 'react-native';
 
 import {
-  ActivityIndicator,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
-
-import { Colors } from '@/constants/colors';
-
+  AppText,
+  Avatar,
+  Button,
+  Card,
+  PointsBadge,
+} from '@/components/ui';
+import {
+  APP_ICONS,
+  Colors,
+  IconSize,
+  Radius,
+  Spacing,
+} from '@/constants/theme';
 import type {
   TaskCompletionResponse,
 } from '@/schemas/task-completion/task-completion-response.schema';
 
-import {
-  CompletionStatusBadge,
-} from './CompletionStatusBadge';
-
 import { CompletionProof } from './CompletionProof';
-
-import { RemoteImage } from '@/components/RemoteImage';
+import { CompletionStatusBadge } from './CompletionStatusBadge';
 
 interface CompletionCardProps {
   completion: TaskCompletionResponse;
@@ -36,6 +36,16 @@ interface CompletionCardProps {
   onCancel?: () => void;
 }
 
+function formatDate(date: Date): string {
+  return date.toLocaleString('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
 export function CompletionCard({
   completion,
   showChild = false,
@@ -47,275 +57,212 @@ export function CompletionCard({
   onReject,
   onCancel,
 }: CompletionCardProps) {
-  const pending =
-    completion.status === 'EM_ANALISE';
-
-  const approved =
-    completion.status === 'APROVADA';
+  const pending = completion.status === 'EM_ANALISE';
+  const approved = completion.status === 'APROVADA';
+  const rejected = completion.status === 'RECUSADA';
+  const actionsDisabled = disabled || isProcessing;
 
   return (
-    <View style={styles.card}>
-      {showChild && (
+    <Card variant="elevated" style={styles.card}>
+      {showChild ? (
         <View style={styles.childRow}>
-          <View style={styles.avatar}>
-            {completion.child.photoUrl ? (
-              <RemoteImage
-                imageUrl={completion.child.photoUrl}
-                height={48}
-                onRefreshUrl={onRefreshChildPhoto}
-              />
-            ) : (
-              <Ionicons
-                name="person-outline"
-                size={24}
-                color={Colors.primary}
-              />
-            )}
-          </View>
+          <Avatar
+            name={completion.child.name}
+            uri={completion.child.photoUrl}
+            onRefreshUrl={onRefreshChildPhoto}
+            size={48}
+          />
 
           <View style={styles.childInfo}>
-            <Text style={styles.childName}>
+            <AppText variant="bodySemiBold" numberOfLines={1}>
               {completion.child.name}
-            </Text>
-
-            <Text style={styles.secondaryText}>
+            </AppText>
+            <AppText variant="caption" color="textGray" numberOfLines={1}>
               @{completion.child.username}
-            </Text>
+            </AppText>
           </View>
         </View>
-      )}
+      ) : null}
 
-      <CompletionStatusBadge
-        status={completion.status}
-      />
-
-      <Text style={styles.title}>
-        {completion.task.title}
-      </Text>
-
-      <View style={styles.infoRow}>
-        <Ionicons
-          name="star-outline"
-          size={20}
-          color={Colors.primary}
+      <View style={styles.topRow}>
+        <CompletionStatusBadge status={completion.status} />
+        <PointsBadge
+          points={completion.task.points}
+          prefix={approved ? '+' : undefined}
+          size="md"
         />
-
-        <Text style={styles.points}>
-          {completion.task.points}{' '}
-          {approved
-            ? 'pontos ganhos'
-            : 'pontos da tarefa'}
-        </Text>
       </View>
 
-      <View style={styles.infoRow}>
-        <Ionicons
-          name="calendar-outline"
-          size={18}
-          color={Colors.textGray}
-        />
+      <AppText variant="subtitle">{completion.task.title}</AppText>
 
-        <Text style={styles.secondaryText}>
-          Enviada em{' '}
-          {completion.completedAt.toLocaleString('pt-BR')}
-        </Text>
+      <View style={styles.metaGroup}>
+        <View style={styles.infoRow}>
+          <Ionicons
+            name={APP_ICONS.calendar}
+            size={IconSize.sm}
+            color={Colors.textGray}
+          />
+          <AppText variant="caption" color="textGray" style={styles.metaText}>
+            Enviada em {formatDate(completion.completedAt)}
+          </AppText>
+        </View>
+
+        {completion.reviewedAt ? (
+          <View style={styles.infoRow}>
+            <Ionicons
+              name={APP_ICONS.clock}
+              size={IconSize.sm}
+              color={Colors.textGray}
+            />
+            <AppText variant="caption" color="textGray" style={styles.metaText}>
+              Revisada em {formatDate(completion.reviewedAt)}
+            </AppText>
+          </View>
+        ) : null}
       </View>
-
-      {completion.reviewedAt && (
-        <Text style={styles.secondaryText}>
-          Revisada em{' '}
-          {completion.reviewedAt.toLocaleString('pt-BR')}
-        </Text>
-      )}
 
       <CompletionProof
         proofUrl={completion.proofUrl}
         onRefreshUrl={onRefreshProof}
       />
 
-      {completion.status === 'RECUSADA' && (
-        <Text style={styles.rejectedText}>
-          Nenhum ponto foi creditado.
-        </Text>
-      )}
-
-      {pending && isProcessing && (
-        <View style={styles.processing}>
-          <ActivityIndicator color={Colors.primary} />
-
-          <Text style={styles.secondaryText}>
-            Processando...
-          </Text>
+      {approved ? (
+        <View style={styles.approvedBox}>
+          <Ionicons
+            name={APP_ICONS.success}
+            size={IconSize.sm}
+            color={Colors.success}
+          />
+          <AppText variant="caption" color="success" style={styles.feedbackText}>
+            Parabéns! {completion.task.points}{' '}
+            {completion.task.points === 1 ? 'ponto creditado.' : 'pontos creditados.'}
+          </AppText>
         </View>
-      )}
+      ) : null}
 
-      {pending && onApprove && onReject && (
+      {rejected ? (
+        <View style={styles.rejectedBox}>
+          <View style={styles.infoRow}>
+            <Ionicons
+              name={APP_ICONS.error}
+              size={IconSize.sm}
+              color={Colors.danger}
+            />
+            <AppText variant="caption" color="danger" style={styles.feedbackText}>
+              Nenhum ponto foi creditado.
+            </AppText>
+          </View>
+
+          {completion.rejectionReason ? (
+            <AppText variant="caption" color="danger" style={styles.reasonText}>
+              Motivo: {completion.rejectionReason}
+            </AppText>
+          ) : null}
+        </View>
+      ) : null}
+
+      {pending && onApprove && onReject ? (
         <View style={styles.actions}>
-          <Pressable
-            accessibilityRole="button"
-            disabled={disabled || isProcessing}
+          <Button
+            title="Recusar"
+            variant="danger"
+            icon={APP_ICONS.error}
+            disabled={actionsDisabled}
+            loading={isProcessing}
             onPress={onReject}
-            style={[
-              styles.button,
-              styles.rejectButton,
-              (disabled || isProcessing) &&
-                styles.disabled,
-            ]}
-          >
-            <Text style={styles.rejectText}>
-              Recusar
-            </Text>
-          </Pressable>
-
-          <Pressable
-            accessibilityRole="button"
-            disabled={disabled || isProcessing}
+            style={styles.actionButton}
+          />
+          <Button
+            title="Aprovar"
+            variant="primary"
+            icon={APP_ICONS.success}
+            disabled={actionsDisabled}
+            loading={isProcessing}
+            haptic
             onPress={onApprove}
-            style={[
-              styles.button,
-              styles.approveButton,
-              (disabled || isProcessing) &&
-                styles.disabled,
-            ]}
-          >
-            <Text style={styles.approveText}>
-              Aprovar
-            </Text>
-          </Pressable>
+            style={styles.actionButton}
+          />
         </View>
-      )}
+      ) : null}
 
-      {pending && onCancel && (
-        <Pressable
-          accessibilityRole="button"
-          disabled={disabled || isProcessing}
+      {pending && onCancel ? (
+        <Button
+          title="Cancelar envio"
+          variant="danger"
+          icon={APP_ICONS.error}
+          disabled={actionsDisabled}
+          loading={isProcessing}
           onPress={onCancel}
-          style={[
-            styles.button,
-            styles.rejectButton,
-            (disabled || isProcessing) &&
-              styles.disabled,
-          ]}
-        >
-          <Text style={styles.rejectText}>
-            Cancelar envio
-          </Text>
-        </Pressable>
-      )}
-    </View>
+        />
+      ) : null}
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 16,
-    padding: 16,
-    gap: 12,
+    gap: Spacing.sm,
   },
-
   childRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: Spacing.sm,
+    paddingBottom: Spacing.xs,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.borderSubtle,
   },
-
-  avatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    overflow: 'hidden',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Colors.background,
-  },
-
   childInfo: {
     flex: 1,
-    gap: 3,
+    gap: 2,
   },
-
-  childName: {
-    color: Colors.textDark,
-    fontSize: 16,
-    fontWeight: '700',
+  topRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: Spacing.xs,
   },
-
-  title: {
-    color: Colors.textDark,
-    fontSize: 19,
-    fontWeight: '700',
+  metaGroup: {
+    gap: Spacing.xxs,
   },
-
   infoRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: Spacing.xs,
   },
-
-  points: {
-    color: Colors.primary,
-    fontSize: 15,
-    fontWeight: '700',
+  metaText: {
+    flex: 1,
   },
-
-  secondaryText: {
-    color: Colors.textGray,
-    fontSize: 13,
-  },
-
-  rejectedText: {
-    color: '#B42318',
-    fontSize: 14,
-  },
-
-  processing: {
+  approvedBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
+    gap: Spacing.xs,
+    backgroundColor: Colors.successSoft,
+    borderRadius: Radius.md,
+    borderCurve: 'continuous',
+    padding: Spacing.sm,
   },
-
+  rejectedBox: {
+    gap: Spacing.xxs,
+    backgroundColor: Colors.dangerSoft,
+    borderRadius: Radius.md,
+    borderCurve: 'continuous',
+    padding: Spacing.sm,
+  },
+  feedbackText: {
+    flex: 1,
+  },
+  reasonText: {
+    paddingLeft: IconSize.sm + Spacing.xs,
+  },
   actions: {
     flexDirection: 'row',
-    gap: 10,
+    gap: Spacing.sm,
+    paddingTop: Spacing.xs,
+    borderTopWidth: 1,
+    borderTopColor: Colors.borderSubtle,
   },
-
-  button: {
-    flexGrow: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 46,
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-  },
-
-  approveButton: {
-    backgroundColor: Colors.primary,
-  },
-
-  approveText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '700',
-  },
-
-  rejectButton: {
-    borderWidth: 1,
-    borderColor: '#B42318',
-    backgroundColor: '#FFFFFF',
-  },
-
-  rejectText: {
-    color: '#B42318',
-    fontSize: 14,
-    fontWeight: '700',
-  },
-
-  disabled: {
-    opacity: 0.5,
+  actionButton: {
+    flex: 1,
   },
 });
