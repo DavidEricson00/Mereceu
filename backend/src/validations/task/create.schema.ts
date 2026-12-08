@@ -2,6 +2,8 @@ import { z } from 'zod';
 
 import { taskCategorySchema } from '@/validations/shared/enums.schema.js';
 
+export const TASK_POINTS_MAX = 100_000;
+
 const emptyToNull = (value: unknown) =>
   typeof value === 'string' && value.trim() === '' ? null : value;
 
@@ -26,8 +28,14 @@ export const booleanFromForm = z.preprocess((value) => {
 }, z.boolean());
 
 export const nullableDateFromForm = z.preprocess(
-  (value) => (value === '' || value === null ? null : value),
-  z.coerce.date().nullable(),
+  (value) => (value === null ? null : emptyToNull(value)),
+  z.coerce
+    .date()
+    .nullable()
+    .refine(
+      (date) => date === null || date.getTime() >= Date.now(),
+      'A data limite não pode ser anterior à data atual.',
+    ),
 );
 
 export const createTaskSchema = z.object({
@@ -41,7 +49,8 @@ export const createTaskSchema = z.object({
   points: z.coerce
     .number()
     .int('Pontos deve ser um número inteiro.')
-    .min(1, 'Pontos deve ser no mínimo 1.'),
+    .min(1, 'Pontos deve ser no mínimo 1.')
+    .max(TASK_POINTS_MAX, `Pontos deve ser no máximo ${TASK_POINTS_MAX}.`),
   dueDate: nullableDateFromForm.optional(),
   requiredProof: booleanFromForm.optional(),
 });

@@ -5,6 +5,7 @@ import {
   booleanFromForm,
   nullableDateFromForm,
   nullableDescriptionFromForm,
+  TASK_POINTS_MAX,
 } from '@/validations/task/create.schema.js';
 
 export const updateTaskSchema = z.object({
@@ -20,6 +21,7 @@ export const updateTaskSchema = z.object({
     .number()
     .int('Pontos deve ser um número inteiro.')
     .min(1, 'Pontos deve ser no mínimo 1.')
+    .max(TASK_POINTS_MAX, `Pontos deve ser no máximo ${TASK_POINTS_MAX}.`)
     .optional(),
   dueDate: nullableDateFromForm.optional(),
   requiredProof: booleanFromForm.optional(),
