@@ -6,6 +6,7 @@ import {
 } from '@controllers/rewardRedemption.controller.js';
 import { protect } from '@middlewares/protect.middleware.js';
 import { validate } from '@middlewares/validate.middleware.js';
+import { listRedemptionsQuerySchema } from '@validations/reward-redemption/list-query.schema.js';
 import {
   redemptionFamilyParamsSchema,
   redemptionParamsSchema,
@@ -13,7 +14,7 @@ import {
 } from '@validations/reward-redemption/params.schema.js';
 import { Router } from 'express';
 
-// Montado em index.route.ts em '/family/:familyId': os paths abaixo já incluem
+// Montado em family.route.ts em '/:familyId': os paths abaixo já incluem
 // 'rewards/...' e 'reward-redemptions/...'.
 const router = Router({ mergeParams: true });
 
@@ -24,12 +25,11 @@ router.post(
   request,
 );
 
-// Sem validate na query: o controller valida os filtros (req.query é somente
-// leitura no Express 5, e o validate não consegue reatribuí-lo).
 router.get(
   '/reward-redemptions',
   ...protect('RESPONSIBLE', 'CHILD'),
   validate(redemptionFamilyParamsSchema, 'params'),
+  validate(listRedemptionsQuerySchema, 'query'),
   list,
 );
 
