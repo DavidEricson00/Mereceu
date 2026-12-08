@@ -871,6 +871,22 @@ describe('Task', () => {
       expect(response.body.data.description).toBeNull();
     });
 
+    it('deve limpar a descrição com string vazia no multipart (emptyToNull)', async () => {
+      const { admin, familyId } = await setupFamily();
+      const created = await createTask(admin.token, familyId, {
+        description: 'Será limpa via multipart',
+      });
+
+      const response = await patchTaskMultipart(
+        admin.token,
+        familyId,
+        created.body.data.id,
+      ).field('description', '');
+
+      expect(response.status).toBe(200);
+      expect(response.body.data.description).toBeNull();
+    });
+
     it('deve permitir limpar a data de entrega com null', async () => {
       const { admin, familyId } = await setupFamily();
       const created = await createTask(admin.token, familyId, {
