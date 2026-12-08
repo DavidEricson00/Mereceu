@@ -1,5 +1,5 @@
-import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -29,11 +29,7 @@ export default function ChildHomeScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [isJoinModalVisible, setIsJoinModalVisible] = useState(false);
 
-  useEffect(() => {
-    loadFamilies();
-  }, []);
-
-  async function loadFamilies() {
+  const loadFamilies = useCallback(async () => {
     try {
       setIsLoading(true);
 
@@ -49,14 +45,20 @@ export default function ChildHomeScreen() {
     } finally {
       setIsLoading(false);
     }
-  }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      void loadFamilies();
+    }, [loadFamilies]),
+  );
 
   return (
     <ScreenScrollView
       style={styles.screen}
       contentContainerStyle={styles.container}
     >
-      <Text style={styles.greeting}>E aí, {session.user.name}! 🎉</Text>
+      <Text style={styles.greeting}>E aí, {session.user.name}!</Text>
       <Text style={styles.subtitle}>Suas famílias</Text>
 
       <View style={styles.familyList}>
