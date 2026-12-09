@@ -1,0 +1,236 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Family {
+  id           String              @id @default(uuid()) @db.Uuid
+  name         String
+  inviteCode   String              @unique
+  createdAt    DateTime            @default(now())
+  children     FamilyChild[]
+  responsibles FamilyResponsible[]
+  rewards         Reward[]
+  redemptions     RewardRedemption[]
+  tasks           Task[]
+  taskCompletions TaskCompletion[]
+
+  @@map("family")
+}
+
+model File {
+  id           String   @id @default(uuid()) @db.Uuid
+  storageKey   String   @unique
+  originalName String?
+  mimeType     String
+  size         Int
+  createdAt    DateTime @default(now())
+
+  responsiblePhoto Responsible?
+  childPhoto       Child?
+  taskImage        Task?
+  rewardImage      Reward?
+  taskProof        TaskCompletion?
+
+  @@map("file")
+}
+
+model Responsible {
+  id                       String              @id @default(uuid()) @db.Uuid
+  name                     String
+  email                    String              @unique
+  password                 String
+  photoFileId              String?             @unique @db.Uuid
+  createdAt                DateTime            @default(now())
+  families                 FamilyResponsible[]
+  approvedRewards          RewardRedemption[]  @relation("RewardApprovedBy")
+  reviewedTaskCompletions  TaskCompletion[]    @relation("TaskReviewedBy")
+  photo                    File?               @relation(fields: [photoFileId], references: [id], onDelete: SetNull)
+
+  @@map("responsible")
+}
+
+model Child {
+  id             String             @id @default(uuid()) @db.Uuid
+  name           String
+  username       String             @unique
+  loginCode      String             @unique
+  photoFileId    String?            @unique @db.Uuid
+  createdAt      DateTime           @default(now())
+  recoveryEmail  String
+  families       FamilyChild[]
+  redemptions    RewardRedemption[]
+  completedTasks TaskCompletion[]
+  photo          File?              @relation(fields: [photoFileId], references: [id], onDelete: SetNull)
+
+  @@map("child")
+}
+
+model FamilyResponsible {
+  id            String      @id @default(uuid()) @db.Uuid
+  familyId      String      @db.Uuid
+  responsibleId String      @db.Uuid
+  role          FamilyRole  @default(RESPONSAVEL)
+  createdAt     DateTime    @default(now())
+  family        Family      @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  responsible   Responsible @relation(fields: [responsibleId], references: [id], onDelete: Cascade)
+
+  @@unique([familyId, responsibleId])
+  @@map("family_responsible")
+}
+
+model FamilyChild {
+  id        String    @id @default(uuid()) @db.Uuid
+  familyId  String    @db.Uuid
+  childId   String    @db.Uuid
+  createdAt DateTime  @default(now())
+  leftAt    DateTime?
+  points    Int       @default(0)
+  child     Child     @relation(fields: [childId], references: [id], onDelete: Cascade)
+  family    Family    @relation(fields: [familyId], references: [id], onDelete: Cascade)
+
+  @@unique([familyId, childId])
+  @@map("family_child")
+}
+
+model Task {
+  id            String        @id @default(uuid()) @db.Uuid
+  familyId      String        @db.Uuid
+  imageFileId   String?       @unique @db.Uuid
+  title         String
+  description   String?
+  category      TaskCategory
+  points        Int
+  dueDate       DateTime?
+  requiredProof Boolean       @default(false)
+  status        TaskStatus    @default(ABERTA)
+  createdAt     DateTime      @default(now())
+
+  family      Family           @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  image       File?             @relation(fields: [imageFileId], references: [id], onDelete: SetNull)
+  completions TaskCompletion[]
+
+  @@map("task")
+}
+
+model TaskCompletion {
+  id              String               @id @default(uuid()) @db.Uuid
+  familyId        String               @db.Uuid
+  taskId          String?              @db.Uuid
+  childId         String               @db.Uuid
+  taskTitle       String
+  taskPoints      Int
+  taskCategory    TaskCategory
+  proofFileId     String?              @unique @db.Uuid
+  status          TaskCompletionStatus @default(EM_ANALISE)
+  reviewedById    String?              @db.Uuid
+  completedAt     DateTime             @default(now())
+  reviewedAt      DateTime?
+  rejectionReason String?
+
+  family     Family       @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  reviewedBy Responsible? @relation("TaskReviewedBy", fields: [reviewedById], references: [id], onDelete: SetNull)
+  child      Child        @relation(fields: [childId], references: [id], onDelete: Cascade)
+  task       Task?        @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  proof      File?        @relation(fields: [proofFileId], references: [id], onDelete: SetNull)
+
+  @@index([familyId, childId])
+  @@index([taskId])
+  @@index([childId])
+  @@index([status])
+  @@map("task_completion")
+}
+
+model Reward {
+  id               String             @id @default(uuid()) @db.Uuid
+  familyId         String             @db.Uuid
+  imageFileId      String?            @unique @db.Uuid
+  name             String
+  description      String?
+  type             RewardType
+  costPoints       Int
+  redemptionLimit  Int?
+  redeemedQuantity Int                @default(0)
+  active           Boolean            @default(true)
+  createdAt        DateTime           @default(now())
+
+  family      Family              @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  image       File?                @relation(fields: [imageFileId], references: [id], onDelete: SetNull)
+  redemptions RewardRedemption[]
+
+  @@map("reward")
+}
+
+model RewardRedemption {
+  id           String                 @id @default(uuid()) @db.Uuid
+  familyId     String                 @db.Uuid
+  rewardId     String?                @db.Uuid
+  childId      String                 @db.Uuid
+  rewardName   String
+  costPoints   Int
+  status       RewardRedemptionStatus @default(PENDENTE)
+  approvedById String?                @db.Uuid
+  createdAt    DateTime               @default(now())
+  approvedAt   DateTime?
+
+  family     Family       @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  reward     Reward?      @relation(fields: [rewardId], references: [id], onDelete: SetNull)
+  child      Child        @relation(fields: [childId], references: [id], onDelete: Cascade)
+  approvedBy Responsible? @relation("RewardApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+
+  @@index([familyId, childId])
+  @@index([status])
+  @@map("reward_redemption")
+}
+
+enum TaskCategory {
+  LEITURA
+  LIMPEZA
+  ORGANIZACAO
+  ESTUDO
+  ATIVIDADE_FISICA
+  BANHO
+  HIGIENE
+  ALIMENTACAO
+  COMPORTAMENTO
+  RESPONSABILIDADE
+  AJUDA_DOMESTICA
+  PET
+  OUTRO
+}
+
+enum TaskStatus {
+  ABERTA
+  EM_ANALISE
+  FECHADA
+}
+
+enum TaskCompletionStatus {
+  EM_ANALISE
+  APROVADA
+  RECUSADA
+}
+
+enum RewardRedemptionStatus {
+  PENDENTE
+  APROVADO
+  RECUSADO
+}
+
+enum RewardType {
+  ITEM
+  PRIVILEGIO
+  DINHEIRO
+  PASSEIO
+  TEMPO_TELA
+  OUTRO
+}
+
+enum FamilyRole {
+  ADMINISTRADOR
+  RESPONSAVEL
+}

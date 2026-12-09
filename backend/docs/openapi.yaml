@@ -1,0 +1,3908 @@
+openapi: 3.0.3
+
+info:
+  title: Mereceu API
+  version: 1.0.0
+  description: |
+    API do aplicativo Mereceu.
+
+    **Fotos de perfil**
+
+    - A foto é enviada via `multipart/form-data` no campo `photo`.
+    - Formatos aceitos: JPEG, PNG e WebP. Tamanho máximo: 5 MB.
+    - As respostas devolvem `photoUrl`, uma URL assinada e **temporária** (expira em 1 hora).
+      O app não deve guardá-la por tempo indefinido: busque o recurso novamente (ex.: `GET /auth/me`)
+      quando a imagem deixar de carregar.
+    - `photoUrl` é `null` quando o usuário não possui foto.
+
+    **Imagens de tarefas e recompensas**
+
+    - A imagem é enviada via `multipart/form-data` no campo `image`.
+    - Formatos aceitos: JPEG, PNG e WebP. Tamanho máximo: 5 MB.
+    - As respostas devolvem `imageUrl`, uma URL assinada e **temporária** (expira em 1 hora),
+      ou `null` quando não há imagem.
+
+
+
+servers:
+  - url: http://localhost:3000
+
+tags:
+  - name: Auth
+    description: Autenticação e informações do usuário autenticado.
+  - name: Child Auth
+    description: Cadastro e autenticação de crianças.
+  - name: Child
+    description: Operações da própria conta da criança.
+  - name: Responsible Auth
+    description: Cadastro e autenticação de responsáveis.
+  - name: Responsible
+    description: Operações da própria conta do responsável.
+  - name: Family
+    description: Gerenciamento e participação em famílias.
+  - name: Task
+    description: Gerenciamento de tarefas da família.
+  - name: Task Completion
+    description: Envio, listagem, cancelamento e revisão (aprovação/recusa) de atividades realizadas por crianças.
+  - name: Reward
+    description: Gerenciamento de recompensas da família.
+  - name: Reward Redemption
+    description: Solicitação, listagem, aprovação e recusa de resgates de recompensas.
+  - name: Health
+    description: Verificação de disponibilidade da API e banco de dados.
+
+paths:
+
+  # ============================================================
+  # AUTH
+  # ============================================================
+
+  /auth/me:
+    get:
+      tags:
+        - Auth
+      summary: Obter usuário autenticado
+      description: Retorna os dados do usuário associado ao token JWT atual.
+      operationId: getCurrentUser
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Usuário autenticado encontrado com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeResponseWrapper'
+              example:
+                success: true
+                code: FETCHED
+                message: Usuário autenticado encontrado com sucesso.
+                data:
+                  role: RESPONSIBLE
+                  user:
+                    id: 550e8400-e29b-41d4-a716-446655440000
+                    name: João Silva
+                    email: joao@example.com
+                    photoUrl: null
+                    createdAt: '2026-09-28T12:00:00.000Z'
+        '401':
+          description: Token JWT ausente, inválido ou expirado.
+        '404':
+          description: Usuário não encontrado.
+
+  # ============================================================
+  # CHILD AUTH
+  # ============================================================
+
+  /auth/child/register:
+    post:
+      tags:
+        - Child Auth
+      summary: Cadastrar criança
+      description: |
+        Cadastra uma criança. Requer autenticação de um responsável.
+
+        A foto é opcional. Para enviá-la, use `multipart/form-data` com o campo `photo`
+        (JPEG, PNG ou WebP, até 5 MB). Sem foto, também é possível enviar `application/json`.
+      operationId: registerChild
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RegisterChildMultipartRequest'
+            encoding:
+              photo:
+                contentType: image/jpeg, image/png, image/webp
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterChildRequest'
+            example:
+              name: Maria Silva
+              username: maria_silva
+              recoveryEmail: maria@example.com
+      responses:
+        '201':
+          description: Criança cadastrada com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChildCreatedResponseWrapper'
+        '400':
+          description: Dados de entrada inválidos, formato de imagem não permitido ou arquivo acima do limite de 5 MB.
+        '401':
+          description: Token JWT ausente, inválido ou expirado.
+        '403':
+          description: O usuário autenticado não possui a função RESPONSIBLE.
+        '409':
+          description: Username já está em uso.
+
+  /auth/child/login:
+    post:
+      tags:
+        - Child Auth
+      summary: Login da criança
+      description: Autentica uma criança utilizando username e código de acesso.
+      operationId: loginChild
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginChildRequest'
+            example:
+              username: maria_silva
+              loginCode: ABC123
+      responses:
+        '200':
+          description: Login realizado com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChildLoginResponseWrapper'
+        '400':
+          description: Dados de entrada inválidos.
+        '401':
+          description: Username ou código de acesso inválidos.
+
+  # ============================================================
+  # CHILD
+  # ============================================================
+
+  /child/me:
+    patch:
+      tags:
+        - Child
+      summary: Atualizar própria conta
+      description: |
+        Atualiza os dados da criança autenticada. É necessário informar pelo menos um campo **ou** uma foto.
+
+        Para trocar a foto, use `multipart/form-data` com o campo `photo`
+        (JPEG, PNG ou WebP, até 5 MB). É possível enviar somente a foto. A foto anterior é removida
+        automaticamente depois que a nova é salva.
+      operationId: updateChildMe
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UpdateChildMultipartRequest'
+            encoding:
+              photo:
+                contentType: image/jpeg, image/png, image/webp
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateChildRequest'
+            examples:
+              name:
+                summary: Atualizar nome
+                value:
+                  name: Maria Oliveira
+              username:
+                summary: Atualizar username
+                value:
+                  username: maria_oliveira
+              recoveryEmail:
+                summary: Atualizar email de recuperação
+                value:
+                  recoveryEmail: maria.oliveira@example.com
+              multiple:
+                summary: Atualizar vários campos
+                value:
+                  name: Maria Oliveira
+                  username: maria_oliveira
+                  recoveryEmail: maria.oliveira@example.com
+      responses:
+        '200':
+          description: Criança atualizada com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChildPublicResponseWrapper'
+        '400':
+          description: Dados de entrada inválidos, formato de imagem não permitido, arquivo acima do limite de 5 MB ou nenhum campo/foto informado.
+        '401':
+          description: Token JWT ausente, inválido ou expirado.
+        '403':
+          description: O usuário autenticado não possui a função CHILD.
+        '404':
+          description: Criança não encontrada.
+        '409':
+          description: Username já está em uso.
+
+    delete:
+      tags:
+        - Child
+      summary: Excluir própria conta
+      description: Exclui a conta da criança autenticada, incluindo a foto de perfil.
+      operationId: deleteChildMe
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Criança deletada com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeletedResponse'
+        '401':
+          description: Token JWT ausente, inválido ou expirado.
+        '403':
+          description: O usuário autenticado não possui a função CHILD.
+        '404':
+          description: Criança não encontrada.
+
+  /child/me/login-code/regenerate:
+    post:
+      tags:
+        - Child
+      summary: Regenerar código de acesso
+      description: Gera um novo código de acesso para a criança autenticada.
+      operationId: regenerateChildLoginCode
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Código de acesso regenerado com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginCodeResponseWrapper'
+              example:
+                success: true
+                code: UPDATED
+                message: Código de acesso regenerado com sucesso.
+                data:
+                  loginCode: ABC123
+        '401':
+          description: Token JWT ausente, inválido ou expirado.
+        '403':
+          description: O usuário autenticado não possui a função CHILD.
+        '404':
+          description: Criança não encontrada.
+        '500':
+          description: Não foi possível gerar um código de acesso único.
+
+  # ============================================================
+  # RESPONSIBLE AUTH
+  # ============================================================
+
+  /auth/responsible/register:
+    post:
+      tags:
+        - Responsible Auth
+      summary: Cadastrar responsável
+      description: |
+        Cria uma nova conta de responsável.
+
+        A foto é opcional. Para enviá-la, use `multipart/form-data` com o campo `photo`
+        (JPEG, PNG ou WebP, até 5 MB). Sem foto, também é possível enviar `application/json`.
+      operationId: registerResponsible
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RegisterResponsibleMultipartRequest'
+            encoding:
+              photo:
+                contentType: image/jpeg, image/png, image/webp
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterResponsibleRequest'
+            example:
+              name: João Silva
+              email: joao@example.com
+              password: senha123
+      responses:
+        '201':
+          description: Responsável cadastrado com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResponsiblePublicResponseWrapper'
+        '400':
+          description: Dados de entrada inválidos, formato de imagem não permitido ou arquivo acima do limite de 5 MB.
+        '409':
+          description: Email já cadastrado.
+
+  /auth/responsible/login:
+    post:
+      tags:
+        - Responsible Auth
+      summary: Login do responsável
+      description: Autentica um responsável utilizando email e senha.
+      operationId: loginResponsible
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginResponsibleRequest'
+            example:
+              email: joao@example.com
+              password: senha123
+      responses:
+        '200':
+          description: Login realizado com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResponsibleLoginResponseWrapper'
+        '400':
+          description: Dados de entrada inválidos.
+        '401':
+          description: Email ou senha inválidos.
+
+  # ============================================================
+  # RESPONSIBLE
+  # ============================================================
+
+  /responsible/me:
+    patch:
+      tags:
+        - Responsible
+      summary: Atualizar própria conta
+      description: |
+        Atualiza os dados do responsável autenticado. É necessário informar pelo menos um campo **ou** uma foto.
+
+        Para trocar a foto, use `multipart/form-data` com o campo `photo`
+        (JPEG, PNG ou WebP, até 5 MB). É possível enviar somente a foto. A foto anterior é removida
+        automaticamente depois que a nova é salva.
+      operationId: updateResponsibleMe
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UpdateResponsibleMultipartRequest'
+            encoding:
+              photo:
+                contentType: image/jpeg, image/png, image/webp
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateResponsibleRequest'
+            examples:
+              name:
+                summary: Atualizar nome
+                value:
+                  name: João Oliveira
+              email:
+                summary: Atualizar email
+                value:
+                  email: joao.oliveira@example.com
+              multiple:
+                summary: Atualizar vários campos
+                value:
+                  name: João Oliveira
+                  email: joao.oliveira@example.com
+      responses:
+        '200':
+          description: Responsável atualizado com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResponsiblePublicResponseWrapper'
+        '400':
+          description: Dados de entrada inválidos, formato de imagem não permitido, arquivo acima do limite de 5 MB ou nenhum campo/foto informado.
+        '401':
+          description: Token JWT ausente, inválido ou expirado.
+        '403':
+          description: O usuário autenticado não possui a função RESPONSIBLE.
+        '404':
+          description: Responsável não encontrado.
+        '409':
+          description: Email já cadastrado.
+
+    delete:
+      tags:
+        - Responsible
+      summary: Excluir própria conta
+      description: Exclui a conta do responsável autenticado, incluindo a foto de perfil. O responsável não pode possuir famílias nas quais ainda seja administrador.
+      operationId: deleteResponsibleMe
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Responsável deletado com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeletedResponse'
+        '401':
+          description: Token JWT ausente, inválido ou expirado.
+        '403':
+          description: O usuário autenticado não possui a função RESPONSIBLE.
+        '404':
+          description: Responsável não encontrado.
+        '409':
+          description: O responsável ainda é administrador de uma ou mais famílias.
+
+  /responsible/me/password:
+    patch:
+      tags:
+        - Responsible
+      summary: Alterar senha
+      description: Atualiza a senha do responsável autenticado.
+      operationId: updateResponsiblePassword
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateResponsiblePasswordRequest'
+            example:
+              currentPassword: senhaAtual123
+              newPassword: novaSenha123
+      responses:
+        '200':
+          description: Senha atualizada com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UpdatedResponse'
+        '400':
+          description: Dados de entrada inválidos.
+        '401':
+          description: Token JWT ausente, inválido ou senha atual incorreta.
+        '403':
+          description: O usuário autenticado não possui a função RESPONSIBLE.
+        '404':
+          description: Responsável não encontrado.
+
+  # ============================================================
+  # FAMILY
+  # ============================================================
+
+  /family/join:
+    post:
+      tags:
+        - Family
+      summary: Entrar em uma família
+      description: Permite que um responsável ou criança entre em uma família utilizando o código de convite.
+      operationId: joinFamily
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JoinFamilyRequest'
+            example:
+              inviteCode: ABC123
+      responses:
+        '200':
+          description: Entrada na família realizada com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FamilySummaryResponseWrapper'
+        '400':
+          description: Código de convite inválido.
+        '401':
+          description: Token JWT ausente, inválido ou expirado.
+        '403':
+          description: Tipo de usuário não permitido.
+        '404':
+          description: Não foi possível encontrar a família. Confira o código e tente de novo.
+        '409':
+          description: Usuário já faz parte da família.
+
+  /family:
+    post:
+      tags:
+        - Family
+      summary: Criar família
+      description: Cria uma nova família. O responsável autenticado se torna administrador da família.
+      operationId: createFamily
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateFamilyRequest'
+            example:
+              name: Família Silva
+      responses:
+        '201':
+          description: Família criada com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FamilyCreatedResponseWrapper'
+        '400':
+          description: Dados de entrada inválidos.
+        '401':
+          description: Token JWT ausente, inválido ou expirado.
+        '403':
+          description: O usuário autenticado não possui a função RESPONSIBLE.
+
+    get:
+      tags:
+        - Family
+      summary: Listar famílias do usuário
+      description: Retorna as famílias das quais o usuário autenticado participa.
+      operationId: getUserFamilies
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Famílias encontradas com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FamilyListResponseWrapper'
+        '401':
+          description: Token JWT ausente, inválido ou expirado.
+        '403':
+          description: Tipo de usuário não permitido.
+
+  /family/{familyId}:
+    get:
+      tags:
+        - Family
+      summary: Obter família
+      description: Retorna os detalhes de uma família da qual o usuário autenticado participa. Administradores recebem também o código de convite. As fotos dos membros são devolvidas como URLs assinadas e temporárias.
+      operationId: getFamilyById
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/FamilyId'
+      responses:
+        '200':
+          description: Família encontrada com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FamilyDetailsResponseWrapper'
+        '400':
+          description: ID da família inválido.
+        '401':
+          description: Token JWT ausente, inválido ou expirado.
+        '403':
+          description: O usuário não faz parte dessa família.
+        '404':
+          description: Não foi possível encontrar a família. Confira o código e tente de novo.
+
+    patch:
+      tags:
+        - Family
+      summary: Atualizar família
+      description: Atualiza o nome de uma família. Apenas administradores podem realizar esta operação.
+      operationId: updateFamily
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/FamilyId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateFamilyRequest'
+            example:
+              name: Família Oliveira
+      responses:
+        '200':
+          description: Família atualizada com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FamilySummaryAdminResponseWrapper'
+        '400':
+          description: ID ou dados da família inválidos.
+        '401':
+          description: Token JWT ausente, inválido ou expirado.
+        '403':
+          description: Apenas administradores podem realizar essa operação.
+        '404':
+          description: Não foi possível encontrar a família. Confira o código e tente de novo.
+
+    delete:
+      tags:
+        - Family
+      summary: Excluir família
+      description: Exclui uma família. Apenas administradores podem realizar esta operação.
+      operationId: deleteFamily
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/FamilyId'
+      responses:
+        '200':
+          description: Família excluída com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeletedResponse'
+        '400':
+          description: ID da família inválido.
+        '401':
+          description: Token JWT ausente, inválido ou expirado.
+        '403':
+          description: Apenas administradores podem realizar essa operação.
+        '404':
+          description: Não foi possível encontrar a família. Confira o código e tente de novo.
+
+  /family/{familyId}/invite-code/regenerate:
+    post:
+      tags:
+        - Family
+      summary: Regenerar código de convite
+      description: Gera um novo código de convite para a família. Apenas administradores podem realizar esta operação.
+      operationId: regenerateFamilyInviteCode
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/FamilyId'
+      responses:
+        '200':
+          description: Código de convite regenerado com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FamilySummaryAdminResponseWrapper'
+        '400':
+          description: ID da família inválido.
+        '401':
+          description: Token JWT ausente, inválido ou expirado.
+        '403':
+          description: Apenas administradores podem realizar essa operação.
+        '404':
+          description: Não foi possível encontrar a família. Confira o código e tente de novo.
+        '500':
+          description: Não foi possível gerar um código de convite único.
+
+  /family/{familyId}/membership:
+    delete:
+      tags:
+        - Family
+      summary: Sair da família
+      description: Remove o usuário autenticado da família.
+      operationId: leaveFamily
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/FamilyId'
+      responses:
+        '200':
+          description: Usuário saiu da família com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeletedResponse'
+        '400':
+          description: ID da família inválido.
+        '401':
+          description: Token JWT ausente, inválido ou expirado.
+        '403':
+          description: Usuário não pertence à família ou não possui uma função permitida.
+        '404':
+          description: Não foi possível encontrar a família. Confira o código e tente de novo.
+        '409':
+          description: A família precisa ter pelo menos um administrador.
+
+  /family/{familyId}/responsibles/{responsibleId}/role:
+    patch:
+      tags:
+        - Family
+      summary: Atualizar função de responsável
+      description: Altera a função de um responsável dentro da família. Apenas administradores podem realizar esta operação.
+      operationId: updateResponsibleRole
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/FamilyId'
+        - $ref: '#/components/parameters/ResponsibleId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateResponsibleRoleRequest'
+            examples:
+              administrator:
+                summary: Tornar administrador
+                value:
+                  newRole: ADMINISTRADOR
+              responsible:
+                summary: Tornar responsável
+                value:
+                  newRole: RESPONSAVEL
+      responses:
+        '200':
+          description: Função do responsável atualizada com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FamilyResponsibleRoleResponseWrapper'
+        '400':
+          description: Parâmetros ou função inválidos.
+        '401':
+          description: Token JWT ausente, inválido ou expirado.
+        '403':
+          description: Apenas administradores podem realizar essa operação.
+        '404':
+          description: Família ou responsável não encontrado.
+        '409':
+          description: O responsável já possui essa função ou a família ficaria sem administrador.
+
+  /family/{familyId}/responsibles/{responsibleId}:
+    delete:
+      tags:
+        - Family
+      summary: Remover responsável da família
+      description: Remove um responsável da família. Apenas administradores podem realizar esta operação.
+      operationId: removeResponsible
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/FamilyId'
+        - $ref: '#/components/parameters/ResponsibleId'
+      responses:
+        '200':
+          description: Responsável removido da família com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeletedResponse'
+        '400':
+          description: Parâmetros inválidos.
+        '401':
+          description: Token JWT ausente, inválido ou expirado.
+        '403':
+          description: Apenas administradores podem realizar essa operação ou o administrador tentou remover a si mesmo.
+        '404':
+          description: Família ou responsável não encontrado.
+        '409':
+          description: A família precisa ter pelo menos um administrador.
+
+  /family/{familyId}/children:
+    post:
+      tags:
+        - Family
+      summary: Adicionar criança à família
+      description: Adiciona uma criança existente à família utilizando o username. Apenas administradores podem realizar esta operação.
+      operationId: addChildToFamily
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/FamilyId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddChildFamilyRequest'
+            example:
+              username: maria_silva
+      responses:
+        '201':
+          description: Criança adicionada à família com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FamilyChildResponseWrapper'
+        '400':
+          description: ID da família ou dados inválidos.
+        '401':
+          description: Token JWT ausente, inválido ou expirado.
+        '403':
+          description: Apenas administradores podem realizar essa operação.
+        '404':
+          description: Família ou criança não encontrada.
+        '409':
+          description: A criança já faz parte da família.
+
+  /family/{familyId}/children/{childId}:
+    delete:
+      tags:
+        - Family
+      summary: Remover criança da família
+      description: Remove uma criança da família. Apenas administradores podem realizar esta operação.
+      operationId: removeChildFromFamily
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/FamilyId'
+        - $ref: '#/components/parameters/ChildId'
+      responses:
+        '200':
+          description: Criança removida da família com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeletedResponse'
+        '400':
+          description: ID da família ou criança inválido.
+        '401':
+          description: Token JWT ausente, inválido ou expirado.
+        '403':
+          description: Apenas administradores podem realizar essa operação.
+        '404':
+          description: Família, criança ou vínculo não encontrado.
+
+  /family/{familyId}/children/{childId}/points:
+    get:
+      tags:
+        - Family
+      summary: Consultar saldo de pontos da criança na família
+      description: |
+        Retorna o saldo disponível de pontos de uma criança em uma família específica (`FamilyChild.points`).
+        Operação somente leitura.
+
+        **Permissões:**
+        - **Responsável** (ADMINISTRADOR ou RESPONSAVEL) vinculado à família: pode consultar o saldo de qualquer criança ativa daquela família.
+        - **Criança** com vínculo ativo na família: pode consultar o próprio saldo e o saldo de outras crianças ativas da mesma família.
+      operationId: getChildPoints
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/FamilyId'
+        - $ref: '#/components/parameters/ChildId'
+      responses:
+        '200':
+          description: Saldo de pontos encontrado com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChildPointsResponseWrapper'
+              example:
+                success: true
+                code: FETCHED
+                message: Saldo de pontos encontrado com sucesso.
+                data:
+                  childId: 550e8400-e29b-41d4-a716-446655440002
+                  familyId: 550e8400-e29b-41d4-a716-446655440000
+                  points: 45
+        '400':
+          description: ID da família ou da criança inválido (`INVALID_INPUT`).
+        '401':
+          description: Token JWT ausente, inválido ou expirado.
+        '403':
+          description: O responsável autenticado não faz parte da família (`FORBIDDEN`).
+        '404':
+          description: Criança autenticada ou criança consultada não possui vínculo ativo na família (`RESOURCE_NOT_FOUND`).
+
+  /family/{familyId}/rewards:
+    post:
+      tags:
+        - Reward
+      summary: Criar recompensa
+      description: |
+        Cria uma recompensa para a família. Qualquer responsável vinculado à família pode realizar
+        esta operação, administrador ou não. A recompensa pertence à família, e não a quem a criou.
+
+        A imagem é opcional. Para enviá-la, use `multipart/form-data` com o campo `image`
+        (JPEG, PNG ou WebP, até 5 MB). Sem imagem, também é possível enviar `application/json`.
+
+        **Multipart:** campos numéricos e booleanos chegam como texto (`"50"`, `"true"`, `"false"`).
+        Para deixar `description` ou `redemptionLimit` sem valor, omita o campo ou envie string vazia.
+
+        `redeemedQuantity` é somente leitura (se enviado no corpo, é ignorado) e representa a
+        quantidade de unidades comprometidas da recompensa (**resgates pendentes + aprovados**;
+        resgates recusados devolvem a unidade).
+        Não existe rota de listagem; as recompensas da família vêm em `GET /family/{familyId}`.
+      operationId: createReward
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/FamilyId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CreateRewardMultipartRequest'
+            encoding:
+              image:
+                contentType: image/jpeg, image/png, image/webp
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateRewardRequest'
+            examples:
+              minimal:
+                summary: Criação mínima
+                value:
+                  name: Sorvete no fim de semana
+                  type: ITEM
+                  costPoints: 50
+              complete:
+                summary: Criação com todos os campos
+                value:
+                  name: Noite do pijama
+                  description: Dormir na casa de um amigo.
+                  type: PASSEIO
+                  costPoints: 300
+                  redemptionLimit: 3
+                  active: true
+      responses:
+        '201':
+          description: Recompensa criada com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RewardResponseWrapper'
+              example:
+                success: true
+                code: CREATED
+                message: Recompensa criada com sucesso.
+                data:
+                  id: 550e8400-e29b-41d4-a716-446655440004
+                  familyId: 550e8400-e29b-41d4-a716-446655440000
+                  name: Sorvete no fim de semana
+                  description: null
+                  type: ITEM
+                  costPoints: 50
+                  redemptionLimit: null
+                  redeemedQuantity: 0
+                  imageUrl: null
+                  active: true
+                  createdAt: '2026-09-28T12:00:00.000Z'
+        '400':
+          description: Dados inválidos, ID da família inválido, formato de imagem não permitido ou arquivo acima do limite de 5 MB.
+        '401':
+          description: Token JWT ausente, inválido ou expirado.
+        '403':
+          description: O usuário autenticado é uma criança ou o responsável não faz parte da família (inclui família inexistente).
+
+  /family/{familyId}/rewards/{rewardId}:
+    get:
+      tags:
+        - Reward
+      summary: Obter recompensa
+      description: |
+        Retorna uma recompensa da família. Responsáveis e crianças vinculados à família podem consultar.
+
+        **Visibilidade:** responsáveis enxergam recompensas ativas e inativas. Crianças enxergam
+        somente recompensas ativas; uma recompensa inativa retorna `404` para a criança.
+
+        `imageUrl` é uma URL assinada e **temporária** (expira em 1 hora), ou `null` quando não há imagem.
+      operationId: getRewardById
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/FamilyId'
+        - $ref: '#/components/parameters/RewardId'
+      responses:
+        '200':
+          description: Recompensa encontrada com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RewardResponseWrapper'
+              example:
+                success: true
+                code: FETCHED
+                message: Recompensa encontrada com sucesso.
+                data:
+                  id: 550e8400-e29b-41d4-a716-446655440004
+                  familyId: 550e8400-e29b-41d4-a716-446655440000
+                  name: Sorvete no fim de semana
+                  description: Um sorvete da sorveteria preferida.
+                  type: ITEM
+                  costPoints: 50
+                  redemptionLimit: 4
+                  redeemedQuantity: 1
+                  imageUrl: null
+                  active: true
+                  createdAt: '2026-09-28T12:00:00.000Z'
+        '400':
+          description: ID da família ou da recompensa inválido.
+        '401':
+          description: Token JWT ausente, inválido ou expirado.
+        '403':
+          description: O responsável não faz parte da família.
+        '404':
+          description: Recompensa não encontrada, pertencente a outra família, inativa (para criança), ou criança que não faz parte da família.
+
+    patch:
+      tags:
+        - Reward
+      summary: Atualizar recompensa
+      description: |
+        Atualiza uma recompensa. Qualquer responsável vinculado à família pode realizar esta operação,
+        inclusive em recompensas criadas por outro responsável. Todos os campos são opcionais, mas é
+        necessário informar pelo menos um campo **ou** uma imagem.
+
+        **Imagem:** para trocar, use `multipart/form-data` com o campo `image`
+        (JPEG, PNG ou WebP, até 5 MB). É possível enviar somente a imagem. A imagem anterior é removida
+        depois que a nova é salva. Para remover a imagem sem trocar, envie `removeImage=true`.
+        Não envie `image` e `removeImage=true` na mesma requisição.
+
+        **Limpar valores:** `description` e `redemptionLimit` aceitam `null` no JSON. No multipart,
+        que não tem `null`, envie string vazia.
+
+        **Limite:** `redemptionLimit` define a quantidade máxima de resgates (`null` = ilimitado) e
+        não pode ser menor que `redeemedQuantity` (unidades comprometidas: pendentes + aprovadas;
+        retorna `409`). Quando `redeemedQuantity` atinge `redemptionLimit`, a recompensa não pode
+        mais ser resgatada (`409`). Aumentar ou remover o limite é sempre permitido.
+
+        **Ativação:** `active=false` esconde a recompensa das crianças sem perder o histórico;
+        `active=true` volta a exibi-la.
+
+        `redeemedQuantity` é somente leitura (se enviado no corpo, é ignorado) e contabiliza
+        unidades comprometidas (**pendentes + aprovados**; resgates recusados devolvem a unidade).
+      operationId: updateReward
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/FamilyId'
+        - $ref: '#/components/parameters/RewardId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UpdateRewardMultipartRequest'
+            encoding:
+              image:
+                contentType: image/jpeg, image/png, image/webp
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateRewardRequest'
+            examples:
+              name:
+                summary: Atualizar nome
+                value:
+                  name: Sorvete duplo
+              costPoints:
+                summary: Atualizar custo
+                value:
+                  costPoints: 80
+              deactivate:
+                summary: Desativar (esconde das crianças)
+                value:
+                  active: false
+              clear:
+                summary: Limpar descrição e limite
+                value:
+                  description: null
+                  redemptionLimit: null
+              removeImage:
+                summary: Remover a imagem
+                value:
+                  removeImage: true
+      responses:
+        '200':
+          description: Recompensa atualizada com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RewardResponseWrapper'
+              example:
+                success: true
+                code: UPDATED
+                message: Recompensa atualizada com sucesso.
+                data:
+                  id: 550e8400-e29b-41d4-a716-446655440004
+                  familyId: 550e8400-e29b-41d4-a716-446655440000
+                  name: Sorvete duplo
+                  description: null
+                  type: ITEM
+                  costPoints: 80
+                  redemptionLimit: null
+                  redeemedQuantity: 1
+                  imageUrl: null
+                  active: true
+                  createdAt: '2026-09-28T12:00:00.000Z'
+        '400':
+          description: Dados inválidos, nenhum campo ou imagem informado, `image` enviada junto com `removeImage=true`, formato de imagem não permitido ou arquivo acima de 5 MB.
+        '401':
+          description: Token JWT ausente, inválido ou expirado.
+        '403':
+          description: O usuário autenticado é uma criança ou o responsável não faz parte da família.
+        '404':
+          description: Recompensa não encontrada ou pertencente a outra família.
+        '409':
+          description: 'O novo `redemptionLimit` é menor que `redeemedQuantity` (unidades comprometidas: pendentes + aprovadas).'
+
+    delete:
+      tags:
+        - Reward
+      summary: Excluir recompensa
+      description: |
+        Exclui uma recompensa definitivamente. Qualquer responsável vinculado à família pode realizar
+        esta operação. O arquivo da imagem, se houver, também é removido.
+
+        **Histórico de resgates:** a exclusão da recompensa **não apaga** os resgates já registrados.
+        O histórico é preservado: os resgates permanecem com `rewardId = null` e mantêm o snapshot
+        de `rewardName` e `costPoints`, podendo inclusive ser aprovados ou recusados normalmente se
+        estiverem pendentes.
+      operationId: deleteReward
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/FamilyId'
+        - $ref: '#/components/parameters/RewardId'
+      responses:
+        '200':
+          description: Recompensa excluída com sucesso. Resgates existentes são preservados com `rewardId = null` e snapshot intacto.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeletedResponse'
+              example:
+                success: true
+                code: DELETED
+                message: Recompensa excluída com sucesso.
+                data: null
+        '400':
+          description: ID da família ou da recompensa inválido.
+        '401':
+          description: Token JWT ausente, inválido ou expirado.
+        '403':
+          description: O usuário autenticado é uma criança ou o responsável não faz parte da família.
+        '404':
+          description: Recompensa não encontrada ou pertencente a outra família.
+
+  # ============================================================
+  # REWARD REDEMPTION
+  # ============================================================
+
+  /family/{familyId}/rewards/{rewardId}/redemptions:
+    post:
+      tags:
+        - Reward Redemption
+      summary: Solicitar resgate de recompensa
+      description: |
+        Permite que uma criança vinculada à família solicite o resgate de uma recompensa ativa.
+        Em uma única operação atômica:
+        1. Valida que a recompensa existe na família e está ativa;
+        2. Reserva (desconta) os pontos (`costPoints`) do saldo da criança na família;
+        3. Reserva 1 unidade da recompensa (respeitando `redemptionLimit`, quando definido);
+        4. Cria o resgate com status `PENDENTE` e grava o snapshot (`familyId`, `rewardName`, `costPoints`).
+      operationId: requestRewardRedemption
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/FamilyId'
+        - $ref: '#/components/parameters/RewardId'
+      responses:
+        '201':
+          description: Resgate solicitado com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RewardRedemptionResponseWrapper'
+              example:
+                success: true
+                code: CREATED
+                message: Resgate solicitado com sucesso.
+                data:
+                  id: 550e8400-e29b-41d4-a716-446655440005
+                  familyId: 550e8400-e29b-41d4-a716-446655440000
+                  rewardId: 550e8400-e29b-41d4-a716-446655440004
+                  rewardName: Sorvete no fim de semana
+                  costPoints: 50
+                  status: PENDENTE
+                  approvedById: null
+                  createdAt: '2026-09-28T12:00:00.000Z'
+                  approvedAt: null
+                  child:
+                    id: 550e8400-e29b-41d4-a716-446655440002
+                    name: Lucas Silva
+                    photoUrl: null
+        '400':
+          description: ID da família ou da recompensa inválido (`INVALID_INPUT`).
+        '401':
+          description: Token JWT ausente, inválido ou expirado.
+        '403':
+          description: Usuário autenticado é um responsável (apenas crianças podem solicitar resgates).
+        '404':
+          description: Criança não faz parte da família, ou recompensa inexistente, pertencente a outra família ou inativa (`RESOURCE_NOT_FOUND`).
+        '409':
+          description: Saldo de pontos insuficiente ou limite de resgates da recompensa esgotado (`CONFLICT`).
+
+  /family/{familyId}/reward-redemptions:
+    get:
+      tags:
+        - Reward Redemption
+      summary: Listar resgates de recompensas da família
+      description: |
+        Lista os resgates registrados na família ordenados do mais recente para o mais antigo.
+
+        - **Responsável** (administrador ou comum) vinculado à família: visualiza todos os resgates da família e pode filtrar por `status` e `childId`.
+        - **Criança** vinculada à família: visualiza apenas os próprios resgates (qualquer `childId` informado na query é ignorado) e pode filtrar por `status`.
+
+        Cada item retorna `rewardName` e `costPoints` do snapshot gravado na solicitação, `rewardId` (`null` se a recompensa foi excluída) e `child` (`id`, `name`, `photoUrl`).
+      operationId: listRewardRedemptions
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/FamilyId'
+        - name: status
+          in: query
+          required: false
+          description: Filtra resgates pelo status (`PENDENTE`, `APROVADO` ou `RECUSADO`).
+          schema:
+            $ref: '#/components/schemas/RewardRedemptionStatus'
+        - name: childId
+          in: query
+          required: false
+          description: Filtra resgates por criança (aplicado apenas quando o chamador é responsável).
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Resgates listados com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RewardRedemptionListResponseWrapper'
+        '400':
+          description: ID da família ou filtros de consulta inválidos (`INVALID_INPUT`).
+        '401':
+          description: Token JWT ausente, inválido ou expirado.
+        '403':
+          description: O responsável autenticado não faz parte da família (`FORBIDDEN`).
+        '404':
+          description: A criança autenticada não faz parte da família (`RESOURCE_NOT_FOUND`).
+
+  /family/{familyId}/reward-redemptions/{redemptionId}/approve:
+    post:
+      tags:
+        - Reward Redemption
+      summary: Aprovar resgate de recompensa
+      description: |
+        Aprova um resgate com status `PENDENTE`. Qualquer responsável vinculado à família
+        (administrador ou comum) pode realizar esta operação.
+
+        Não altera o saldo da criança nem a quantidade comprometida da recompensa (a reserva já foi
+        efetuada na solicitação). Funciona normalmente mesmo se a recompensa tiver sido inativada ou
+        excluída após a solicitação.
+      operationId: approveRewardRedemption
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/FamilyId'
+        - $ref: '#/components/parameters/RedemptionId'
+      responses:
+        '200':
+          description: Resgate aprovado com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RewardRedemptionResponseWrapper'
+              example:
+                success: true
+                code: UPDATED
+                message: Resgate aprovado com sucesso.
+                data:
+                  id: 550e8400-e29b-41d4-a716-446655440005
+                  familyId: 550e8400-e29b-41d4-a716-446655440000
+                  rewardId: 550e8400-e29b-41d4-a716-446655440004
+                  rewardName: Sorvete no fim de semana
+                  costPoints: 50
+                  status: APROVADO
+                  approvedById: 550e8400-e29b-41d4-a716-446655440001
+                  createdAt: '2026-09-28T12:00:00.000Z'
+                  approvedAt: '2026-09-28T13:00:00.000Z'
+                  child:
+                    id: 550e8400-e29b-41d4-a716-446655440002
+                    name: Lucas Silva
+                    photoUrl: null
+        '400':
+          description: ID da família ou do resgate inválido (`INVALID_INPUT`).
+        '401':
+          description: Token JWT ausente, inválido ou expirado.
+        '403':
+          description: Usuário autenticado é uma criança ou o responsável não faz parte da família (`FORBIDDEN`).
+        '404':
+          description: Resgate não encontrado na família (`RESOURCE_NOT_FOUND`).
+        '409':
+          description: O resgate não está mais pendente (`CONFLICT`).
+
+  /family/{familyId}/reward-redemptions/{redemptionId}/reject:
+    post:
+      tags:
+        - Reward Redemption
+      summary: Recusar resgate de recompensa
+      description: |
+        Recusa um resgate com status `PENDENTE`. Qualquer responsável vinculado à família
+        (administrador ou comum) pode realizar esta operação.
+
+        Na mesma transação, altera o status para `RECUSADO`, devolve `costPoints` (do snapshot) ao
+        saldo da criança na família (se ainda vinculada) e libera 1 unidade reservada da recompensa
+        caso ela ainda exista (`rewardId` não nulo).
+      operationId: rejectRewardRedemption
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/FamilyId'
+        - $ref: '#/components/parameters/RedemptionId'
+      responses:
+        '200':
+          description: Resgate recusado com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RewardRedemptionResponseWrapper'
+              example:
+                success: true
+                code: UPDATED
+                message: Resgate recusado com sucesso.
+                data:
+                  id: 550e8400-e29b-41d4-a716-446655440005
+                  familyId: 550e8400-e29b-41d4-a716-446655440000
+                  rewardId: 550e8400-e29b-41d4-a716-446655440004
+                  rewardName: Sorvete no fim de semana
+                  costPoints: 50
+                  status: RECUSADO
+                  approvedById: 550e8400-e29b-41d4-a716-446655440001
+                  createdAt: '2026-09-28T12:00:00.000Z'
+                  approvedAt: '2026-09-28T13:00:00.000Z'
+                  child:
+                    id: 550e8400-e29b-41d4-a716-446655440002
+                    name: Lucas Silva
+                    photoUrl: null
+        '400':
+          description: ID da família ou do resgate inválido (`INVALID_INPUT`).
+        '401':
+          description: Token JWT ausente, inválido ou expirado.
+        '403':
+          description: Usuário autenticado é uma criança ou o responsável não faz parte da família (`FORBIDDEN`).
+        '404':
+          description: Resgate não encontrado na família (`RESOURCE_NOT_FOUND`).
+        '409':
+          description: O resgate não está mais pendente (`CONFLICT`).
+
+  # ============================================================
+  # TASK
+  # ============================================================
+
+  /family/{familyId}/tasks:
+    get:
+      tags:
+        - Task
+      summary: Listar tarefas da família
+      description: |
+        Lista as tarefas da família ordenadas da mais recente para a mais antiga.
+        Responsáveis e crianças vinculados à família podem consultar.
+
+        - Quando o chamador é **criança**, o filtro padrão é `status=ABERTA` caso `status` não seja informado.
+        - Quando o chamador é **responsável**, nenhum filtro é aplicado por padrão.
+      operationId: listTasks
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/FamilyId'
+        - name: status
+          in: query
+          required: false
+          description: Filtra tarefas pelo status (`ABERTA`, `EM_ANALISE` ou `FECHADA`). Para crianças, o padrão é `ABERTA`.
+          schema:
+            $ref: '#/components/schemas/TaskStatus'
+        - name: category
+          in: query
+          required: false
+          description: Filtra tarefas pela categoria.
+          schema:
+            $ref: '#/components/schemas/TaskCategory'
+      responses:
+        '200':
+          description: Tarefas listadas com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskListResponseWrapper'
+        '400':
+          description: ID da família ou filtros de consulta inválidos (`INVALID_INPUT`).
+        '401':
+          description: Token JWT ausente, inválido ou expirado.
+        '403':
+          description: O responsável não faz parte da família.
+        '404':
+          description: A criança não faz parte da família.
+
+    post:
+      tags:
+        - Task
+      summary: Criar tarefa
+      description: |
+        Cria uma tarefa para a família. Qualquer responsável vinculado à família pode realizar
+        esta operação. A família vem da URL; `familyId` enviado no corpo é ignorado.
+
+        A imagem é opcional. Para enviá-la, use `multipart/form-data` com o campo `image`
+        (JPEG, PNG ou WebP, até 5 MB).
+
+        **Multipart:** campos numéricos e booleanos chegam como texto (`"15"`, `"true"`, `"false"`).
+        `dueDate` vazio equivale a sem data.
+
+        `status` não é aceito na criação: toda tarefa nasce `ABERTA`.
+      operationId: createTask
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/FamilyId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CreateTaskMultipartRequest'
+            encoding:
+              image:
+                contentType: image/jpeg, image/png, image/webp
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTaskRequest'
+            example:
+              title: Organizar o quarto
+              description: Guardar os brinquedos e arrumar a cama.
+              category: ORGANIZACAO
+              points: 10
+              dueDate: '2026-10-25T18:00:00.000Z'
+              requiredProof: false
+      responses:
+        '201':
+          description: Tarefa criada com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskPublicResponseWrapper'
+              example:
+                success: true
+                code: CREATED
+                message: Tarefa criada com sucesso.
+                data:
+                  id: 550e8400-e29b-41d4-a716-446655440003
+                  familyId: 550e8400-e29b-41d4-a716-446655440000
+                  title: Organizar o quarto
+                  description: Guardar os brinquedos e arrumar a cama.
+                  category: ORGANIZACAO
+                  points: 10
+                  dueDate: '2026-10-25T18:00:00.000Z'
+                  requiredProof: false
+                  status: ABERTA
+                  createdAt: '2026-09-28T12:00:00.000Z'
+                  imageUrl: null
+        '400':
+          description: Dados inválidos, ID da família inválido, formato de imagem não permitido ou arquivo acima de 5 MB.
+        '401':
+          description: Token JWT ausente, inválido ou expirado.
+        '403':
+          description: O usuário autenticado é uma criança ou o responsável não faz parte da família (inclui família inexistente).
+
+  /family/{familyId}/tasks/{taskId}:
+    get:
+      tags:
+        - Task
+      summary: Obter tarefa
+      description: |
+        Retorna os detalhes de uma tarefa. Responsáveis e crianças vinculados à família podem consultar.
+
+        `imageUrl` é uma URL assinada e **temporária** (expira em 1 hora).
+        Sem imagem, `imageUrl` é `null`.
+      operationId: getTaskById
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/FamilyId'
+        - $ref: '#/components/parameters/TaskId'
+      responses:
+        '200':
+          description: Tarefa encontrada com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskPublicResponseWrapper'
+              example:
+                success: true
+                code: FETCHED
+                message: Tarefa encontrada com sucesso.
+                data:
+                  id: 550e8400-e29b-41d4-a716-446655440003
+                  familyId: 550e8400-e29b-41d4-a716-446655440000
+                  title: Organizar o quarto
+                  description: Guardar os brinquedos e arrumar a cama.
+                  category: ORGANIZACAO
+                  points: 10
+                  dueDate: '2026-10-25T18:00:00.000Z'
+                  requiredProof: false
+                  status: ABERTA
+                  createdAt: '2026-09-28T12:00:00.000Z'
+                  imageUrl: null
+        '400':
+          description: ID da família ou da tarefa inválido.
+        '401':
+          description: Token JWT ausente, inválido ou expirado.
+        '403':
+          description: O responsável não faz parte da família.
+        '404':
+          description: Tarefa não encontrada, pertencente a outra família, ou criança que não faz parte da família.
+
+    patch:
+      tags:
+        - Task
+      summary: Atualizar tarefa
+      description: |
+        Atualiza uma tarefa que esteja com status `ABERTA`. Qualquer responsável vinculado à família pode realizar esta operação.
+        Informe pelo menos um campo **ou** uma imagem.
+
+        Tarefas com status `EM_ANALISE` ou `FECHADA` não podem ser editadas.
+        O campo `status` é controlado exclusivamente pelo fluxo de envios e revisões (`TaskCompletion`).
+
+        **Imagem:**
+        - Para trocar, envie `image` em `multipart/form-data` (JPEG, PNG ou WebP, até 5 MB). A imagem anterior é removida depois que a nova é salva.
+        - Para remover a imagem atual, envie `removeImage=true`.
+        - Não combine `image` com `removeImage=true`.
+
+        **Limpar valores:** `description` e `dueDate` aceitam `null` no JSON.
+        No multipart, `dueDate` vazio remove a data.
+      operationId: updateTask
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/FamilyId'
+        - $ref: '#/components/parameters/TaskId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UpdateTaskMultipartRequest'
+            encoding:
+              image:
+                contentType: image/jpeg, image/png, image/webp
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateTaskRequest'
+            examples:
+              title:
+                summary: Atualizar título
+                value:
+                  title: Organizar o quarto
+              points:
+                summary: Atualizar pontuação
+                value:
+                  points: 15
+              removeImage:
+                summary: Remover a imagem
+                value:
+                  removeImage: true
+              clear:
+                summary: Limpar descrição e data de entrega
+                value:
+                  description: null
+                  dueDate: null
+              multiple:
+                summary: Atualizar vários campos
+                value:
+                  title: Organizar o quarto
+                  points: 15
+                  requiredProof: true
+      responses:
+        '200':
+          description: Tarefa atualizada com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskPublicResponseWrapper'
+              example:
+                success: true
+                code: UPDATED
+                message: Tarefa atualizada com sucesso.
+                data:
+                  id: 550e8400-e29b-41d4-a716-446655440003
+                  familyId: 550e8400-e29b-41d4-a716-446655440000
+                  title: Organizar o quarto
+                  description: Guardar os brinquedos e arrumar a cama.
+                  category: ORGANIZACAO
+                  points: 15
+                  dueDate: '2026-10-25T18:00:00.000Z'
+                  requiredProof: true
+                  status: ABERTA
+                  createdAt: '2026-09-28T12:00:00.000Z'
+                  imageUrl: null
+        '400':
+          description: Dados inválidos, nenhum campo ou imagem informado, combinação inválida de `image` e `removeImage`, formato de imagem não permitido ou arquivo acima de 5 MB.
+        '401':
+          description: Token JWT ausente, inválido ou expirado.
+        '403':
+          description: O usuário autenticado é uma criança ou o responsável não faz parte da família.
+        '404':
+          description: Tarefa não encontrada ou pertencente a outra família.
+        '409':
+          description: Tarefa não editável por estar em análise (`TASK_IN_REVIEW_NOT_EDITABLE`) ou fechada (`TASK_CLOSED_NOT_EDITABLE`).
+
+    delete:
+      tags:
+        - Task
+      summary: Excluir tarefa
+      description: |
+        Exclui uma tarefa definitivamente. Qualquer responsável vinculado à família pode realizar
+        esta operação. O arquivo de imagem da tarefa e eventuais arquivos de prova das conclusões
+        associadas também são removidos.
+
+        Tarefas com status `EM_ANALISE` não podem ser excluídas. Tarefas `ABERTA` e `FECHADA` podem ser excluídas.
+      operationId: deleteTask
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/FamilyId'
+        - $ref: '#/components/parameters/TaskId'
+      responses:
+        '200':
+          description: Tarefa excluída com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeletedResponse'
+              example:
+                success: true
+                code: DELETED
+                message: Tarefa excluída com sucesso.
+                data: null
+        '400':
+          description: ID da família ou da tarefa inválido.
+        '401':
+          description: Token JWT ausente, inválido ou expirado.
+        '403':
+          description: O usuário autenticado é uma criança ou o responsável não faz parte da família.
+        '404':
+          description: Tarefa não encontrada ou pertencente a outra família.
+        '409':
+          description: Tarefa em análise não pode ser excluída (`TASK_IN_REVIEW_NOT_DELETABLE`).
+
+  /family/{familyId}/tasks/{taskId}/reopen:
+    post:
+      tags:
+        - Task
+      summary: Reabrir tarefa concluída
+      description: |
+        Reabre uma tarefa com status `FECHADA`, retornando-a para `ABERTA` por meio de transição condicional atômica.
+        Os registros de conclusão anteriores, seus snapshots e os pontos já creditados permanecem intactos (não há estorno).
+        Apenas responsáveis vinculados à família podem reabrir tarefas.
+      operationId: reopenTask
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/FamilyId'
+        - $ref: '#/components/parameters/TaskId'
+      responses:
+        '200':
+          description: Tarefa reaberta com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskPublicResponseWrapper'
+        '400':
+          description: ID da família ou da tarefa inválido.
+        '401':
+          description: Token JWT ausente, inválido ou expirado.
+        '403':
+          description: O usuário autenticado é uma criança ou o responsável não faz parte da família.
+        '404':
+          description: Tarefa não encontrada ou pertencente a outra família.
+        '409':
+          description: A tarefa não está fechada (`TASK_NOT_CLOSED`).
+
+  # ============================================================
+  # TASK COMPLETION
+  # ============================================================
+
+  /family/{familyId}/tasks/{taskId}/completions:
+    post:
+      tags:
+        - Task Completion
+      summary: Enviar atividade para análise
+      description: |
+        Permite que uma criança vinculada à família envie a conclusão de uma tarefa com status `ABERTA`.
+        Na mesma transação, cria a `TaskCompletion` com status `EM_ANALISE` e muda a tarefa para `EM_ANALISE`.
+
+        **Regras de prova (foto):**
+        - Envie a foto via `multipart/form-data` no campo `proof` (JPEG, PNG ou WebP, até 5 MB).
+        - Se `requiredProof = true`, a foto é obrigatória (`TASK_PROOF_REQUIRED`).
+        - Se `requiredProof = false`, não envie foto (`TASK_PROOF_NOT_ALLOWED`).
+
+        **Prazo:** se `dueDate` estiver definido e já tiver passado, o envio é bloqueado (`TASK_EXPIRED`).
+      operationId: createTaskCompletion
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/FamilyId'
+        - $ref: '#/components/parameters/TaskId'
+      requestBody:
+        required: false
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SubmitTaskCompletionMultipartRequest'
+            encoding:
+              proof:
+                contentType: image/jpeg, image/png, image/webp
+      responses:
+        '201':
+          description: Atividade enviada para análise com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskCompletionPublicResponseWrapper'
+        '400':
+          description: IDs inválidos (`INVALID_INPUT`), formato/tamanho de imagem inválido, prova obrigatória ausente (`TASK_PROOF_REQUIRED`) ou prova enviada quando não permitida (`TASK_PROOF_NOT_ALLOWED`).
+        '401':
+          description: Token JWT ausente, inválido ou expirado.
+        '403':
+          description: Usuário autenticado não é uma criança.
+        '404':
+          description: Criança não pertence à família ou tarefa não encontrada na família (`RESOURCE_NOT_FOUND`).
+        '409':
+          description: Tarefa não está aberta (`TASK_NOT_OPEN`) ou prazo expirado (`TASK_EXPIRED`).
+
+  /family/{familyId}/completions:
+    get:
+      tags:
+        - Task Completion
+      summary: Listar envios de atividades da família
+      description: |
+        Lista os envios (`TaskCompletion`) ordenados do mais recente para o mais antigo (`completedAt DESC`).
+
+        - **Criança:** vê apenas os próprios envios na família. Aceita filtro `status`.
+        - **Responsável:** vê o histórico completo da família sem filtro por padrão. Aceita filtros `status`, `childId` e `taskId`.
+      operationId: listTaskCompletions
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/FamilyId'
+        - name: status
+          in: query
+          required: false
+          description: Filtra envios pelo status (`EM_ANALISE`, `APROVADA`, `RECUSADA`).
+          schema:
+            $ref: '#/components/schemas/TaskCompletionStatus'
+        - name: childId
+          in: query
+          required: false
+          description: Filtra envios por criança (aplicado apenas para responsáveis).
+          schema:
+            type: string
+            format: uuid
+        - name: taskId
+          in: query
+          required: false
+          description: Filtra envios por tarefa (aplicado apenas para responsáveis).
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Envios de atividades listados com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskCompletionListResponseWrapper'
+        '400':
+          description: ID da família ou filtros de consulta inválidos (`INVALID_INPUT`).
+        '401':
+          description: Token JWT ausente, inválido ou expirado.
+        '403':
+          description: O responsável não faz parte da família.
+        '404':
+          description: A criança não faz parte da família.
+
+  /family/{familyId}/completions/{completionId}:
+    delete:
+      tags:
+        - Task Completion
+      summary: Cancelar envio de atividade
+      description: |
+        Permite que a própria criança dona do envio cancele uma `TaskCompletion` que ainda está `EM_ANALISE`.
+        O registro é excluído, a tarefa volta para `ABERTA` na mesma transação, e eventual arquivo de prova é removido.
+      operationId: cancelTaskCompletion
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/FamilyId'
+        - $ref: '#/components/parameters/CompletionId'
+      responses:
+        '200':
+          description: Envio de atividade cancelado com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeletedResponse'
+              example:
+                success: true
+                code: DELETED
+                message: Envio de atividade cancelado com sucesso.
+                data: null
+        '400':
+          description: IDs inválidos (`INVALID_INPUT`).
+        '401':
+          description: Token JWT ausente, inválido ou expirado.
+        '403':
+          description: Usuário não é criança ou o envio pertence a outra criança (`TASK_COMPLETION_NOT_OWNER`).
+        '404':
+          description: Criança não pertence à família ou envio não encontrado na família (`RESOURCE_NOT_FOUND`).
+        '409':
+          description: Envio não está mais em análise (`TASK_COMPLETION_NOT_IN_REVIEW`).
+
+  /family/{familyId}/completions/{completionId}/approve:
+    patch:
+      tags:
+        - Task Completion
+      summary: Aprovar envio de atividade
+      description: |
+        Permite que qualquer responsável da família aprove um envio com status `EM_ANALISE`.
+        Na mesma transação:
+        1. Atualiza o envio para `APROVADA` com `reviewedById` e `reviewedAt`;
+        2. Fecha a tarefa (`FECHADA`);
+        3. Soma `task.points` ao saldo da criança naquela família (`FamilyChild.points`).
+      operationId: approveTaskCompletion
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/FamilyId'
+        - $ref: '#/components/parameters/CompletionId'
+      responses:
+        '200':
+          description: Atividade aprovada com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskCompletionPublicResponseWrapper'
+        '400':
+          description: IDs inválidos (`INVALID_INPUT`).
+        '401':
+          description: Token JWT ausente, inválido ou expirado.
+        '403':
+          description: Usuário não é responsável ou não faz parte da família.
+        '404':
+          description: Envio não encontrado na família (`RESOURCE_NOT_FOUND`).
+        '409':
+          description: Envio não está em análise (`TASK_COMPLETION_NOT_IN_REVIEW`) ou a criança não pertence mais à família (`CHILD_NOT_IN_FAMILY`).
+
+  /family/{familyId}/completions/{completionId}/reject:
+    patch:
+      tags:
+        - Task Completion
+      summary: Recusar envio de atividade
+      description: |
+        Permite que qualquer responsável da família recuse um envio com status `EM_ANALISE`.
+        Na mesma transação:
+        1. Atualiza o envio para `RECUSADA` com `reviewedById`, `reviewedAt` e `rejectionReason` (opcional);
+        2. Reabre a tarefa (`ABERTA`).
+        Nenhum ponto é creditado e o registro recusado permanece no histórico.
+      operationId: rejectTaskCompletion
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/FamilyId'
+        - $ref: '#/components/parameters/CompletionId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RejectTaskCompletionRequest'
+            example:
+              rejectionReason: Faltou guardar os brinquedos no armário.
+      responses:
+        '200':
+          description: Atividade recusada com sucesso.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskCompletionPublicResponseWrapper'
+        '400':
+          description: IDs ou corpo inválidos (`INVALID_INPUT`).
+        '401':
+          description: Token JWT ausente, inválido ou expirado.
+        '403':
+          description: Usuário não é responsável ou não faz parte da família.
+        '404':
+          description: Envio não encontrado na família (`RESOURCE_NOT_FOUND`).
+        '409':
+          description: Envio não está em análise (`TASK_COMPLETION_NOT_IN_REVIEW`).
+
+  # ============================================================
+  # HEALTH
+  # ============================================================
+
+  /health:
+    get:
+      tags:
+        - Health
+      summary: Verificar saúde da API
+      description: Verifica se a API está operacional e se a conexão com o banco de dados está disponível.
+      operationId: healthCheck
+      responses:
+        '200':
+          description: Serviço operacional.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponseWrapper'
+              example:
+                success: true
+                code: HEALTH_CHECK_OK
+                message: Serviço operacional
+                data:
+                  database: connected
+        '503':
+          description: Banco de dados indisponível.
+
+components:
+
+  # ============================================================
+  # SECURITY
+  # ============================================================
+
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  # ============================================================
+  # PARAMETERS
+  # ============================================================
+
+  parameters:
+
+    FamilyId:
+      name: familyId
+      in: path
+      required: true
+      description: ID da família.
+      schema:
+        type: string
+        format: uuid
+      example: 550e8400-e29b-41d4-a716-446655440000
+
+    ResponsibleId:
+      name: responsibleId
+      in: path
+      required: true
+      description: ID do responsável.
+      schema:
+        type: string
+        format: uuid
+      example: 550e8400-e29b-41d4-a716-446655440001
+
+    ChildId:
+      name: childId
+      in: path
+      required: true
+      description: ID da criança.
+      schema:
+        type: string
+        format: uuid
+      example: 550e8400-e29b-41d4-a716-446655440002
+
+    TaskId:
+      name: taskId
+      in: path
+      required: true
+      description: ID da tarefa.
+      schema:
+        type: string
+        format: uuid
+      example: 550e8400-e29b-41d4-a716-446655440003
+
+    CompletionId:
+      name: completionId
+      in: path
+      required: true
+      description: ID do envio de atividade (`TaskCompletion`).
+      schema:
+        type: string
+        format: uuid
+      example: 550e8400-e29b-41d4-a716-446655440005
+
+    RewardId:
+      name: rewardId
+      in: path
+      required: true
+      description: ID da recompensa.
+      schema:
+        type: string
+        format: uuid
+      example: 550e8400-e29b-41d4-a716-446655440004
+
+    RedemptionId:
+      name: redemptionId
+      in: path
+      required: true
+      description: ID do resgate de recompensa.
+      schema:
+        type: string
+        format: uuid
+      example: 550e8400-e29b-41d4-a716-446655440005
+
+  # ============================================================
+  # SCHEMAS
+  # ============================================================
+
+  schemas:
+
+    # ----------------------------------------------------------
+    # ARQUIVOS E IMAGENS
+    # Definições para uploads binários e URLs temporárias de mídia.
+    # ----------------------------------------------------------
+
+    PhotoFile:
+      type: string
+      format: binary
+      description: Imagem de perfil. Formatos aceitos JPEG, PNG ou WebP, com no máximo 5 MB.
+
+    PhotoUrl:
+      type: string
+      format: uri
+      nullable: true
+      description: URL assinada e temporária da foto (expira em 1 hora). Null quando não há foto.
+
+    # ----------------------------------------------------------
+    # AUTH
+    # ----------------------------------------------------------
+
+    ImageFile:
+      type: string
+      format: binary
+      description: Arquivo de imagem enviado via multipart/form-data. Formatos aceitos JPEG, PNG ou WebP, com no máximo 5 MB.
+
+    ImageUrl:
+      type: string
+      format: uri
+      nullable: true
+      description: URL assinada e temporária da imagem (expira em 1 hora). Null quando não há imagem.
+
+
+    # ----------------------------------------------------------
+    # ENTIDADES PÚBLICAS
+    # Modelos de representação pública das principais entidades do sistema.
+    # ----------------------------------------------------------
+
+    ResponsiblePublic:
+      type: object
+      required:
+        - id
+        - name
+        - email
+        - photoUrl
+        - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        photoUrl:
+          $ref: '#/components/schemas/PhotoUrl'
+        createdAt:
+          type: string
+          format: date-time
+
+    ChildPublic:
+      type: object
+      required:
+        - id
+        - name
+        - username
+        - photoUrl
+        - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        username:
+          type: string
+        photoUrl:
+          $ref: '#/components/schemas/PhotoUrl'
+        createdAt:
+          type: string
+          format: date-time
+
+    FamilyPublic:
+      type: object
+      required:
+        - id
+        - name
+        - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    TaskPublic:
+      type: object
+      required:
+        - id
+        - familyId
+        - title
+        - description
+        - category
+        - points
+        - dueDate
+        - requiredProof
+        - status
+        - createdAt
+        - imageUrl
+      properties:
+        id:
+          type: string
+          format: uuid
+        familyId:
+          type: string
+          format: uuid
+        title:
+          type: string
+        description:
+          type: string
+          nullable: true
+        category:
+          $ref: '#/components/schemas/TaskCategory'
+        points:
+          type: integer
+        dueDate:
+          type: string
+          format: date-time
+          nullable: true
+        requiredProof:
+          type: boolean
+        status:
+          $ref: '#/components/schemas/TaskStatus'
+        createdAt:
+          type: string
+          format: date-time
+        imageUrl:
+          $ref: '#/components/schemas/ImageUrl'
+
+    TaskCompletionTaskSummary:
+      type: object
+      required:
+        - id
+        - title
+        - category
+        - points
+        - requiredProof
+        - status
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        category:
+          $ref: '#/components/schemas/TaskCategory'
+        points:
+          type: integer
+        requiredProof:
+          type: boolean
+        status:
+          $ref: '#/components/schemas/TaskStatus'
+
+    TaskCompletionChildSummary:
+      type: object
+      required:
+        - id
+        - name
+        - username
+        - photoUrl
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        username:
+          type: string
+        photoUrl:
+          $ref: '#/components/schemas/PhotoUrl'
+
+    TaskCompletionReviewerSummary:
+      type: object
+      required:
+        - id
+        - name
+        - photoUrl
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        photoUrl:
+          $ref: '#/components/schemas/PhotoUrl'
+
+    TaskCompletionPublic:
+      type: object
+      required:
+        - id
+        - taskId
+        - childId
+        - taskTitle
+        - taskPoints
+        - taskCategory
+        - status
+        - completedAt
+        - reviewedById
+        - reviewedAt
+        - rejectionReason
+        - proofUrl
+        - task
+        - child
+        - reviewedBy
+      properties:
+        id:
+          type: string
+          format: uuid
+        taskId:
+          type: string
+          format: uuid
+          nullable: true
+        childId:
+          type: string
+          format: uuid
+        taskTitle:
+          type: string
+          description: Snapshot do título da tarefa no momento do envio.
+        taskPoints:
+          type: integer
+          description: Snapshot dos pontos da tarefa no momento do envio.
+        taskCategory:
+          $ref: '#/components/schemas/TaskCategory'
+        status:
+          $ref: '#/components/schemas/TaskCompletionStatus'
+        completedAt:
+          type: string
+          format: date-time
+        reviewedById:
+          type: string
+          format: uuid
+          nullable: true
+        reviewedAt:
+          type: string
+          format: date-time
+          nullable: true
+        rejectionReason:
+          type: string
+          nullable: true
+        proofUrl:
+          $ref: '#/components/schemas/ImageUrl'
+        task:
+          allOf:
+            - $ref: '#/components/schemas/TaskCompletionTaskSummary'
+          nullable: true
+        child:
+          $ref: '#/components/schemas/TaskCompletionChildSummary'
+        reviewedBy:
+          allOf:
+            - $ref: '#/components/schemas/TaskCompletionReviewerSummary'
+          nullable: true
+
+
+    # ----------------------------------------------------------
+    # REQUESTS
+    # Contratos de entrada para criação e atualização dos recursos.
+    # ----------------------------------------------------------
+
+    # --- Auth / Criança ---
+
+    RegisterChildRequest:
+      type: object
+      required:
+        - name
+        - username
+        - recoveryEmail
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 100
+        username:
+          type: string
+          minLength: 3
+          maxLength: 30
+          pattern: '^[a-zA-Z0-9_]+$'
+        recoveryEmail:
+          type: string
+          format: email
+
+    RegisterChildMultipartRequest:
+      type: object
+      required:
+        - name
+        - username
+        - recoveryEmail
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 100
+        username:
+          type: string
+          minLength: 3
+          maxLength: 30
+          pattern: '^[a-zA-Z0-9_]+$'
+        recoveryEmail:
+          type: string
+          format: email
+        photo:
+          $ref: '#/components/schemas/PhotoFile'
+
+    LoginChildRequest:
+      type: object
+      required:
+        - username
+        - loginCode
+      properties:
+        username:
+          type: string
+          minLength: 3
+          maxLength: 30
+        loginCode:
+          type: string
+          description: Código de acesso da criança.
+
+    UpdateChildRequest:
+      type: object
+      description: Corpo JSON (sem foto). Informe pelo menos um campo.
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 100
+        username:
+          type: string
+          minLength: 3
+          maxLength: 30
+          pattern: '^[a-zA-Z0-9_]+$'
+        recoveryEmail:
+          type: string
+          format: email
+
+    UpdateChildMultipartRequest:
+      type: object
+      description: Todos os campos são opcionais, mas é necessário informar pelo menos um campo ou a foto.
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 100
+        username:
+          type: string
+          minLength: 3
+          maxLength: 30
+          pattern: '^[a-zA-Z0-9_]+$'
+        recoveryEmail:
+          type: string
+          format: email
+        photo:
+          $ref: '#/components/schemas/PhotoFile'
+
+    # --- Auth / Responsável ---
+
+    RegisterResponsibleRequest:
+      type: object
+      required:
+        - name
+        - email
+        - password
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 100
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 6
+          maxLength: 100
+
+    RegisterResponsibleMultipartRequest:
+      type: object
+      required:
+        - name
+        - email
+        - password
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 100
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 6
+          maxLength: 100
+        photo:
+          $ref: '#/components/schemas/PhotoFile'
+
+    LoginResponsibleRequest:
+      type: object
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 6
+          maxLength: 100
+
+    UpdateResponsibleRequest:
+      type: object
+      description: Corpo JSON (sem foto). Informe pelo menos um campo.
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 100
+        email:
+          type: string
+          format: email
+
+    UpdateResponsibleMultipartRequest:
+      type: object
+      description: Todos os campos são opcionais, mas é necessário informar pelo menos um campo ou a foto.
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 100
+        email:
+          type: string
+          format: email
+        photo:
+          $ref: '#/components/schemas/PhotoFile'
+
+    UpdateResponsiblePasswordRequest:
+      type: object
+      required:
+        - currentPassword
+        - newPassword
+      properties:
+        currentPassword:
+          type: string
+          minLength: 6
+          maxLength: 100
+        newPassword:
+          type: string
+          minLength: 6
+          maxLength: 100
+
+    # --- Família ---
+
+    JoinFamilyRequest:
+      type: object
+      required:
+        - inviteCode
+      properties:
+        inviteCode:
+          type: string
+          minLength: 1
+          maxLength: 30
+
+    CreateFamilyRequest:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          minLength: 1
+
+    UpdateFamilyRequest:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          minLength: 1
+
+    UpdateResponsibleRoleRequest:
+      type: object
+      required:
+        - newRole
+      properties:
+        newRole:
+          $ref: '#/components/schemas/FamilyRole'
+
+    AddChildFamilyRequest:
+      type: object
+      required:
+        - username
+      properties:
+        username:
+          type: string
+          minLength: 3
+          maxLength: 30
+
+    # ----------------------------------------------------------
+    # FAMILY ENUMS
+    # ----------------------------------------------------------
+
+    # --- Tarefas ---
+
+    CreateTaskRequest:
+      type: object
+      description: Envio via JSON (sem upload de arquivo). A família vem da URL.
+      required:
+        - title
+        - category
+        - points
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Título da tarefa.
+        description:
+          type: string
+          maxLength: 500
+          nullable: true
+          description: Descrição detalhada da tarefa.
+        category:
+          $ref: '#/components/schemas/TaskCategory'
+        points:
+          type: integer
+          minimum: 1
+          maximum: 100000
+          description: Quantidade de pontos atribuídos ao concluir a tarefa.
+        dueDate:
+          type: string
+          format: date-time
+          nullable: true
+          description: Data limite para conclusão da tarefa. Não pode ser anterior à data atual.
+        requiredProof:
+          type: boolean
+          description: Indica se a conclusão da tarefa requer comprovação por foto.
+
+    CreateTaskMultipartRequest:
+      type: object
+      description: |
+        Envio via multipart/form-data. A família vem da URL.
+        Campos numéricos e booleanos são enviados como texto.
+      required:
+        - title
+        - category
+        - points
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Título da tarefa.
+        description:
+          type: string
+          maxLength: 500
+          description: Descrição detalhada da tarefa.
+        category:
+          $ref: '#/components/schemas/TaskCategory'
+        points:
+          type: integer
+          minimum: 1
+          maximum: 100000
+          description: Quantidade de pontos atribuídos ao concluir a tarefa.
+        dueDate:
+          type: string
+          format: date-time
+          description: Data limite para conclusão. String vazia equivale a sem data. Não pode ser anterior à data atual.
+        requiredProof:
+          type: boolean
+          description: Enviar `true` ou `false`.
+        image:
+          $ref: '#/components/schemas/ImageFile'
+
+    UpdateTaskRequest:
+      type: object
+      description: Corpo JSON (sem imagem). Informe pelo menos um campo para atualizar.
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Título da tarefa.
+        description:
+          type: string
+          maxLength: 500
+          nullable: true
+          description: Descrição da tarefa. Pode ser null para remover.
+        category:
+          $ref: '#/components/schemas/TaskCategory'
+        points:
+          type: integer
+          minimum: 1
+          maximum: 100000
+          description: Quantidade de pontos da tarefa.
+        dueDate:
+          type: string
+          format: date-time
+          nullable: true
+          description: Data limite para conclusão. Pode ser null para remover. Quando informada, não pode ser anterior à data atual.
+        requiredProof:
+          type: boolean
+          description: Indica se requer comprovação por foto.
+        removeImage:
+          type: boolean
+          description: Quando true, remove a imagem atual. Não pode ser combinado com o envio de uma imagem nova.
+
+    UpdateTaskMultipartRequest:
+      type: object
+      description: |
+        Envio via multipart/form-data. Informe pelo menos um campo ou uma imagem.
+        Campos numéricos e booleanos são enviados como texto.
+        Não envie `image` junto com `removeImage=true`.
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Título da tarefa.
+        description:
+          type: string
+          maxLength: 500
+          description: Descrição da tarefa.
+        category:
+          $ref: '#/components/schemas/TaskCategory'
+        points:
+          type: integer
+          minimum: 1
+          description: Quantidade de pontos da tarefa.
+        dueDate:
+          type: string
+          format: date-time
+          description: Data limite para conclusão. String vazia remove a data.
+        requiredProof:
+          type: boolean
+          description: Enviar `true` ou `false`.
+        removeImage:
+          type: boolean
+          description: Enviar `true` para remover a imagem atual. Não enviar junto com `image`.
+        image:
+          $ref: '#/components/schemas/ImageFile'
+
+    # --- Envios de Tarefas (TaskCompletion) ---
+
+    SubmitTaskCompletionMultipartRequest:
+      type: object
+      description: |
+        Envio via multipart/form-data. O campo `proof` é obrigatório quando `requiredProof = true`
+        e proibido quando `requiredProof = false`.
+      properties:
+        proof:
+          $ref: '#/components/schemas/ImageFile'
+
+    RejectTaskCompletionRequest:
+      type: object
+      description: Corpo opcional para informar o motivo da recusa.
+      properties:
+        rejectionReason:
+          type: string
+          maxLength: 500
+          nullable: true
+          description: Motivo opcional da recusa do envio.
+
+    # --- Recompensas ---
+
+    CreateRewardRequest:
+      type: object
+      description: Envio via JSON (sem upload de arquivo). `redeemedQuantity` não é aceito e é ignorado se enviado.
+      required:
+        - name
+        - type
+        - costPoints
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 500
+          nullable: true
+        type:
+          $ref: '#/components/schemas/RewardType'
+        costPoints:
+          type: integer
+          minimum: 1
+          maximum: 100000
+          description: Custo da recompensa em pontos.
+        redemptionLimit:
+          type: integer
+          minimum: 1
+          maximum: 100000
+          nullable: true
+          description: Quantidade máxima de resgates da recompensa (`null` ou ausente = ilimitado). Quando `redeemedQuantity` atinge este limite, novos resgates retornam `409`.
+        active:
+          type: boolean
+          default: true
+          description: Quando false, a recompensa fica oculta para as crianças.
+
+    CreateRewardMultipartRequest:
+      type: object
+      description: |
+        Envio via multipart/form-data. Campos numéricos e booleanos são enviados como texto.
+        Para deixar `description` ou `redemptionLimit` sem valor, omita o campo ou envie string vazia.
+      required:
+        - name
+        - type
+        - costPoints
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 500
+          description: String vazia equivale a sem descrição.
+        type:
+          $ref: '#/components/schemas/RewardType'
+        costPoints:
+          type: integer
+          minimum: 1
+          maximum: 100000
+        redemptionLimit:
+          type: integer
+          minimum: 1
+          description: Quantidade máxima de resgates da recompensa. String vazia ou ausente significa ilimitado. Quando `redeemedQuantity` atinge este limite, novos resgates retornam `409`.
+        active:
+          type: boolean
+          default: true
+          description: Enviar `true` ou `false`.
+        image:
+          $ref: '#/components/schemas/ImageFile'
+
+    UpdateRewardRequest:
+      type: object
+      description: |
+        Corpo JSON (sem imagem). Informe pelo menos um campo.
+        `redeemedQuantity` não é aceito e é ignorado se enviado.
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 500
+          nullable: true
+          description: Pode ser null para remover.
+        type:
+          $ref: '#/components/schemas/RewardType'
+        costPoints:
+          type: integer
+          minimum: 1
+          maximum: 100000
+        redemptionLimit:
+          type: integer
+          minimum: 1
+          maximum: 100000
+          nullable: true
+          description: 'Quantidade máxima de resgates (`null` remove o limite). Não pode ser menor que `redeemedQuantity` (unidades comprometidas: pendentes + aprovadas; retorna `409`).'
+        active:
+          type: boolean
+          description: Alterna a visibilidade para as crianças. Se omitido, não é alterado.
+        removeImage:
+          type: boolean
+          description: Quando true, remove a imagem atual. Não pode ser combinado com o envio de uma imagem nova.
+
+    UpdateRewardMultipartRequest:
+      type: object
+      description: |
+        Envio via multipart/form-data. Informe pelo menos um campo ou uma imagem.
+        Multipart não tem `null`: para limpar `description` ou `redemptionLimit`, envie string vazia.
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 500
+          description: String vazia remove a descrição.
+        type:
+          $ref: '#/components/schemas/RewardType'
+        costPoints:
+          type: integer
+          minimum: 1
+          maximum: 100000
+        redemptionLimit:
+          type: integer
+          minimum: 1
+          description: 'String vazia remove o limite. Não pode ser menor que `redeemedQuantity` (unidades comprometidas: pendentes + aprovadas; retorna `409`).'
+        active:
+          type: boolean
+          description: Enviar `true` ou `false`.
+        removeImage:
+          type: boolean
+          description: Enviar `true` para remover a imagem atual. Não enviar junto com `image`.
+        image:
+          $ref: '#/components/schemas/ImageFile'
+
+    Reward:
+      description: Recompensa da família. Não expõe quem a criou.
+      allOf:
+        - $ref: '#/components/schemas/FamilyReward'
+        - type: object
+          required:
+            - familyId
+          properties:
+            familyId:
+              type: string
+              format: uuid
+
+    # ----------------------------------------------------------
+    # ENUMS
+    # Enumerações e valores padronizados utilizados na API.
+    # ----------------------------------------------------------
+
+    FamilyRole:
+      type: string
+      enum:
+        - ADMINISTRADOR
+        - RESPONSAVEL
+
+    TaskCategory:
+      type: string
+      enum:
+        - LEITURA
+        - LIMPEZA
+        - ORGANIZACAO
+        - ESTUDO
+        - ATIVIDADE_FISICA
+        - BANHO
+        - HIGIENE
+        - ALIMENTACAO
+        - COMPORTAMENTO
+        - RESPONSABILIDADE
+        - AJUDA_DOMESTICA
+        - PET
+        - OUTRO
+
+    TaskStatus:
+      type: string
+      enum:
+        - ABERTA
+        - EM_ANALISE
+        - FECHADA
+
+    TaskCompletionStatus:
+      type: string
+      enum:
+        - EM_ANALISE
+        - APROVADA
+        - RECUSADA
+
+    RewardType:
+      type: string
+      enum:
+        - ITEM
+        - PRIVILEGIO
+        - DINHEIRO
+        - PASSEIO
+        - TEMPO_TELA
+        - OUTRO
+
+    RewardRedemptionStatus:
+      type: string
+      enum:
+        - PENDENTE
+        - APROVADO
+        - RECUSADO
+
+    # ----------------------------------------------------------
+    # FAMILY RESPONSES
+    # ----------------------------------------------------------
+
+
+    # ----------------------------------------------------------
+    # RESPONSES
+    # Cargas úteis de dados retornadas nos corpos das respostas (campo data).
+    # ----------------------------------------------------------
+
+    # --- Auth / Me ---
+
+    MeResponse:
+      oneOf:
+        - $ref: '#/components/schemas/MeResponsible'
+        - $ref: '#/components/schemas/MeChild'
+      discriminator:
+        propertyName: role
+
+    MeResponsible:
+      type: object
+      required:
+        - role
+        - user
+      properties:
+        role:
+          type: string
+          enum:
+            - RESPONSIBLE
+        user:
+          $ref: '#/components/schemas/ResponsiblePublic'
+
+    MeChild:
+      type: object
+      required:
+        - role
+        - user
+      properties:
+        role:
+          type: string
+          enum:
+            - CHILD
+        user:
+          $ref: '#/components/schemas/ChildPublic'
+
+    # ----------------------------------------------------------
+    # CHILD REQUESTS / RESPONSES
+    # ----------------------------------------------------------
+
+    # --- Criança ---
+
+    ChildCreatedResponse:
+      type: object
+      required:
+        - id
+        - name
+        - username
+        - photoUrl
+        - createdAt
+        - loginCode
+        - recoveryEmail
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        username:
+          type: string
+        photoUrl:
+          $ref: '#/components/schemas/PhotoUrl'
+        createdAt:
+          type: string
+          format: date-time
+        loginCode:
+          type: string
+        recoveryEmail:
+          type: string
+          format: email
+
+    ChildLoginResponse:
+      type: object
+      required:
+        - accessToken
+        - user
+      properties:
+        accessToken:
+          type: string
+        user:
+          $ref: '#/components/schemas/ChildPublic'
+
+    # ----------------------------------------------------------
+    # RESPONSIBLE REQUESTS / RESPONSES
+    # ----------------------------------------------------------
+
+    # --- Responsável ---
+
+    ResponsibleLoginResponse:
+      type: object
+      required:
+        - accessToken
+        - user
+      properties:
+        accessToken:
+          type: string
+        user:
+          $ref: '#/components/schemas/ResponsiblePublic'
+
+    # ----------------------------------------------------------
+    # FAMILY REQUESTS
+    # ----------------------------------------------------------
+
+    # --- Família ---
+
+    FamilySummary:
+      $ref: '#/components/schemas/FamilyPublic'
+
+    FamilySummaryAdmin:
+      allOf:
+        - $ref: '#/components/schemas/FamilySummary'
+        - type: object
+          required:
+            - inviteCode
+          properties:
+            inviteCode:
+              type: string
+
+    FamilyCreated:
+      type: object
+      required:
+        - id
+        - name
+        - inviteCode
+        - createdAt
+        - role
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        inviteCode:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        role:
+          $ref: '#/components/schemas/FamilyRole'
+
+    FamilyChild:
+      type: object
+      required:
+        - id
+        - childId
+        - points
+        - createdAt
+        - child
+      properties:
+        id:
+          type: string
+          format: uuid
+        childId:
+          type: string
+          format: uuid
+        points:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        child:
+          type: object
+          required:
+            - id
+            - name
+            - username
+            - photoUrl
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+            username:
+              type: string
+            photoUrl:
+              $ref: '#/components/schemas/PhotoUrl'
+
+    FamilyResponsible:
+      type: object
+      required:
+        - id
+        - responsibleId
+        - role
+        - createdAt
+        - responsible
+      properties:
+        id:
+          type: string
+          format: uuid
+        responsibleId:
+          type: string
+          format: uuid
+        role:
+          $ref: '#/components/schemas/FamilyRole'
+        createdAt:
+          type: string
+          format: date-time
+        responsible:
+          type: object
+          required:
+            - id
+            - name
+            - photoUrl
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+            photoUrl:
+              $ref: '#/components/schemas/PhotoUrl'
+
+    FamilyTask:
+      type: object
+      required:
+        - id
+        - title
+        - description
+        - category
+        - points
+        - dueDate
+        - requiredProof
+        - status
+        - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        description:
+          type: string
+          nullable: true
+        category:
+          $ref: '#/components/schemas/TaskCategory'
+        points:
+          type: integer
+        dueDate:
+          type: string
+          format: date-time
+          nullable: true
+        requiredProof:
+          type: boolean
+        status:
+          $ref: '#/components/schemas/TaskStatus'
+        createdAt:
+          type: string
+          format: date-time
+
+    FamilyReward:
+      type: object
+      description: Recompensa dentro dos detalhes da família. Crianças só recebem recompensas ativas.
+      required:
+        - id
+        - name
+        - description
+        - type
+        - costPoints
+        - redemptionLimit
+        - redeemedQuantity
+        - imageUrl
+        - active
+        - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        type:
+          $ref: '#/components/schemas/RewardType'
+        costPoints:
+          type: integer
+        redemptionLimit:
+          type: integer
+          nullable: true
+          description: Quantidade máxima de resgates da recompensa (`null` = ilimitado). Quando `redeemedQuantity` atinge este limite, a recompensa não pode mais ser resgatada (`409`). Não pode ser definido abaixo de `redeemedQuantity` (`409`).
+        redeemedQuantity:
+          type: integer
+          description: Quantidade de unidades já comprometidas da recompensa (resgates pendentes + aprovados). Resgates recusados devolvem a unidade.
+        imageUrl:
+          $ref: '#/components/schemas/ImageUrl'
+        active:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+
+
+    FamilyDetails:
+      type: object
+      required:
+        - id
+        - name
+        - inviteCode
+        - createdAt
+        - children
+        - responsibles
+        - tasks
+        - rewards
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        inviteCode:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        children:
+          type: array
+          items:
+            $ref: '#/components/schemas/FamilyChild'
+        responsibles:
+          type: array
+          items:
+            $ref: '#/components/schemas/FamilyResponsible'
+        tasks:
+          type: array
+          items:
+            $ref: '#/components/schemas/FamilyTask'
+        rewards:
+          type: array
+          items:
+            $ref: '#/components/schemas/FamilyReward'
+
+    FamilyDetailsPublic:
+      allOf:
+        - $ref: '#/components/schemas/FamilyDetails'
+      description: Detalhes da família sem o código de convite.
+
+    FamilyResponsibleRole:
+      type: object
+      required:
+        - id
+        - familyId
+        - responsibleId
+        - role
+        - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        familyId:
+          type: string
+          format: uuid
+        responsibleId:
+          type: string
+          format: uuid
+        role:
+          $ref: '#/components/schemas/FamilyRole'
+        createdAt:
+          type: string
+          format: date-time
+
+    # ----------------------------------------------------------
+    # COMMON RESPONSE DATA
+    # ----------------------------------------------------------
+
+    # --- Dados Comuns ---
+
+    LoginCode:
+      type: object
+      required:
+        - loginCode
+      properties:
+        loginCode:
+          type: string
+
+    HealthData:
+      type: object
+      required:
+        - database
+      properties:
+        database:
+          type: string
+          example: connected
+
+    # ----------------------------------------------------------
+    # COMMON WRAPPERS
+    # ----------------------------------------------------------
+
+
+    # ----------------------------------------------------------
+    # RESPONSE WRAPPERS
+    # Envelopes padronizados de resposta da API (success, code, message, data).
+    # ----------------------------------------------------------
+
+    MeResponseWrapper:
+      type: object
+      required:
+        - success
+        - code
+        - message
+        - data
+      properties:
+        success:
+          type: boolean
+          example: true
+        code:
+          type: string
+          example: FETCHED
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/MeResponse'
+
+    ChildCreatedResponseWrapper:
+      type: object
+      required:
+        - success
+        - code
+        - message
+        - data
+      properties:
+        success:
+          type: boolean
+          example: true
+        code:
+          type: string
+          example: CREATED
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/ChildCreatedResponse'
+
+    ChildLoginResponseWrapper:
+      type: object
+      required:
+        - success
+        - code
+        - message
+        - data
+      properties:
+        success:
+          type: boolean
+          example: true
+        code:
+          type: string
+          example: FETCHED
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/ChildLoginResponse'
+
+    ChildPublicResponseWrapper:
+      type: object
+      required:
+        - success
+        - code
+        - message
+        - data
+      properties:
+        success:
+          type: boolean
+          example: true
+        code:
+          type: string
+          example: UPDATED
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/ChildPublic'
+
+    ResponsiblePublicResponseWrapper:
+      type: object
+      required:
+        - success
+        - code
+        - message
+        - data
+      properties:
+        success:
+          type: boolean
+          example: true
+        code:
+          type: string
+          example: CREATED
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/ResponsiblePublic'
+
+    ResponsibleLoginResponseWrapper:
+      type: object
+      required:
+        - success
+        - code
+        - message
+        - data
+      properties:
+        success:
+          type: boolean
+          example: true
+        code:
+          type: string
+          example: FETCHED
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/ResponsibleLoginResponse'
+
+    FamilySummaryResponseWrapper:
+      type: object
+      required:
+        - success
+        - code
+        - message
+        - data
+      properties:
+        success:
+          type: boolean
+          example: true
+        code:
+          type: string
+          example: FETCHED
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/FamilySummary'
+
+    FamilySummaryAdminResponseWrapper:
+      type: object
+      required:
+        - success
+        - code
+        - message
+        - data
+      properties:
+        success:
+          type: boolean
+          example: true
+        code:
+          type: string
+          example: UPDATED
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/FamilySummaryAdmin'
+
+    FamilyCreatedResponseWrapper:
+      type: object
+      required:
+        - success
+        - code
+        - message
+        - data
+      properties:
+        success:
+          type: boolean
+          example: true
+        code:
+          type: string
+          example: CREATED
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/FamilyCreated'
+
+    FamilyListResponseWrapper:
+      type: object
+      required:
+        - success
+        - code
+        - message
+        - data
+      properties:
+        success:
+          type: boolean
+          example: true
+        code:
+          type: string
+          example: FETCHED
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            oneOf:
+              - $ref: '#/components/schemas/FamilySummary'
+              - $ref: '#/components/schemas/FamilySummaryAdmin'
+
+    FamilyDetailsResponseWrapper:
+      type: object
+      required:
+        - success
+        - code
+        - message
+        - data
+      properties:
+        success:
+          type: boolean
+          example: true
+        code:
+          type: string
+          example: FETCHED
+        message:
+          type: string
+        data:
+          oneOf:
+            - $ref: '#/components/schemas/FamilyDetails'
+            - $ref: '#/components/schemas/FamilyDetailsPublic'
+
+    FamilyResponsibleRoleResponseWrapper:
+      type: object
+      required:
+        - success
+        - code
+        - message
+        - data
+      properties:
+        success:
+          type: boolean
+          example: true
+        code:
+          type: string
+          example: UPDATED
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/FamilyResponsibleRole'
+
+    FamilyChildResponseWrapper:
+      type: object
+      required:
+        - success
+        - code
+        - message
+        - data
+      properties:
+        success:
+          type: boolean
+          example: true
+        code:
+          type: string
+          example: CREATED
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/FamilyChild'
+
+    ChildPointsResponse:
+      type: object
+      required:
+        - childId
+        - familyId
+        - points
+      properties:
+        childId:
+          type: string
+          format: uuid
+        familyId:
+          type: string
+          format: uuid
+        points:
+          type: integer
+          example: 45
+
+    ChildPointsResponseWrapper:
+      type: object
+      required:
+        - success
+        - code
+        - message
+        - data
+      properties:
+        success:
+          type: boolean
+          example: true
+        code:
+          type: string
+          example: FETCHED
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/ChildPointsResponse'
+
+    LoginCodeResponseWrapper:
+      type: object
+      required:
+        - success
+        - code
+        - message
+        - data
+      properties:
+        success:
+          type: boolean
+          example: true
+        code:
+          type: string
+          example: UPDATED
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/LoginCode'
+
+    TaskPublicResponseWrapper:
+      type: object
+      required:
+        - success
+        - code
+        - message
+        - data
+      properties:
+        success:
+          type: boolean
+          example: true
+        code:
+          type: string
+          example: FETCHED
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/TaskPublic'
+
+    TaskListResponseWrapper:
+      type: object
+      required:
+        - success
+        - code
+        - message
+        - data
+      properties:
+        success:
+          type: boolean
+          example: true
+        code:
+          type: string
+          example: FETCHED
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/TaskPublic'
+
+    TaskCompletionPublicResponseWrapper:
+      type: object
+      required:
+        - success
+        - code
+        - message
+        - data
+      properties:
+        success:
+          type: boolean
+          example: true
+        code:
+          type: string
+          example: CREATED
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/TaskCompletionPublic'
+
+    TaskCompletionListResponseWrapper:
+      type: object
+      required:
+        - success
+        - code
+        - message
+        - data
+      properties:
+        success:
+          type: boolean
+          example: true
+        code:
+          type: string
+          example: FETCHED
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/TaskCompletionPublic'
+
+    RewardResponseWrapper:
+      type: object
+      required:
+        - success
+        - code
+        - message
+        - data
+      properties:
+        success:
+          type: boolean
+          example: true
+        code:
+          type: string
+          example: FETCHED
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/Reward'
+
+    RewardRedemptionChild:
+      type: object
+      required:
+        - id
+        - name
+        - photoUrl
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        photoUrl:
+          $ref: '#/components/schemas/PhotoUrl'
+
+    RewardRedemption:
+      type: object
+      description: Registro de resgate de recompensa com snapshot do nome e custo no momento da solicitação.
+      required:
+        - id
+        - familyId
+        - rewardId
+        - rewardName
+        - costPoints
+        - status
+        - approvedById
+        - createdAt
+        - approvedAt
+        - child
+      properties:
+        id:
+          type: string
+          format: uuid
+        familyId:
+          type: string
+          format: uuid
+        rewardId:
+          type: string
+          format: uuid
+          nullable: true
+          description: ID da recompensa original, ou `null` quando a recompensa foi excluída após o resgate.
+        rewardName:
+          type: string
+          description: Nome da recompensa no momento da solicitação (snapshot).
+        costPoints:
+          type: integer
+          description: Custo em pontos no momento da solicitação (snapshot).
+        status:
+          $ref: '#/components/schemas/RewardRedemptionStatus'
+        approvedById:
+          type: string
+          format: uuid
+          nullable: true
+          description: ID do responsável que aprovou ou recusou o resgate (`null` se pendente ou se o responsável foi excluído).
+        createdAt:
+          type: string
+          format: date-time
+        approvedAt:
+          type: string
+          format: date-time
+          nullable: true
+        child:
+          $ref: '#/components/schemas/RewardRedemptionChild'
+
+    RewardRedemptionResponseWrapper:
+      type: object
+      required:
+        - success
+        - code
+        - message
+        - data
+      properties:
+        success:
+          type: boolean
+          example: true
+        code:
+          type: string
+          example: CREATED
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/RewardRedemption'
+
+    RewardRedemptionListResponseWrapper:
+      type: object
+      required:
+        - success
+        - code
+        - message
+        - data
+      properties:
+        success:
+          type: boolean
+          example: true
+        code:
+          type: string
+          example: FETCHED
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/RewardRedemption'
+
+    UpdatedResponse:
+      type: object
+      required:
+        - success
+        - code
+        - message
+        - data
+      properties:
+        success:
+          type: boolean
+          example: true
+        code:
+          type: string
+          example: UPDATED
+        message:
+          type: string
+        data:
+          nullable: true
+          example: null
+
+    DeletedResponse:
+      type: object
+      required:
+        - success
+        - code
+        - message
+        - data
+      properties:
+        success:
+          type: boolean
+          example: true
+        code:
+          type: string
+          example: DELETED
+        message:
+          type: string
+        data:
+          nullable: true
+          example: null
+
+    HealthResponseWrapper:
+      type: object
+      required:
+        - success
+        - code
+        - message
+        - data
+      properties:
+        success:
+          type: boolean
+          example: true
+        code:
+          type: string
+          example: HEALTH_CHECK_OK
+        message:
+          type: string
+          example: Serviço operacional
+        data:
+          $ref: '#/components/schemas/HealthData'
