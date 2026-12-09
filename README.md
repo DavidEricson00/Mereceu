@@ -31,6 +31,46 @@ Built as an academic project at **IFCE**, inspired by positive reinforcement, to
 
 ---
 
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center">
+      <img src="https://i.imgur.com/kwnkhXw.jpeg" alt="Welcome Screen" width="200" /><br />
+      <sub><b>Welcome</b></sub>
+    </td>
+    <td align="center">
+      <img src="https://i.imgur.com/sucoUhp.jpeg" alt="Role Selection" width="200" /><br />
+      <sub><b>Role Selection</b></sub>
+    </td>
+    <td align="center">
+      <img src="https://i.imgur.com/7XdB9rk.jpeg" alt="Guardian Home" width="200" /><br />
+      <sub><b>Guardian Home</b></sub>
+    </td>
+    <td align="center">
+      <img src="https://i.imgur.com/sucoUhp.jpeg" alt="Guardian Family Home" width="200" /><br />
+      <sub><b>Guardian Family Home</b></sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <img src="https://i.imgur.com/sucoUhp.jpeg" alt="Guardian Tasks" width="200" /><br />
+      <sub><b>Guardian Tasks</b></sub>
+    </td>
+    <td align="center">
+      <img src="https://i.imgur.com/sucoUhp.jpeg" alt="Guardian Rewards" width="200" /><br />
+      <sub><b>Guardian Rewards</b></sub>
+    </td>
+    <td align="center">
+      <img src="https://i.imgur.com/sucoUhp.jpeg" alt="Child Family Home" width="200" /><br />
+      <sub><b>Child Family Home</b></sub>
+    </td>
+    <td></td>
+  </tr>
+</table>
+
+---
+
 ## Tech Stack
 
 | Layer                 | Technologies                                                                                                                                                   |
