@@ -33,8 +33,11 @@ export const taskCompletionReviewerSummarySchema = z.object({
 
 export const taskCompletionResponseSchema = z.object({
   id: z.string().uuid(),
-  taskId: z.string().uuid(),
+  taskId: z.string().uuid().nullable(),
   childId: z.string().uuid(),
+  taskTitle: z.string(),
+  taskPoints: z.number().int(),
+  taskCategory: taskCategorySchema,
   status: taskCompletionStatusSchema,
   completedAt: z.coerce.date(),
   reviewedById: z.string().uuid().nullable(),
@@ -42,7 +45,7 @@ export const taskCompletionResponseSchema = z.object({
   rejectionReason: z.string().nullable(),
   proofUrl: z.string().nullable(),
 
-  task: taskCompletionTaskSummarySchema,
+  task: taskCompletionTaskSummarySchema.nullable(),
   child: taskCompletionChildSummarySchema,
   reviewedBy: taskCompletionReviewerSummarySchema.nullable(),
 });

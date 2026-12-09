@@ -5,6 +5,7 @@ import {
   deleteTask,
   getTask,
   listTasks,
+  reopenTask,
   updateTask,
 } from '@services/task.service.js';
 import { successResponse } from '@utils/api-response.js';
@@ -108,6 +109,26 @@ export async function update(req: Request, res: Response, next: NextFunction) {
         successResponse(
           SUCCESS_CODES.UPDATED,
           'Tarefa atualizada com sucesso.',
+          task,
+        ),
+      );
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function reopen(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { familyId, taskId } = taskParamsSchema.parse(req.params);
+
+    const task = await reopenTask(familyId, taskId, req.user.id);
+
+    return res
+      .status(HTTP_STATUS.OK)
+      .json(
+        successResponse(
+          SUCCESS_CODES.UPDATED,
+          'Tarefa reaberta com sucesso.',
           task,
         ),
       );

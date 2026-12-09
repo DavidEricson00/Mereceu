@@ -30,7 +30,10 @@ apiClient.interceptors.response.use(
     if (error.response) {
       const body = error.response.data;
 
-      if (error.response.status === 401) {
+      if (
+        error.response.status === 401 &&
+        (!body?.code || body.code === ERROR_CODES.UNAUTHORIZED)
+      ) {
         await tokenStorage.clearToken();
       }
 

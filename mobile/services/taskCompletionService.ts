@@ -189,12 +189,21 @@ export async function approveTaskCompletion(
 export async function rejectTaskCompletion(
   familyId: string,
   completionId: string,
+  rejectionReason?: string | null,
 ): Promise<TaskCompletionResponse> {
+  const trimmedReason =
+    typeof rejectionReason === 'string' ? rejectionReason.trim() : rejectionReason;
+
+  const body =
+    trimmedReason === undefined
+      ? {}
+      : { rejectionReason: trimmedReason === '' ? null : trimmedReason };
+
   const { data } = await apiClient.patch<
     ApiSuccessBody<unknown>
   >(
     `${completionEndpoint(familyId, completionId)}/reject`,
-    {},
+    body,
   );
 
   return parseResponse(
@@ -215,11 +224,11 @@ export async function cancelTaskCompletion(
 export async function refreshCompletionProofUrl(
   familyId: string,
   completionId: string,
-  taskId: string,
+  taskId?: string,
 ): Promise<string | null> {
   const completions = await getTaskCompletions(
     familyId,
-    { taskId },
+    taskId ? { taskId } : {},
   );
 
   const completion = completions.find(

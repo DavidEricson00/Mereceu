@@ -133,6 +133,7 @@ const familyDetailsSelect = {
   ...familySelect,
 
   children: {
+    where: { leftAt: null },
     select: {
       id: true,
       childId: true,
@@ -219,7 +220,7 @@ export async function findAllByUserId(
   const where =
     userRole === 'RESPONSIBLE'
       ? { responsibles: { some: { responsibleId: userId } } }
-      : { children: { some: { childId: userId } } };
+      : { children: { some: { childId: userId, leftAt: null } } };
 
   return prisma.family.findMany({
     where,
@@ -333,8 +334,8 @@ export async function findChildPoints(
   familyId: string,
   childId: string,
 ): Promise<ChildPointsResponse | null> {
-  return prisma.familyChild.findUnique({
-    where: { familyId_childId: { familyId, childId } },
+  return prisma.familyChild.findFirst({
+    where: { familyId, childId, leftAt: null },
     select: {
       childId: true,
       familyId: true,
@@ -347,8 +348,8 @@ export async function findChildLink(
   familyId: string,
   childId: string,
 ): Promise<FamilyChildData | null> {
-  return prisma.familyChild.findUnique({
-    where: { familyId_childId: { familyId, childId } },
+  return prisma.familyChild.findFirst({
+    where: { familyId, childId, leftAt: null },
     select: familyChildSelect,
   });
 }
@@ -357,8 +358,10 @@ export async function addChild(
   familyId: string,
   childId: string,
 ): Promise<FamilyChildData> {
-  return prisma.familyChild.create({
-    data: { familyId, childId },
+  return prisma.familyChild.upsert({
+    where: { familyId_childId: { familyId, childId } },
+    create: { familyId, childId },
+    update: { leftAt: null },
     select: familyChildSelect,
   });
 }
@@ -367,8 +370,9 @@ export async function removeChild(
   familyId: string,
   childId: string,
 ): Promise<void> {
-  await prisma.familyChild.delete({
+  await prisma.familyChild.update({
     where: { familyId_childId: { familyId, childId } },
+    data: { leftAt: new Date() },
   });
 }
 

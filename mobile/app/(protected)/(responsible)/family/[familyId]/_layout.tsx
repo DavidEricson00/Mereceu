@@ -1,9 +1,16 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, Tabs, useGlobalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
 
-import { Colors } from '@/constants/colors';
+import {
+  APP_ICONS,
+  Colors,
+  FontFamily,
+  IconSize,
+  Spacing,
+  TouchTarget,
+} from '@/constants/theme';
 import { getFamilyById } from '@/services/familyService';
 
 export default function ResponsibleFamilyLayout() {
@@ -29,7 +36,7 @@ export default function ResponsibleFamilyLayout() {
       }
     }
 
-    loadFamilyName();
+    void loadFamilyName();
 
     return () => {
       isMounted = false;
@@ -43,34 +50,45 @@ export default function ResponsibleFamilyLayout() {
   return (
     <Tabs
       screenOptions={{
+        animation: 'none',
         headerShown: true,
         headerTitle: familyName,
         headerTitleAlign: 'left',
-        headerStyle: {
-          backgroundColor: '#FFFFFF',
+        headerTitleStyle: {
+          fontFamily: FontFamily.displaySemiBold,
+          fontSize: 20,
+          color: Colors.textDark,
         },
-        headerShadowVisible: true,
+        headerStyle: {
+          backgroundColor: Colors.surface,
+        },
+        headerShadowVisible: false,
         headerTintColor: Colors.textDark,
         headerLeft: () => (
           <Pressable
             onPress={handleBackToHome}
-            hitSlop={12}
             accessibilityRole="button"
             accessibilityLabel="Voltar para a página inicial"
-            style={{ marginLeft: 16, marginRight: 12 }}
+            style={styles.backButton}
           >
             <Ionicons
-              name="arrow-back"
-              size={24}
+              name={APP_ICONS.back}
+              size={IconSize.md}
               color={Colors.textDark}
             />
           </Pressable>
         ),
-        tabBarActiveTintColor: '#004AC6',
-        tabBarInactiveTintColor: '#737686',
+        tabBarActiveTintColor: Colors.primary,
+        tabBarInactiveTintColor: Colors.textGray,
+        tabBarLabelStyle: {
+          fontFamily: FontFamily.bodySemiBold,
+          fontSize: 11,
+        },
         tabBarStyle: {
-          backgroundColor: '#FFFFFF',
-          borderTopColor: '#C3C6D7',
+          backgroundColor: Colors.surface,
+          borderTopColor: Colors.border,
+          minHeight: 62,
+          paddingTop: Spacing.xxs,
         },
       }}
     >
@@ -78,9 +96,9 @@ export default function ResponsibleFamilyLayout() {
         name="index"
         options={{
           title: 'Início',
-          tabBarIcon: ({ color, size }) => (
+          tabBarIcon: ({ color, size, focused }) => (
             <Ionicons
-              name="home-outline"
+              name={focused ? APP_ICONS.homeActive : APP_ICONS.home}
               size={size}
               color={color}
             />
@@ -92,9 +110,9 @@ export default function ResponsibleFamilyLayout() {
         name="tasks"
         options={{
           title: 'Tarefas',
-          tabBarIcon: ({ color, size }) => (
+          tabBarIcon: ({ color, size, focused }) => (
             <Ionicons
-              name="checkmark-circle-outline"
+              name={focused ? APP_ICONS.tasksActive : APP_ICONS.tasks}
               size={size}
               color={color}
             />
@@ -106,9 +124,9 @@ export default function ResponsibleFamilyLayout() {
         name="store"
         options={{
           title: 'Loja',
-          tabBarIcon: ({ color, size }) => (
+          tabBarIcon: ({ color, size, focused }) => (
             <Ionicons
-              name="storefront-outline"
+              name={focused ? APP_ICONS.storeActive : APP_ICONS.store}
               size={size}
               color={color}
             />
@@ -120,9 +138,23 @@ export default function ResponsibleFamilyLayout() {
         name="review"
         options={{
           title: 'Revisão',
-          tabBarIcon: ({ color, size }) => (
+          tabBarIcon: ({ color, size, focused }) => (
             <Ionicons
-              name="clipboard-outline"
+              name={focused ? APP_ICONS.reviewActive : APP_ICONS.review}
+              size={size}
+              color={color}
+            />
+          ),
+        }}
+      />
+
+      <Tabs.Screen
+        name="history"
+        options={{
+          title: 'Histórico',
+          tabBarIcon: ({ color, size, focused }) => (
+            <Ionicons
+              name={focused ? APP_ICONS.historyActive : APP_ICONS.history}
               size={size}
               color={color}
             />
@@ -134,9 +166,9 @@ export default function ResponsibleFamilyLayout() {
         name="family"
         options={{
           title: 'Família',
-          tabBarIcon: ({ color, size }) => (
+          tabBarIcon: ({ color, size, focused }) => (
             <Ionicons
-              name="people-outline"
+              name={focused ? APP_ICONS.familyActive : APP_ICONS.family}
               size={size}
               color={color}
             />
@@ -148,6 +180,7 @@ export default function ResponsibleFamilyLayout() {
         name="manage-family"
         options={{
           href: null,
+          headerTitle: 'Gerenciar família',
           headerLeft: () => (
             <Pressable
               onPress={() =>
@@ -157,14 +190,13 @@ export default function ResponsibleFamilyLayout() {
                   params: { familyId },
                 })
               }
-              hitSlop={12}
               accessibilityRole="button"
               accessibilityLabel="Voltar para a família"
-              style={{ marginLeft: 16, marginRight: 12 }}
+              style={styles.backButton}
             >
               <Ionicons
-                name="arrow-back"
-                size={24}
+                name={APP_ICONS.back}
+                size={IconSize.md}
                 color={Colors.textDark}
               />
             </Pressable>
@@ -174,3 +206,13 @@ export default function ResponsibleFamilyLayout() {
     </Tabs>
   );
 }
+
+const styles = StyleSheet.create({
+  backButton: {
+    minWidth: TouchTarget.min,
+    minHeight: TouchTarget.min,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: Spacing.xs,
+  },
+});

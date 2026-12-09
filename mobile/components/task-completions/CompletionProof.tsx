@@ -1,21 +1,24 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
-
 import {
   Modal,
   Pressable,
   StyleSheet,
-  Text,
   View,
   useWindowDimensions,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-import {
-  SafeAreaView,
-} from 'react-native-safe-area-context';
-
-import { Colors } from '@/constants/colors';
 import { RemoteImage } from '@/components/RemoteImage';
+import { AppText, Button } from '@/components/ui';
+import {
+  APP_ICONS,
+  Colors,
+  IconSize,
+  Radius,
+  Spacing,
+  TouchTarget,
+} from '@/constants/theme';
 
 interface CompletionProofProps {
   proofUrl: string | null;
@@ -33,23 +36,22 @@ export function CompletionProof({
     return (
       <View style={styles.empty}>
         <Ionicons
-          name="image-outline"
-          size={24}
+          name={APP_ICONS.image}
+          size={IconSize.md}
           color={Colors.textGray}
         />
-
-        <Text style={styles.emptyText}>
+        <AppText variant="caption" color="textGray" style={styles.emptyText}>
           Nenhuma comprovação enviada.
-        </Text>
+        </AppText>
       </View>
     );
   }
 
   return (
     <View style={styles.container}>
-      <Text style={styles.label}>
+      <AppText variant="label" color="textDark">
         Comprovação
-      </Text>
+      </AppText>
 
       <RemoteImage
         imageUrl={proofUrl}
@@ -57,21 +59,13 @@ export function CompletionProof({
         onRefreshUrl={onRefreshUrl}
       />
 
-      <Pressable
-        accessibilityRole="button"
+      <Button
+        title="Ver foto em tela cheia"
+        variant="ghost"
+        size="sm"
+        icon={APP_ICONS.expand}
         onPress={() => setVisible(true)}
-        style={styles.expandButton}
-      >
-        <Ionicons
-          name="expand-outline"
-          size={19}
-          color={Colors.primary}
-        />
-
-        <Text style={styles.expandText}>
-          Abrir em tela cheia
-        </Text>
-      </Pressable>
+      />
 
       <Modal
         visible={visible}
@@ -81,33 +75,33 @@ export function CompletionProof({
       >
         <SafeAreaView style={styles.modal}>
           <View style={styles.modalHeader}>
-            <Text style={styles.modalTitle}>
+            <AppText variant="subtitle" color="onPrimary">
               Comprovação
-            </Text>
+            </AppText>
 
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Fechar comprovação"
               onPress={() => setVisible(false)}
-              hitSlop={12}
+              style={styles.closeButton}
             >
               <Ionicons
-                name="close"
-                size={30}
-                color="#FFFFFF"
+                name={APP_ICONS.close}
+                size={IconSize.lg}
+                color={Colors.onPrimary}
               />
             </Pressable>
           </View>
 
           <View style={styles.modalContent}>
-            {visible && (
+            {visible ? (
               <RemoteImage
                 imageUrl={proofUrl}
                 height={Math.max(200, height - 180)}
                 onRefreshUrl={onRefreshUrl}
                 resizeMode="contain"
               />
-            )}
+            ) : null}
           </View>
         </SafeAreaView>
       </Modal>
@@ -117,65 +111,41 @@ export function CompletionProof({
 
 const styles = StyleSheet.create({
   container: {
-    gap: 10,
+    gap: Spacing.sm,
   },
-
-  label: {
-    color: Colors.textDark,
-    fontSize: 15,
-    fontWeight: '600',
-  },
-
   empty: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    padding: 12,
-    borderRadius: 10,
+    gap: Spacing.xs,
+    padding: Spacing.sm,
+    borderRadius: Radius.md,
+    borderCurve: 'continuous',
     backgroundColor: Colors.background,
   },
-
   emptyText: {
     flex: 1,
-    fontSize: 13,
-    color: Colors.textGray,
   },
-
-  expandButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 10,
-  },
-
-  expandText: {
-    color: Colors.primary,
-    fontWeight: '600',
-    fontSize: 14,
-  },
-
   modal: {
     flex: 1,
-    backgroundColor: '#101010',
+    backgroundColor: Colors.textDark,
   },
-
   modalHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: 20,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.sm,
   },
-
-  modalTitle: {
-    color: '#FFFFFF',
-    fontSize: 18,
-    fontWeight: '600',
+  closeButton: {
+    minWidth: TouchTarget.min,
+    minHeight: TouchTarget.min,
+    borderRadius: Radius.full,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-
   modalContent: {
     flex: 1,
     justifyContent: 'center',
-    padding: 12,
+    padding: Spacing.sm,
   },
 });

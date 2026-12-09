@@ -36,7 +36,7 @@ export async function findActiveReward(
   });
 }
 
-// Reserva atômica de pontos: só decrementa se o saldo cobrir o custo.
+// Reserva atômica de pontos: só decrementa se a criança estiver ativa na família e o saldo cobrir o custo.
 export async function reservePoints(
   tx: Tx,
   familyId: string,
@@ -44,7 +44,7 @@ export async function reservePoints(
   costPoints: number,
 ): Promise<number> {
   const { count } = await tx.familyChild.updateMany({
-    where: { familyId, childId, points: { gte: costPoints } },
+    where: { familyId, childId, leftAt: null, points: { gte: costPoints } },
     data: { points: { decrement: costPoints } },
   });
 
@@ -77,7 +77,7 @@ export async function releaseRewardUnit(
   });
 }
 
-// Devolução: count = 0 (criança removida da família) é aceitável.
+// Devolução: inclui vínculos com leftAt preenchido para preservar os pontos se a criança voltar.
 export async function refundPoints(
   tx: Tx,
   familyId: string,

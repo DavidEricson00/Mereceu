@@ -1,174 +1,193 @@
-import React from 'react';
-import {
-  View,
-  Text,
-  Image,
-  TouchableOpacity,
-  StyleSheet,
-} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Colors } from '@/constants/colors';
 import ScreenScrollView from '@/components/Screen';
+import { AppText, Card } from '@/components/ui';
+import {
+  APP_ICONS,
+  Colors,
+  IconSize,
+  Radius,
+  Spacing,
+} from '@/constants/theme';
 
 export default function SelectRoleScreen() {
   return (
-    <ScreenScrollView
-      style={styles.container}
-      contentContainerStyle={styles.content}
-    >
-      <Text style={styles.title}>Quem é você?</Text>
-
-      <Text style={styles.subtitle}>
-        Escolha seu perfil para criarmos o seu ambiente perfeito.
-      </Text>
-
-      {/* Responsável */}
-      <TouchableOpacity
-        style={styles.card}
-        onPress={() => router.push('/auth/responsible-login')}
-        activeOpacity={0.9}
+    <SafeAreaView style={styles.safe} edges={['top']}>
+      <ScreenScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
       >
-        <View style={styles.avatarCircle}>
-          <Image
-            source={require('@/assets/images/pai.png')}
-            style={styles.avatarImage}
-            resizeMode="cover"
-          />
+        <View style={styles.header}>
+          <AppText variant="display" style={styles.title}>
+            Quem vai usar?
+          </AppText>
+          <AppText variant="body" color="textSecondary" style={styles.subtitle}>
+            Escolha seu perfil para entrar no app.
+          </AppText>
         </View>
 
-        <Text style={styles.cardTitle}>Sou responsável</Text>
+        <View style={styles.cards}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Entrar como responsável"
+            onPress={() => router.push('/auth/responsible-login')}
+            style={({ pressed }) => [pressed && styles.pressed]}
+          >
+            <Card variant="elevated" style={styles.roleCard}>
+              <View style={[styles.avatarCircle, styles.responsibleCircle]}>
+                <Image
+                  source={require('@/assets/images/pai.png')}
+                  style={styles.avatarImage}
+                  resizeMode="cover"
+                />
+              </View>
 
-        <Text style={styles.cardText}>
-          Organizo tarefas, aprovo recompensas e acompanho o desenvolvimento.
-        </Text>
+              <AppText variant="title" style={styles.cardTitle}>
+                Sou responsável
+              </AppText>
+              <AppText
+                variant="body"
+                color="textSecondary"
+                style={styles.cardText}
+              >
+                Crio tarefas, aprovo conclusões e gerencio as recompensas da
+                família.
+              </AppText>
 
-        <View style={styles.arrowCircle}>
-          <Text style={styles.arrow}>→</Text>
+              <View style={styles.actionRow}>
+                <AppText variant="bodyBold" color="primary">
+                  Entrar como responsável
+                </AppText>
+                <Ionicons
+                  name={APP_ICONS.chevronRight}
+                  size={IconSize.sm}
+                  color={Colors.primary}
+                />
+              </View>
+            </Card>
+          </Pressable>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Entrar como filho"
+            onPress={() => router.push('/auth/child-login')}
+            style={({ pressed }) => [pressed && styles.pressed]}
+          >
+            <Card variant="gold" style={styles.roleCard}>
+              <View style={[styles.avatarCircle, styles.childCircle]}>
+                <Image
+                  source={require('@/assets/images/filho.png')}
+                  style={styles.avatarImage}
+                  resizeMode="cover"
+                />
+              </View>
+
+              <AppText variant="title" style={styles.cardTitle}>
+                Sou filho
+              </AppText>
+              <AppText
+                variant="body"
+                color="textSecondary"
+                style={styles.cardText}
+              >
+                Cumpro minhas missões, ganho pontos e troco por prêmios na loja.
+              </AppText>
+
+              <View style={[styles.actionRow, styles.childActionRow]}>
+                <AppText variant="bodyBold" color="goldDeep">
+                  Entrar como filho
+                </AppText>
+                <Ionicons
+                  name={APP_ICONS.chevronRight}
+                  size={IconSize.sm}
+                  color={Colors.goldDeep}
+                />
+              </View>
+            </Card>
+          </Pressable>
         </View>
-      </TouchableOpacity>
-
-      {/* Filho */}
-      <TouchableOpacity
-        style={styles.card}
-        onPress={() => router.push('/auth/child-login')}
-        activeOpacity={0.9}
-      >
-        <View style={[styles.avatarCircle, styles.childCircle]}>
-          <Image
-            source={require('@/assets/images/filho.png')}
-            style={styles.avatarImage}
-            resizeMode="cover"
-          />
-        </View>
-
-        <Text style={styles.cardTitle}>Sou filho</Text>
-
-        <Text style={styles.cardText}>
-          Completo minhas missões, conquisto pontos e resgato prêmios
-          incríveis.
-        </Text>
-
-        <View style={styles.arrowCircle}>
-          <Text style={styles.arrow}>→</Text>
-        </View>
-      </TouchableOpacity>
-    </ScreenScrollView>
+      </ScreenScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  safe: {
     flex: 1,
     backgroundColor: Colors.background,
   },
-
+  scroll: {
+    flex: 1,
+  },
   content: {
-    paddingHorizontal: 24,
-    paddingTop: 28,
+    paddingHorizontal: Spacing.xl,
+    paddingTop: Spacing.xl,
+    gap: Spacing.xl,
   },
-
+  header: {
+    alignItems: 'center',
+    gap: Spacing.xs,
+  },
   title: {
-    fontSize: 32,
-    fontWeight: '800',
-    color: Colors.textDark,
     textAlign: 'center',
-    marginBottom: 10,
-    marginTop: 16,
   },
-
   subtitle: {
-    fontSize: 16,
-    color: Colors.textGray,
     textAlign: 'center',
-    lineHeight: 24,
-    marginBottom: 28,
-    paddingHorizontal: 8,
-    fontWeight: '400',
   },
-
-  card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 32,
-    padding: 28,
+  cards: {
+    gap: Spacing.md,
+  },
+  pressed: {
+    opacity: 0.85,
+  },
+  roleCard: {
     alignItems: 'center',
-    marginBottom: 22,
-
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.08,
-    shadowRadius: 18,
-    elevation: 5,
+    paddingVertical: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
+    gap: Spacing.sm,
   },
-
   avatarCircle: {
-    width: 96,
-    height: 96,
-    borderRadius: 48,
-    backgroundColor: '#E8EDFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 22,
-  },
-
-  childCircle: {
-    backgroundColor: '#FFE9D2',
-  },
-
-  avatarImage: {
     width: 92,
     height: 92,
-    borderRadius: 46,
-  },
-
-  cardTitle: {
-    fontSize: 24,
-    fontWeight: '800',
-    color: Colors.textDark,
-    marginBottom: 12,
-  },
-
-  cardText: {
-    fontSize: 15,
-    color: Colors.textGray,
-    textAlign: 'center',
-    lineHeight: 23,
-    marginBottom: 26,
-    paddingHorizontal: 6,
-  },
-
-  arrowCircle: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: '#EEF2FF',
+    borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center',
+    marginBottom: Spacing.xxs,
   },
-
-  arrow: {
-    fontSize: 24,
-    fontWeight: '800',
-    color: Colors.primary,
+  responsibleCircle: {
+    backgroundColor: Colors.primarySoft,
+  },
+  childCircle: {
+    backgroundColor: Colors.surface,
+    borderWidth: 2,
+    borderColor: Colors.goldBorder,
+  },
+  avatarImage: {
+    width: 84,
+    height: 84,
+    borderRadius: Radius.full,
+  },
+  cardTitle: {
+    textAlign: 'center',
+  },
+  cardText: {
+    textAlign: 'center',
+    maxWidth: 290,
+  },
+  actionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xxs,
+    marginTop: Spacing.xs,
+    backgroundColor: Colors.primarySoft,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs,
+    borderRadius: Radius.full,
+  },
+  childActionRow: {
+    backgroundColor: Colors.surface,
   },
 });

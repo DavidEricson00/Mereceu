@@ -1,39 +1,30 @@
-import { Ionicons } from '@expo/vector-icons';
-
-import {
-  ActivityIndicator,
-  Alert,
-  Pressable,
-  RefreshControl,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { useState } from 'react';
+import { RefreshControl, StyleSheet, View } from 'react-native';
 
 import ScreenScrollView from '@/components/Screen';
-import { Colors } from '@/constants/colors';
-
 import {
-  useTaskCompletions,
-} from '@/hooks/use-task-completions';
-
-import {
-  useTaskCompletionActions,
-} from '@/hooks/use-task-completion-actions';
-
-import {
-  useTaskPermissions,
-} from '@/hooks/use-task-permissions';
-
+  AppText,
+  Button,
+  ConfirmDialog,
+  EmptyState,
+  ErrorState,
+  Input,
+  LoadingState,
+  SectionTitle,
+  SheetModal,
+  useToast,
+} from '@/components/ui';
+import { APP_ICONS, Colors, Spacing } from '@/constants/theme';
+import { useTaskCompletionActions } from '@/hooks/use-task-completion-actions';
+import { useTaskCompletions } from '@/hooks/use-task-completions';
+import { useTaskPermissions } from '@/hooks/use-task-permissions';
 import type {
   TaskCompletionResponse,
 } from '@/schemas/task-completion/task-completion-response.schema';
-
 import {
   getTaskCompletions,
   refreshCompletionProofUrl,
 } from '@/services/taskCompletionService';
-
 import {
   getTaskCompletionErrorMessage,
   shouldRefreshAfterCompletionError,
@@ -52,9 +43,11 @@ interface TaskCompletionsScreenProps {
   isRefreshingPoints?: boolean;
 }
 
-export function TaskCompletionsScreen(
-  props: TaskCompletionsScreenProps,
-) {
+type PendingDialog =
+  | { action: 'approve' | 'cancel'; completion: TaskCompletionResponse }
+  | null;
+
+export function TaskCompletionsScreen(props: TaskCompletionsScreenProps) {
   return (
     <TaskCompletionsContent
       key={`${props.familyId}:${props.role}:${props.childId}`}
@@ -70,25 +63,25 @@ function TaskCompletionsContent({
   onRefreshPoints,
   isRefreshingPoints = false,
 }: TaskCompletionsScreenProps) {
+  const toast = useToast();
   const permissions = useTaskPermissions();
   const actions = useTaskCompletionActions();
+
+  const [pendingDialog, setPendingDialog] = useState<PendingDialog>(null);
+  const [rejectTarget, setRejectTarget] =
+    useState<TaskCompletionResponse | null>(null);
+  const [rejectionReason, setRejectionReason] = useState('');
 
   const isResponsible = role === 'responsible';
 
   const hasPermission =
     !permissions.isLoading &&
     !permissions.errorMessage &&
-    (
-      isResponsible
-        ? permissions.canReview
-        : permissions.canSubmit
-    );
+    (isResponsible ? permissions.canReview : permissions.canSubmit);
 
   const completions = useTaskCompletions(
     familyId,
-    isResponsible
-      ? { status: 'EM_ANALISE' }
-      : { childId },
+    isResponsible ? { status: 'EM_ANALISE' } : { childId },
     hasPermission,
   );
 
@@ -100,8 +93,7 @@ function TaskCompletionsContent({
     )
     .sort(
       (first, second) =>
-        second.completedAt.getTime() -
-        first.completedAt.getTime(),
+        second.completedAt.getTime() - first.completedAt.getTime(),
     );
 
   async function refreshChildPhoto(
@@ -111,24 +103,19 @@ function TaskCompletionsContent({
       return null;
     }
 
-    const updated = await getTaskCompletions(
-      familyId,
-      {
-        childId: completion.childId,
-        taskId: completion.taskId,
-      },
-    );
+    const updated = await getTaskCompletions(familyId, {
+      childId: completion.childId,
+      ...(completion.taskId ? { taskId: completion.taskId } : {}),
+    });
 
-    const matching = updated.find(
-      (item) => item.id === completion.id,
-    );
-
+    const matching = updated.find((item) => item.id === completion.id);
     return matching?.child.photoUrl ?? null;
   }
 
   async function handleAction(
     action: Exclude<CompletionAction, 'submit'>,
     completion: TaskCompletionResponse,
+    reason?: string,
   ) {
     if (
       !familyId ||
@@ -140,10 +127,7 @@ function TaskCompletionsContent({
     }
 
     if (action === 'cancel') {
-      if (
-        isResponsible ||
-        completion.childId !== childId
-      ) {
+      if (isResponsible || completion.childId !== childId) {
         return;
       }
     } else if (!isResponsible) {
@@ -152,77 +136,52 @@ function TaskCompletionsContent({
 
     try {
       if (action === 'approve') {
-        const result = await actions.approve(
-          familyId,
-          completion.id,
-        );
-
-        if (!result) {
-          return;
-        }
+        const result = await actions.approve(familyId, completion.id);
+        if (!result) return;
 
         await completions.refresh();
-
-        Alert.alert(
-          'Conclusão aprovada',
-          `${result.task.points} pontos foram creditados para ${result.child.name}.`,
+        setPendingDialog(null);
+        toast.success(
+          `+${result.taskPoints} pontos creditados para ${result.child.name}!`,
         );
       }
 
       if (action === 'reject') {
+        const trimmedReason = reason?.trim() || undefined;
         const result = await actions.reject(
           familyId,
           completion.id,
+          trimmedReason,
         );
-
-        if (!result) {
-          return;
-        }
+        if (!result) return;
 
         await completions.refresh();
-
-        Alert.alert(
-          'Conclusão recusada',
-          'Nenhum ponto foi creditado. A tarefa voltou a ficar aberta.',
-        );
+        setRejectTarget(null);
+        setRejectionReason('');
+        toast.info('Conclusão recusada. A tarefa voltou a ficar aberta.');
       }
 
       if (action === 'cancel') {
-        const result = await actions.cancel(
-          familyId,
-          completion.id,
-        );
-
-        if (!result) {
-          return;
-        }
+        const result = await actions.cancel(familyId, completion.id);
+        if (!result) return;
 
         await completions.refresh();
-
-        Alert.alert(
-          'Envio cancelado',
-          'A conclusão foi cancelada e a tarefa voltou a ficar aberta.',
-        );
+        setPendingDialog(null);
+        toast.info('Envio cancelado. A tarefa voltou a ficar aberta.');
       }
     } catch (error) {
-      if (
-        shouldRefreshAfterCompletionError(error)
-      ) {
+      if (shouldRefreshAfterCompletionError(error)) {
         await completions.refresh();
       }
 
-      Alert.alert(
-        'Não foi possível realizar a ação',
-        getTaskCompletionErrorMessage(
-          error,
-          action,
-        ),
-      );
+      setPendingDialog(null);
+      setRejectTarget(null);
+      toast.error(getTaskCompletionErrorMessage(error, action));
     }
   }
 
-  function confirmAction(
-    action: Exclude<CompletionAction, 'submit'>,
+  function openApproveOrCancel(
+    action: 'approve' | 'cancel',
     completion: TaskCompletionResponse,
   ) {
     if (
@@ -233,276 +192,241 @@ function TaskCompletionsContent({
       return;
     }
 
-    const confirmation = {
-      approve: {
-        title: 'Aprovar conclusão?',
-        message:
-          `Deseja aprovar "${completion.task.title}"? ` +
-          `${completion.child.name} receberá ${completion.task.points} pontos.`,
-        button: 'Aprovar',
-      },
+    setPendingDialog({ action, completion });
+  }
 
-      reject: {
-        title: 'Recusar conclusão?',
-        message:
-          `Deseja recusar "${completion.task.title}"? ` +
-          'Nenhum ponto será creditado.',
-        button: 'Recusar',
-      },
+  function openRejectModal(completion: TaskCompletionResponse) {
+    if (
+      !hasPermission ||
+      actions.isProcessing ||
+      completions.isRefreshing
+    ) {
+      return;
+    }
 
-      cancel: {
-        title: 'Cancelar envio?',
-        message:
-          'Sua comprovação, caso exista, será removida e a tarefa ficará aberta novamente.',
-        button: 'Cancelar envio',
-      },
-    }[action];
-
-    Alert.alert(
-      confirmation.title,
-      confirmation.message,
-      [
-        {
-          text: 'Voltar',
-          style: 'cancel',
-        },
-        {
-          text: confirmation.button,
-          style:
-            action === 'approve'
-              ? 'default'
-              : 'destructive',
-
-          onPress: () => {
-            void handleAction(
-              action,
-              completion,
-            );
-          },
-        },
-      ],
-    );
+    setRejectionReason('');
+    setRejectTarget(completion);
   }
 
   async function refreshScreen() {
     if (actions.isProcessing) {
-        return;
+      return;
     }
 
-    await Promise.all([
-        completions.refresh(),
-        onRefreshPoints?.(),
-    ]);
-  }
-
-  function renderMessage(
-    message: string,
-    onRetry?: () => void,
-  ) {
-    return (
-      <View style={styles.messageCard}>
-        <Ionicons
-          name="alert-circle-outline"
-          size={32}
-          color={Colors.textGray}
-        />
-
-        <Text style={styles.messageText}>
-          {message}
-        </Text>
-
-        {onRetry && (
-          <Pressable
-            accessibilityRole="button"
-            onPress={onRetry}
-            style={styles.retryButton}
-          >
-            <Text style={styles.retryText}>
-              Tentar novamente
-            </Text>
-          </Pressable>
-        )}
-      </View>
-    );
+    await Promise.all([completions.refresh(), onRefreshPoints?.()]);
   }
 
   if (!familyId) {
-    return renderMessage(
-      'Não foi possível identificar a família.',
+    return (
+      <View style={styles.standaloneState}>
+        <ErrorState
+          title="Família não identificada"
+          message="Volte para a tela inicial e selecione uma família."
+        />
+      </View>
     );
   }
 
   if (permissions.isLoading) {
     return (
-      <View style={styles.centered}>
-        <ActivityIndicator
-          size="large"
-          color={Colors.primary}
-        />
-
-        <Text style={styles.messageText}>
-          Verificando permissões...
-        </Text>
+      <View style={styles.standaloneState}>
+        <LoadingState count={2} />
       </View>
     );
   }
 
   if (permissions.errorMessage) {
-    return renderMessage(
-      permissions.errorMessage,
-      () => {
-        void permissions.retry();
-      },
+    return (
+      <View style={styles.standaloneState}>
+        <ErrorState
+          message={permissions.errorMessage}
+          onRetry={() => void permissions.retry()}
+        />
+      </View>
     );
   }
 
-  if (
-    !hasPermission ||
-    (!isResponsible && !childId)
-  ) {
-    return renderMessage(
-      'Você não tem permissão para acessar estas conclusões.',
+  if (!hasPermission || (!isResponsible && !childId)) {
+    return (
+      <View style={styles.standaloneState}>
+        <ErrorState
+          title="Sem permissão"
+          message="Você não tem permissão para acessar estas conclusões."
+        />
+      </View>
     );
   }
 
   return (
-    <ScreenScrollView
-      style={styles.screen}
-      contentContainerStyle={styles.content}
-      refreshControl={
-        <RefreshControl
-          refreshing={
-              completions.isRefreshing ||
-              isRefreshingPoints
-          }
-          enabled={!actions.isProcessing}
-          onRefresh={() => {
-              void refreshScreen();
-          }}
-          colors={[Colors.primary]}
-          tintColor={Colors.primary}
-        />
-      }
-    >
-      <Text style={styles.title}>
-        {isResponsible
-          ? 'Aguardando aprovação'
-          : 'Minhas conclusões'}
-      </Text>
-
-      <Text style={styles.description}>
-        {isResponsible
-          ? 'Confira as tarefas enviadas pelas crianças e aprove ou recuse suas conclusões.'
-          : 'Acompanhe suas tarefas enviadas, aprovadas e recusadas.'}
-      </Text>
-
-      {completions.isLoading ? (
-        <View style={styles.centered}>
-          <ActivityIndicator
-            size="large"
-            color={Colors.primary}
+    <>
+      <ScreenScrollView
+        style={styles.screen}
+        contentContainerStyle={styles.content}
+        refreshControl={
+          <RefreshControl
+            refreshing={completions.isRefreshing || isRefreshingPoints}
+            enabled={!actions.isProcessing}
+            onRefresh={() => void refreshScreen()}
+            colors={[Colors.primary]}
+            tintColor={Colors.primary}
           />
-
-          <Text style={styles.messageText}>
-            Carregando conclusões...
-          </Text>
+        }
+      >
+        <View style={styles.headerBlock}>
+          <AppText variant="title">
+            {isResponsible ? 'Aguardando aprovação' : 'Minhas conclusões'}
+          </AppText>
+          <AppText variant="body" color="textSecondary">
+            {isResponsible
+              ? 'Confira as tarefas enviadas pelas crianças e aprove ou recuse.'
+              : 'Acompanhe suas tarefas enviadas, aprovadas e recusadas.'}
+          </AppText>
         </View>
-      ) : completions.errorMessage ? (
-        renderMessage(
-          completions.errorMessage,
-          () => {
-            void completions.retry();
-          },
-        )
-      ) : visibleCompletions.length === 0 ? (
-        <View style={styles.messageCard}>
-          <Ionicons
-            name="checkmark-circle-outline"
-            size={42}
-            color={Colors.primary}
+
+        {completions.isLoading ? (
+          <LoadingState count={3} />
+        ) : completions.errorMessage ? (
+          <ErrorState
+            message={completions.errorMessage}
+            onRetry={() => void completions.retry()}
           />
+        ) : visibleCompletions.length === 0 ? (
+          <EmptyState
+            icon={APP_ICONS.success}
+            title={
+              isResponsible
+                ? 'Tudo em dia por aqui!'
+                : 'Nenhuma conclusão enviada'
+            }
+            description={
+              isResponsible
+                ? 'Quando uma criança concluir uma tarefa, ela aparecerá aqui para revisão.'
+                : 'Conclua uma tarefa para acompanhar sua aprovação.'
+            }
+          />
+        ) : (
+          <View style={styles.list}>
+            {isResponsible ? (
+              <SectionTitle
+                title={
+                  visibleCompletions.length === 1
+                    ? '1 conclusão pendente'
+                    : `${visibleCompletions.length} conclusões pendentes`
+                }
+              />
+            ) : null}
 
-          <Text style={styles.emptyTitle}>
-            {isResponsible
-              ? 'Nenhuma tarefa aguardando aprovação'
-              : 'Nenhuma conclusão enviada'}
-          </Text>
-
-          <Text style={styles.messageText}>
-            {isResponsible
-              ? 'Novos envios aparecerão aqui.'
-              : 'Conclua uma tarefa para acompanhar sua aprovação.'}
-          </Text>
-        </View>
-      ) : (
-        <>
-          {isResponsible && (
-            <Text style={styles.count}>
-              {visibleCompletions.length}{' '}
-              {visibleCompletions.length === 1
-                ? 'conclusão pendente'
-                : 'conclusões pendentes'}
-            </Text>
-          )}
-
-          {visibleCompletions.map(
-            (completion) => (
+            {visibleCompletions.map((completion) => (
               <CompletionCard
                 key={completion.id}
                 completion={completion}
                 showChild={isResponsible}
-                disabled={
-                  actions.isProcessing ||
-                  completions.isRefreshing
-                }
+                disabled={actions.isProcessing || completions.isRefreshing}
                 isProcessing={
-                  actions.processing?.targetId ===
-                  completion.id
+                  actions.processing?.targetId === completion.id
                 }
                 onRefreshProof={() =>
                   refreshCompletionProofUrl(
                     familyId,
                     completion.id,
-                    completion.taskId,
+                    completion.taskId ?? undefined,
                   )
                 }
-                onRefreshChildPhoto={() =>
-                  refreshChildPhoto(completion)
-                }
+                onRefreshChildPhoto={() => refreshChildPhoto(completion)}
                 onApprove={
                   isResponsible
-                    ? () =>
-                        confirmAction(
-                          'approve',
-                          completion,
-                        )
+                    ? () => openApproveOrCancel('approve', completion)
                     : undefined
                 }
                 onReject={
                   isResponsible
-                    ? () =>
-                        confirmAction(
-                          'reject',
-                          completion,
-                        )
+                    ? () => openRejectModal(completion)
                     : undefined
                 }
                 onCancel={
-                  !isResponsible &&
-                  completion.childId === childId
-                    ? () =>
-                        confirmAction(
-                          'cancel',
-                          completion,
-                        )
+                  !isResponsible && completion.childId === childId
+                    ? () => openApproveOrCancel('cancel', completion)
                     : undefined
                 }
               />
-            ),
-          )}
-        </>
-      )}
-    </ScreenScrollView>
+            ))}
+          </View>
+        )}
+      </ScreenScrollView>
+
+      <ConfirmDialog
+        visible={pendingDialog !== null}
+        title={
+          pendingDialog?.action === 'approve'
+            ? 'Aprovar conclusão?'
+            : 'Cancelar envio?'
+        }
+        message={
+          pendingDialog?.action === 'approve'
+            ? `Deseja aprovar "${pendingDialog.completion.taskTitle}"? ${pendingDialog.completion.child.name} receberá ${pendingDialog.completion.taskPoints} pontos.`
+            : 'Sua comprovação será removida e a tarefa voltará a ficar aberta.'
+        }
+        confirmLabel={
+          pendingDialog?.action === 'approve' ? 'Aprovar' : 'Cancelar envio'
+        }
+        cancelLabel="Voltar"
+        tone={pendingDialog?.action === 'approve' ? 'primary' : 'danger'}
+        loading={actions.isProcessing}
+        onCancel={() => setPendingDialog(null)}
+        onConfirm={() => {
+          if (pendingDialog) {
+            void handleAction(pendingDialog.action, pendingDialog.completion);
+          }
+        }}
+      />
+
+      <SheetModal
+        visible={rejectTarget !== null}
+        title="Recusar conclusão?"
+        subtitle={
+          rejectTarget
+            ? `"${rejectTarget.taskTitle}" voltará a ficar aberta e nenhum ponto será creditado.`
+            : undefined
+        }
+        onClose={() => {
+          if (!actions.isProcessing) {
+            setRejectTarget(null);
+          }
+        }}
+      >
+        <Input
+          label="Motivo (opcional)"
+          placeholder="Ex: Faltou guardar os brinquedos da sala"
+          value={rejectionReason}
+          onChangeText={setRejectionReason}
+          multiline
+          maxLength={250}
+          helperText="A criança verá esse recado para tentar de novo."
+        />
+
+        <View style={styles.sheetActions}>
+          <Button
+            title="Voltar"
+            variant="secondary"
+            disabled={actions.isProcessing}
+            onPress={() => setRejectTarget(null)}
+            style={styles.sheetButton}
+          />
+          <Button
+            title="Recusar"
+            variant="danger"
+            loading={actions.isProcessing}
+            haptic
+            onPress={() => {
+              if (rejectTarget) {
+                void handleAction('reject', rejectTarget, rejectionReason);
+              }
+            }}
+            style={styles.sheetButton}
+          />
+        </View>
+      </SheetModal>
+    </>
   );
 }
 
@@ -511,74 +435,27 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.background,
   },
-
   content: {
-    padding: 20,
-    gap: 16,
+    padding: Spacing.lg,
+    gap: Spacing.md,
   },
-
-  title: {
-    color: Colors.textDark,
-    fontSize: 26,
-    fontWeight: '700',
-  },
-
-  description: {
-    color: Colors.textGray,
-    fontSize: 14,
-    lineHeight: 21,
-  },
-
-  count: {
-    color: Colors.textGray,
-    fontSize: 14,
-    fontWeight: '600',
-  },
-
-  centered: {
+  standaloneState: {
     flex: 1,
-    minHeight: 160,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 12,
-    padding: 24,
     backgroundColor: Colors.background,
+    padding: Spacing.lg,
+    justifyContent: 'center',
   },
-
-  messageCard: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 16,
-    padding: 24,
-    alignItems: 'center',
-    gap: 12,
+  headerBlock: {
+    gap: Spacing.xxs,
   },
-
-  messageText: {
-    color: Colors.textGray,
-    fontSize: 14,
-    lineHeight: 21,
-    textAlign: 'center',
+  list: {
+    gap: Spacing.md,
   },
-
-  emptyTitle: {
-    color: Colors.textDark,
-    fontSize: 17,
-    fontWeight: '700',
-    textAlign: 'center',
+  sheetActions: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
   },
-
-  retryButton: {
-    backgroundColor: Colors.primary,
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    borderRadius: 10,
-  },
-
-  retryText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '600',
+  sheetButton: {
+    flex: 1,
   },
 });

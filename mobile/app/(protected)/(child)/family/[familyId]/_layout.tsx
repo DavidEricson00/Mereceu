@@ -1,9 +1,16 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, Tabs, useGlobalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
 
-import { Colors } from '@/constants/colors';
+import {
+  APP_ICONS,
+  Colors,
+  FontFamily,
+  IconSize,
+  Spacing,
+  TouchTarget,
+} from '@/constants/theme';
 import { getFamilyById } from '@/services/familyService';
 
 export default function ChildFamilyLayout() {
@@ -29,48 +36,53 @@ export default function ChildFamilyLayout() {
       }
     }
 
-    loadFamilyName();
+    void loadFamilyName();
 
     return () => {
       isMounted = false;
     };
   }, [familyId]);
 
-  function handleBackToHome() {
-    router.replace('/(protected)/(child)/(main)/home');
-  }
-
   return (
     <Tabs
       screenOptions={{
         headerShown: true,
+        animation: 'none',
         headerTitle: familyName,
         headerTitleAlign: 'left',
-        headerStyle: {
-          backgroundColor: '#FFFFFF',
+        headerTitleStyle: {
+          fontFamily: FontFamily.displaySemiBold,
+          fontSize: 20,
+          color: Colors.textDark,
         },
-        headerShadowVisible: true,
+        headerStyle: {
+          backgroundColor: Colors.surface,
+        },
+        headerShadowVisible: false,
         headerTintColor: Colors.textDark,
         headerLeft: () => (
           <Pressable
-            onPress={handleBackToHome}
-            hitSlop={12}
+            onPress={() => router.replace('/(protected)/(child)/(main)/home')}
             accessibilityRole="button"
-            accessibilityLabel="Voltar para a página inicial"
-            style={{ marginLeft: 16, marginRight: 12 }}
+            accessibilityLabel="Voltar para suas famílias"
+            style={styles.backButton}
           >
             <Ionicons
-              name="arrow-back"
-              size={24}
+              name={APP_ICONS.back}
+              size={IconSize.md}
               color={Colors.textDark}
             />
           </Pressable>
         ),
-        tabBarActiveTintColor: '#004AC6',
-        tabBarInactiveTintColor: '#737686',
+        tabBarActiveTintColor: Colors.primary,
+        tabBarInactiveTintColor: Colors.textGray,
+        tabBarLabelStyle: {
+          fontFamily: FontFamily.bodyBold,
+          fontSize: 11,
+        },
         tabBarStyle: {
-          backgroundColor: '#FFFFFF',
-          borderTopColor: '#C3C6D7',
+          backgroundColor: Colors.surface,
+          borderTopColor: Colors.borderSubtle,
         },
       }}
     >
@@ -79,11 +91,7 @@ export default function ChildFamilyLayout() {
         options={{
           title: 'Início',
           tabBarIcon: ({ color, size }) => (
-            <Ionicons
-              name="home-outline"
-              color={color}
-              size={size}
-            />
+            <Ionicons name={APP_ICONS.home} color={color} size={size} />
           ),
         }}
       />
@@ -93,11 +101,7 @@ export default function ChildFamilyLayout() {
         options={{
           title: 'Tarefas',
           tabBarIcon: ({ color, size }) => (
-            <Ionicons
-              name="checkbox-outline"
-              color={color}
-              size={size}
-            />
+            <Ionicons name={APP_ICONS.tasks} color={color} size={size} />
           ),
         }}
       />
@@ -107,11 +111,7 @@ export default function ChildFamilyLayout() {
         options={{
           title: 'Loja',
           tabBarIcon: ({ color, size }) => (
-            <Ionicons
-              name="bag-outline"
-              color={color}
-              size={size}
-            />
+            <Ionicons name={APP_ICONS.store} color={color} size={size} />
           ),
         }}
       />
@@ -119,13 +119,19 @@ export default function ChildFamilyLayout() {
       <Tabs.Screen
         name="approvals"
         options={{
-          title: 'Aprovações',
+          title: 'Envios',
           tabBarIcon: ({ color, size }) => (
-            <Ionicons
-              name="checkmark-circle-outline"
-              color={color}
-              size={size}
-            />
+            <Ionicons name={APP_ICONS.review} color={color} size={size} />
+          ),
+        }}
+      />
+
+      <Tabs.Screen
+        name="history"
+        options={{
+          title: 'Histórico',
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name={APP_ICONS.history} color={color} size={size} />
           ),
         }}
       />
@@ -135,14 +141,20 @@ export default function ChildFamilyLayout() {
         options={{
           title: 'Família',
           tabBarIcon: ({ color, size }) => (
-            <Ionicons
-              name="people-outline"
-              color={color}
-              size={size}
-            />
+            <Ionicons name={APP_ICONS.family} color={color} size={size} />
           ),
         }}
       />
     </Tabs>
   );
 }
+
+const styles = StyleSheet.create({
+  backButton: {
+    minWidth: TouchTarget.min,
+    minHeight: TouchTarget.min,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: Spacing.xs,
+  },
+});

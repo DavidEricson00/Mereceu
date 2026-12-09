@@ -1,20 +1,22 @@
+import { StyleSheet, View } from 'react-native';
 
-import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useState } from 'react';
 import {
-  Image,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
-
-import { Colors } from '@/constants/colors';
+  AppText,
+  Avatar,
+  Card,
+  PointsBadge,
+  SkeletonBox,
+} from '@/components/ui';
+import { Spacing } from '@/constants/theme';
 
 interface ChildMemberPointsCardProps {
   name: string;
   username: string;
-  photoUrl: string | null;
-  points: number;
+  photoUrl?: string | null;
+  points: number | null;
+  isLoading?: boolean;
+  errorMessage?: string | null;
+  onRefreshPhotoUrl?: () => Promise<string | null>;
 }
 
 export default function ChildMemberPointsCard({
@@ -22,102 +24,59 @@ export default function ChildMemberPointsCard({
   username,
   photoUrl,
   points,
+  isLoading = false,
+  errorMessage,
+  onRefreshPhotoUrl,
 }: ChildMemberPointsCardProps) {
-  const [imageError, setImageError] = useState(false);
-
-  useEffect(() => {
-    setImageError(false);
-  }, [photoUrl]);
-
   return (
-    <View style={styles.card}>
-      {photoUrl && !imageError ? (
-        <Image
-          source={{ uri: photoUrl }}
-          style={styles.avatar}
-          onError={() => setImageError(true)}
-          accessibilityLabel={`Foto de ${name}`}
+    <Card style={styles.card}>
+      <View style={styles.row}>
+        <Avatar
+          name={name}
+          uri={photoUrl}
+          size={46}
+          onRefreshUrl={onRefreshPhotoUrl}
         />
-      ) : (
-        <View style={styles.avatarFallback}>
-          <Ionicons
-            name="person-outline"
-            size={26}
-            color={Colors.primary}
-          />
+
+        <View style={styles.info}>
+          <AppText variant="bodyBold" numberOfLines={1}>
+            {name}
+          </AppText>
+          <AppText variant="caption" color="textGray" numberOfLines={1}>
+            @{username}
+          </AppText>
         </View>
-      )}
 
-      <View style={styles.memberDetails}>
-        <Text style={styles.name}>{name}</Text>
-
-        <Text style={styles.username}>
-          @{username}
-        </Text>
+        <View style={styles.pointsBox}>
+          {isLoading ? (
+            <SkeletonBox width={72} height={28} />
+          ) : errorMessage ? (
+            <AppText variant="caption" color="danger">
+              Indisponível
+            </AppText>
+          ) : (
+            <PointsBadge points={points ?? 0} size="sm" />
+          )}
+        </View>
       </View>
-
-      <View style={styles.pointsContainer}>
-        <Text style={styles.pointsValue}>
-          {points}
-        </Text>
-
-        <Text style={styles.pointsLabel}>
-          pontos
-        </Text>
-      </View>
-    </View>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 10,
+    paddingVertical: Spacing.sm,
+  },
+  row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: Spacing.sm,
   },
-  avatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: Colors.background,
-  },
-  avatarFallback: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: Colors.background,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  memberDetails: {
+  info: {
     flex: 1,
+    gap: 2,
   },
-  name: {
-    color: Colors.textDark,
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  username: {
-    color: Colors.textGray,
-    fontSize: 13,
-    marginTop: 4,
-  },
-  pointsContainer: {
-    alignItems: 'center',
-  },
-  pointsValue: {
-    color: Colors.primary,
-    fontSize: 20,
-    fontWeight: '700',
-  },
-  pointsLabel: {
-    color: Colors.textGray,
-    fontSize: 12,
+  pointsBox: {
+    flexShrink: 0,
   },
 });

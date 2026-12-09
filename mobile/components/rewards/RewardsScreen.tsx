@@ -1,44 +1,33 @@
-import { Ionicons } from '@expo/vector-icons';
 import { useIsFocused } from '@react-navigation/native';
 import { useEffect, useRef, useState } from 'react';
+import { RefreshControl, StyleSheet, View } from 'react-native';
 
-import {
-  ActivityIndicator,
-  Alert,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
-
-import { RewardCard } from '@/components/rewards/RewardCard';
-import { RewardDetails } from '@/components/rewards/RewardDetails';
-import { RewardForm } from '@/components/rewards/RewardForm';
-
-import { Colors } from '@/constants/colors';
-import { ApiError } from '@/errors/ApiError';
-
-import { useFamilyRewards } from '@/hooks/use-family-rewards';
-import { useRewardDetails } from '@/hooks/use-reward-details';
-import { useRewardPermissions } from '@/hooks/use-reward-permissions';
-import { useScreenBack } from '@/hooks/use-screen-back';
-
-import type {
-  useChildPoints,
-} from '@/hooks/use-child-points';
-
+import { getFriendlyApiErrorMessage } from '@/api/error-messages';
 import ChildPointsCard from '@/components/ChildPointsCard';
-
+import ScreenScrollView from '@/components/Screen';
 import {
   RedemptionButton,
 } from '@/components/reward-redemptions/RedemptionButton';
-
+import { RewardCard } from '@/components/rewards/RewardCard';
+import { RewardDetails } from '@/components/rewards/RewardDetails';
+import { RewardForm } from '@/components/rewards/RewardForm';
 import {
-  useRewardRequest,
-} from '@/hooks/use-reward-request';
-
+  AppText,
+  Button,
+  ConfirmDialog,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  SectionTitle,
+  useToast,
+} from '@/components/ui';
+import { APP_ICONS, Colors, Spacing } from '@/constants/theme';
+import type { useChildPoints } from '@/hooks/use-child-points';
+import { useFamilyRewards } from '@/hooks/use-family-rewards';
+import { useRewardDetails } from '@/hooks/use-reward-details';
+import { useRewardPermissions } from '@/hooks/use-reward-permissions';
+import { useRewardRequest } from '@/hooks/use-reward-request';
+import { useScreenBack } from '@/hooks/use-screen-back';
 import {
   deleteReward,
   getRewardById,
@@ -56,6 +45,8 @@ type ScreenMode =
   | { type: 'create' }
   | { type: 'details'; rewardId: string }
   | { type: 'edit'; rewardId: string };
+
+type ManageDialog = 'toggle' | 'delete' | null;
 
 export function RewardsScreen({
   familyId,
@@ -77,16 +68,12 @@ function RewardsScreenContent({
   allowManagement,
   childPoints,
 }: RewardsScreenProps) {
+  const toast = useToast();
   const isFocused = useIsFocused();
 
-  const [mode, setMode] =
-    useState<ScreenMode>({
-      type: 'list',
-    });
-
-  const [mutating, setMutating] =
-    useState(false);
-
+  const [mode, setMode] = useState<ScreenMode>({ type: 'list' });
+  const [mutating, setMutating] = useState(false);
+  const [manageDialog, setManageDialog] = useState<ManageDialog>(null);
   const mutationRef = useRef(false);
 
   const permissions = useRewardPermissions();
@@ -97,21 +84,14 @@ function RewardsScreenContent({
     !permissions.isLoading &&
     !permissions.errorMessage;
 
-  const list = useFamilyRewards(
-    familyId,
-    canManage,
-  );
+  const list = useFamilyRewards(familyId, canManage);
 
   const selectedRewardId =
-    mode.type === 'details' ||
-    mode.type === 'edit'
+    mode.type === 'details' || mode.type === 'edit'
       ? mode.rewardId
       : undefined;
 
-  const details = useRewardDetails(
-    familyId,
-    selectedRewardId,
-  );
+  const details = useRewardDetails(familyId, selectedRewardId);
 
   const canRedeem =
     !allowManagement &&
@@ -123,105 +103,77 @@ function RewardsScreenContent({
     await Promise.all([
       list.refresh(),
       childPoints?.refresh(),
-      selectedRewardId
-        ? details.retry()
-        : Promise.resolve(),
+      selectedRewardId ? details.retry() : Promise.resolve(),
     ]);
   }
 
   const redemption = useRewardRequest({
     familyId,
     canRedeem,
-
-    points: childPoints?.errorMessage
-      ? null
-      : childPoints?.points ?? null,
-
+    points: childPoints?.errorMessage ? null : (childPoints?.points ?? null),
     isLoadingPoints:
       !childPoints ||
       childPoints.isLoading ||
       childPoints.isRefreshing ||
       list.isLoading ||
       list.isRefreshing,
-
     onRefresh: refreshStore,
   });
 
   const retryDetails = details.retry;
-    const wasFocusedRef = useRef(isFocused);
+  const wasFocusedRef = useRef(isFocused);
 
-    useEffect(() => {
-    const returnedToScreen =
-        isFocused && !wasFocusedRef.current;
-
+  useEffect(() => {
+    const returnedToScreen = isFocused && !wasFocusedRef.current;
     wasFocusedRef.current = isFocused;
 
     if (returnedToScreen && mode.type === 'details') {
-        void retryDetails();
+      void retryDetails();
     }
-    }, [isFocused, mode.type, retryDetails]);
+  }, [isFocused, mode.type, retryDetails]);
 
   const selectedReward =
-    details.reward &&
-    (canManage || details.reward.active)
+    details.reward && (canManage || details.reward.active)
       ? details.reward
       : null;
 
-  const isFormMode =
-    mode.type === 'create' ||
-    mode.type === 'edit';
-
+  const isFormMode = mode.type === 'create' || mode.type === 'edit';
   const formAvailable =
     canManage &&
     Boolean(familyId) &&
-    (
-      mode.type === 'create' ||
-      (
-        mode.type === 'edit' &&
-        Boolean(selectedReward)
-      )
+    (mode.type === 'create' ||
+      (mode.type === 'edit' && Boolean(selectedReward)));
+
+  function renderChildPoints() {
+    if (allowManagement || !childPoints) {
+      return null;
+    }
+
+    return (
+      <ChildPointsCard
+        points={childPoints.points}
+        familyName={childPoints.familyName}
+        isLoading={childPoints.isLoading}
+        errorMessage={childPoints.errorMessage}
+        onRetry={() => void childPoints.retry()}
+      />
     );
+  }
 
-    function renderChildPoints() {
-      if (allowManagement || !childPoints) {
-        return null;
-      }
-
-      return (
-        <ChildPointsCard
-          points={childPoints.points}
-          familyName={childPoints.familyName}
-          isLoading={childPoints.isLoading}
-          errorMessage={childPoints.errorMessage}
-          onRetry={() => void childPoints.retry()}
-        />
-      );
-}
-
-  function returnToList(
-    refreshList = false,
-  ) {
+  function returnToList(refreshList = false) {
     setMode({ type: 'list' });
-
     if (refreshList) {
       void list.refresh();
     }
   }
 
   function handleBack() {
-    if (
-      mutationRef.current ||
-      redemption.isProcessing
-    ) {
+    if (mutationRef.current || redemption.isProcessing) {
       return;
-  }
+    }
 
     if (mode.type === 'edit') {
-      setMode({
-        type: 'details',
-        rewardId: mode.rewardId,
-      });
-
+      setMode({ type: 'details', rewardId: mode.rewardId });
       return;
     }
 
@@ -229,15 +181,9 @@ function RewardsScreenContent({
   }
 
   useScreenBack({
-    enabled:
-      isFocused &&
-      mode.type !== 'list' &&
-      !(isFormMode && formAvailable),
-
+    enabled: isFocused && mode.type !== 'list' && !(isFormMode && formAvailable),
     onBack: handleBack,
-
-    accessibilityLabel:
-      'Voltar para a loja',
+    accessibilityLabel: 'Voltar para a loja',
   });
 
   async function handleToggleActive() {
@@ -250,75 +196,26 @@ function RewardsScreenContent({
       return;
     }
 
-    const nextActive =
-      !selectedReward.active;
-
+    const nextActive = !selectedReward.active;
     mutationRef.current = true;
     setMutating(true);
 
     try {
-      await updateReward(
-        familyId,
-        selectedReward.id,
-        {
-          active: nextActive,
-        },
-      );
-
+      await updateReward(familyId, selectedReward.id, { active: nextActive });
+      setManageDialog(null);
       returnToList(true);
-
-      Alert.alert(
-        'Sucesso',
+      toast.success(
         nextActive
-          ? 'Recompensa ativada com sucesso.'
+          ? 'Recompensa ativada na loja!'
           : 'Recompensa desativada com sucesso.',
       );
     } catch (error) {
-      Alert.alert(
-        'Não foi possível atualizar',
-        ApiError.from(error).displayMessage,
-      );
+      setManageDialog(null);
+      toast.error(getFriendlyApiErrorMessage(error));
     } finally {
       mutationRef.current = false;
       setMutating(false);
     }
-  }
-
-  function confirmToggleActive() {
-    if (
-      !selectedReward ||
-      !canManage ||
-      mutationRef.current
-    ) {
-      return;
-    }
-
-    const active = selectedReward.active;
-
-    Alert.alert(
-      active
-        ? 'Desativar recompensa?'
-        : 'Ativar recompensa?',
-
-      active
-        ? 'A recompensa ficará oculta da loja das crianças, mas não será excluída.'
-        : 'A recompensa ficará novamente visível na loja das crianças.',
-
-      [
-        {
-          text: 'Cancelar',
-          style: 'cancel',
-        },
-        {
-          text: active
-            ? 'Desativar'
-            : 'Ativar',
-
-          onPress: () =>
-            void handleToggleActive(),
-        },
-      ],
-    );
   }
 
   async function handleDelete() {
@@ -335,116 +232,68 @@ function RewardsScreenContent({
     setMutating(true);
 
     try {
-      await deleteReward(
-        familyId,
-        selectedReward.id,
-      );
-
+      await deleteReward(familyId, selectedReward.id);
+      setManageDialog(null);
       returnToList(true);
-
-      Alert.alert(
-        'Sucesso',
-        'Recompensa excluída com sucesso.',
-      );
+      toast.success('Recompensa excluída com sucesso.');
     } catch (error) {
-      Alert.alert(
-        'Não foi possível excluir',
-        ApiError.from(error).displayMessage,
-      );
+      setManageDialog(null);
+      toast.error(getFriendlyApiErrorMessage(error));
     } finally {
       mutationRef.current = false;
       setMutating(false);
     }
   }
 
-  function confirmDelete() {
-    if (
-      !selectedReward ||
-      !canManage ||
-      mutationRef.current
-    ) {
-      return;
-    }
-
-    Alert.alert(
-      'Excluir recompensa?',
-
-      `A exclusão de "${selectedReward.name}" é definitiva. Os registros de resgates associados também poderão ser excluídos.\n\nSe deseja apenas ocultar a recompensa da loja das crianças, prefira desativá-la.`,
-
-      [
-        {
-          text: 'Cancelar',
-          style: 'cancel',
-        },
-        {
-          text: 'Excluir',
-          style: 'destructive',
-
-          onPress: () =>
-            void handleDelete(),
-        },
-      ],
-    );
-  }
+  const redemptionConfirmDialog = (
+    <ConfirmDialog
+      visible={redemption.pendingReward !== null}
+      title="Confirmar resgate?"
+      message={
+        redemption.pendingReward
+          ? `Deseja pedir "${redemption.pendingReward.name}" por ${redemption.pendingReward.costPoints} pontos?\n\nOs pontos ficam reservados até o responsável aprovar. Se ele recusar, voltam para você.`
+          : ''
+      }
+      confirmLabel="Resgatar"
+      cancelLabel="Voltar"
+      tone="gold"
+      loading={redemption.isProcessing}
+      onCancel={redemption.cancelPendingRequest}
+      onConfirm={redemption.submitPendingRequest}
+    />
+  );
 
   if (!familyId) {
     return (
-      <View style={styles.centered}>
-        <Ionicons
-          name="alert-circle-outline"
-          size={40}
-          color={Colors.textGray}
+      <View style={styles.standaloneState}>
+        <ErrorState
+          title="Família não identificada"
+          message="Volte para a tela inicial e selecione uma família."
         />
-
-        <Text style={styles.errorText}>
-          Família não identificada.
-        </Text>
       </View>
     );
   }
 
   if (isFormMode && !canManage) {
     return (
-      <View style={styles.centered}>
+      <View style={styles.standaloneState}>
         {permissions.isLoading ? (
-          <>
-            <ActivityIndicator
-              size="large"
-              color={Colors.primary}
-            />
-
-            <Text style={styles.description}>
-              Verificando permissões...
-            </Text>
-          </>
+          <LoadingState count={2} />
         ) : (
-          <>
-            <Text style={styles.errorText}>
-              {permissions.errorMessage ??
-                'Você não possui permissão para gerenciar recompensas.'}
-            </Text>
-
-            <Pressable
-              style={styles.retryButton}
-              onPress={() =>
-                void permissions.retry()
-              }
-            >
-              <Text style={styles.retryText}>
-                Tentar novamente
-              </Text>
-            </Pressable>
-          </>
+          <ErrorState
+            message={
+              permissions.errorMessage ??
+              'Você não possui permissão para gerenciar recompensas.'
+            }
+            onRetry={() => void permissions.retry()}
+          />
         )}
 
-        <Pressable
-          style={styles.backButton}
+        <Button
+          title="Voltar para a loja"
+          variant="ghost"
           onPress={() => returnToList()}
-        >
-          <Text style={styles.backText}>
-            Voltar para a loja
-          </Text>
-        </Pressable>
+        />
       </View>
     );
   }
@@ -460,361 +309,247 @@ function RewardsScreenContent({
     );
   }
 
-  if (
-    mode.type === 'edit' &&
-    canManage &&
-    selectedReward
-  ) {
+  if (mode.type === 'edit' && canManage && selectedReward) {
     return (
       <RewardForm
         key={selectedReward.id}
         familyId={familyId}
         reward={selectedReward}
         onCancel={() =>
-          setMode({
-            type: 'details',
-            rewardId: selectedReward.id,
-          })
+          setMode({ type: 'details', rewardId: selectedReward.id })
         }
         onSaved={() => returnToList(true)}
       />
     );
   }
 
-  if (
-    mode.type === 'details' ||
-    mode.type === 'edit'
-  ) {
+  if (mode.type === 'details' || mode.type === 'edit') {
     return (
-      <ScrollView
-        style={styles.container}
-        contentContainerStyle={styles.content}
-      refreshControl={
-        <RefreshControl
-          refreshing={
-            list.isRefreshing ||
-            Boolean(childPoints?.isRefreshing)
+      <>
+        <ScreenScrollView
+          style={styles.container}
+          contentContainerStyle={styles.content}
+          refreshControl={
+            <RefreshControl
+              refreshing={
+                list.isRefreshing || Boolean(childPoints?.isRefreshing)
+              }
+              colors={[Colors.primary]}
+              tintColor={Colors.primary}
+              onRefresh={() => {
+                if (redemption.isProcessing) return;
+                void refreshStore();
+                if (permissions.errorMessage) {
+                  void permissions.retry();
+                }
+              }}
+            />
           }
-          colors={[Colors.primary]}
-          tintColor={Colors.primary}
-          onRefresh={() => {
-            if (redemption.isProcessing) {
-              return;
-            }
+        >
+          {renderChildPoints()}
 
-            void refreshStore();
-
-            if (permissions.errorMessage) {
-              void permissions.retry();
-            }
-          }}
-        />
-      }
-      >
-        {renderChildPoints()}
-        {details.isLoading ? (
-          <View style={styles.loadingBox}>
-            <ActivityIndicator
-              size="large"
-              color={Colors.primary}
-            />
-
-            <Text style={styles.description}>
-              Carregando recompensa...
-            </Text>
-          </View>
-        ) : !selectedReward ? (
-          <View style={styles.errorBox}>
-            <Text style={styles.errorText}>
-              {details.errorMessage ??
-                'Recompensa indisponível.'}
-            </Text>
-
-            <Pressable
-              style={styles.retryButton}
-              onPress={() =>
-                void details.retry()
-              }
-            >
-              <Text style={styles.retryText}>
-                Tentar novamente
-              </Text>
-            </Pressable>
-
-            <Pressable
-              style={styles.backButton}
-              onPress={() => returnToList()}
-            >
-              <Text style={styles.backText}>
-                Voltar para a loja
-              </Text>
-            </Pressable>
-          </View>
-        ) : (
-          <>
-            {permissions.errorMessage && (
-                <View style={styles.errorBox}>
-                  <Text style={styles.errorText}>
-                    {permissions.errorMessage}
-                  </Text>
-
-                  <Pressable
-                    style={styles.retryButton}
-                    onPress={() =>
-                      void permissions.retry()
-                    }
-                  >
-                    <Text style={styles.retryText}>
-                      Verificar permissões
-                    </Text>
-                  </Pressable>
-                </View>
-              )}
-
-            {mutating && (
-              <View style={styles.loadingBox}>
-                <ActivityIndicator
-                  color={Colors.primary}
-                />
-
-                <Text style={styles.description}>
-                  Atualizando recompensa...
-                </Text>
-              </View>
-            )}
-
-            <RewardDetails
-              reward={selectedReward}
-              onRefreshImage={
-                details.refreshImageUrl
-              }
-              onClose={handleBack}
-              disabled={mutating || redemption.isProcessing}
-
-              onEdit={
-                canManage
-                  ? () =>
-                      setMode({
-                        type: 'edit',
-                        rewardId:
-                          selectedReward.id,
-                      })
-                  : undefined
-              }
-
-              onToggleActive={
-                canManage
-                  ? confirmToggleActive
-                  : undefined
-              }
-
-              onDelete={
-                canManage
-                  ? confirmDelete
-                  : undefined
-              }
-            />
-            {!allowManagement && (
-              <RedemptionButton
-                blockedReason={redemption.getBlockedReason(selectedReward)}
-                disabled={redemption.isProcessing}
-                isProcessing={redemption.processingRewardId === selectedReward.id}
-                onPress={() => redemption.confirmRequest(selectedReward)}
+          {details.isLoading ? (
+            <LoadingState count={2} />
+          ) : !selectedReward ? (
+            <View style={styles.stateStack}>
+              <ErrorState
+                message={details.errorMessage ?? 'Recompensa indisponível.'}
+                onRetry={() => void details.retry()}
               />
-            )}
-          </>
-        )}
-      </ScrollView>
+              <Button
+                title="Voltar para a loja"
+                variant="ghost"
+                onPress={() => returnToList()}
+              />
+            </View>
+          ) : (
+            <>
+              {permissions.errorMessage ? (
+                <ErrorState
+                  message={permissions.errorMessage}
+                  onRetry={() => void permissions.retry()}
+                />
+              ) : null}
+
+              <RewardDetails
+                reward={selectedReward}
+                onRefreshImage={details.refreshImageUrl}
+                onClose={handleBack}
+                disabled={mutating || redemption.isProcessing}
+                onEdit={
+                  canManage
+                    ? () =>
+                        setMode({
+                          type: 'edit',
+                          rewardId: selectedReward.id,
+                        })
+                    : undefined
+                }
+                onToggleActive={
+                  canManage ? () => setManageDialog('toggle') : undefined
+                }
+                onDelete={
+                  canManage ? () => setManageDialog('delete') : undefined
+                }
+              />
+
+              {!allowManagement ? (
+                <RedemptionButton
+                  blockedReason={redemption.getBlockedReason(selectedReward)}
+                  disabled={redemption.isProcessing}
+                  isProcessing={
+                    redemption.processingRewardId === selectedReward.id
+                  }
+                  onPress={() => redemption.confirmRequest(selectedReward)}
+                />
+              ) : null}
+            </>
+          )}
+        </ScreenScrollView>
+
+        {redemptionConfirmDialog}
+
+        <ConfirmDialog
+          visible={manageDialog === 'toggle' && selectedReward !== null}
+          title={
+            selectedReward?.active
+              ? 'Desativar recompensa?'
+              : 'Ativar recompensa?'
+          }
+          message={
+            selectedReward?.active
+              ? 'A recompensa ficará oculta da loja das crianças, mas não será excluída.'
+              : 'A recompensa voltará a aparecer na loja das crianças.'
+          }
+          confirmLabel={selectedReward?.active ? 'Desativar' : 'Ativar'}
+          cancelLabel="Cancelar"
+          tone="primary"
+          loading={mutating}
+          onCancel={() => setManageDialog(null)}
+          onConfirm={() => void handleToggleActive()}
+        />
+
+        <ConfirmDialog
+          visible={manageDialog === 'delete' && selectedReward !== null}
+          title="Excluir recompensa?"
+          message={
+            selectedReward
+              ? `A exclusão de "${selectedReward.name}" é definitiva. Se quiser apenas ocultar da loja, prefira desativar.`
+              : ''
+          }
+          confirmLabel="Excluir"
+          cancelLabel="Cancelar"
+          tone="danger"
+          loading={mutating}
+          onCancel={() => setManageDialog(null)}
+          onConfirm={() => void handleDelete()}
+        />
+      </>
     );
   }
 
+  const childPointsValue = childPoints?.errorMessage
+    ? null
+    : (childPoints?.points ?? null);
+
   return (
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={styles.content}
+    <>
+      <ScreenScrollView
+        style={styles.container}
+        contentContainerStyle={styles.content}
+        refreshControl={
+          <RefreshControl
+            refreshing={list.isRefreshing || Boolean(childPoints?.isRefreshing)}
+            colors={[Colors.primary]}
+            tintColor={Colors.primary}
+            onRefresh={() => {
+              if (redemption.isProcessing) return;
+              void refreshStore();
+              if (permissions.errorMessage) {
+                void permissions.retry();
+              }
+            }}
+          />
+        }
+      >
+        <View style={styles.headerBlock}>
+          <AppText variant="title">Loja de Recompensas</AppText>
+          <AppText variant="body" color="textSecondary">
+            {allowManagement
+              ? 'Cadastre e gerencie as recompensas da família.'
+              : 'Troque seus pontos por recompensas incríveis!'}
+          </AppText>
+        </View>
 
-      refreshControl={
-        <RefreshControl
-          refreshing={
-            list.isRefreshing ||
-            Boolean(childPoints?.isRefreshing)
-          }
-          colors={[Colors.primary]}
-          tintColor={Colors.primary}
-          onRefresh={() => {
-            if (redemption.isProcessing) {
-              return;
+        {renderChildPoints()}
+
+        {permissions.errorMessage ? (
+          <ErrorState
+            message={permissions.errorMessage}
+            onRetry={() => void permissions.retry()}
+          />
+        ) : null}
+
+        {canManage ? (
+          <Button
+            title="Nova recompensa"
+            variant="primary"
+            icon={APP_ICONS.add}
+            haptic
+            onPress={() => setMode({ type: 'create' })}
+          />
+        ) : null}
+
+        {list.isLoading ? (
+          <LoadingState count={3} />
+        ) : list.errorMessage ? (
+          <ErrorState
+            message={list.errorMessage}
+            onRetry={() => void list.retry()}
+          />
+        ) : list.rewards.length === 0 ? (
+          <EmptyState
+            icon={APP_ICONS.rewards}
+            title="Nenhuma recompensa na loja"
+            description={
+              canManage
+                ? 'Cadastre a primeira recompensa para motivar as crianças.'
+                : 'As recompensas aparecerão aqui assim que forem criadas.'
             }
-
-            void refreshStore();
-
-            if (permissions.errorMessage) {
-              void permissions.retry();
-            }
-          }}
-        />
-      }
-    >
-      <Text style={styles.title}>
-        Loja
-      </Text>
-      {renderChildPoints()}
-
-      <Text style={styles.description}>
-        {allowManagement
-          ? 'Gerencie as recompensas disponíveis para sua família.'
-          : 'Conheça as recompensas disponíveis na sua família.'}
-      </Text>
-
-      {permissions.isLoading && (
-          <View style={styles.loadingBox}>
-            <ActivityIndicator
-              color={Colors.primary}
+          />
+        ) : (
+          <View style={styles.list}>
+            <SectionTitle
+              title={
+                list.rewards.length === 1
+                  ? '1 recompensa'
+                  : `${list.rewards.length} recompensas`
+              }
             />
 
-            <Text style={styles.description}>
-              Verificando permissões...
-            </Text>
-          </View>
-        )}
-
-      {permissions.errorMessage && (
-          <View style={styles.errorBox}>
-            <Text style={styles.errorText}>
-              {permissions.errorMessage}
-            </Text>
-
-            <Pressable
-              style={styles.retryButton}
-              onPress={() =>
-                void permissions.retry()
-              }
-            >
-              <Text style={styles.retryText}>
-                Verificar permissões
-              </Text>
-            </Pressable>
-          </View>
-        )}
-
-      {canManage && (
-        <Pressable
-          style={styles.createButton}
-          onPress={() =>
-            setMode({ type: 'create' })
-          }
-          accessibilityRole="button"
-        >
-          <Ionicons
-            name="add-circle-outline"
-            size={23}
-            color="#FFFFFF"
-          />
-
-          <Text style={styles.createText}>
-            Nova recompensa
-          </Text>
-        </Pressable>
-      )}
-
-      {list.isLoading ? (
-        <View style={styles.loadingBox}>
-          <ActivityIndicator
-            size="large"
-            color={Colors.primary}
-          />
-
-          <Text style={styles.description}>
-            Carregando recompensas...
-          </Text>
-        </View>
-      ) : (
-        <>
-          {list.errorMessage && (
-            <View style={styles.errorBox}>
-              <Text style={styles.errorText}>
-                {list.errorMessage}
-              </Text>
-
-              <Pressable
-                style={styles.retryButton}
-                onPress={() =>
-                  void list.retry()
-                }
-              >
-                <Text style={styles.retryText}>
-                  Tentar novamente
-                </Text>
-              </Pressable>
-            </View>
-          )}
-
-          {list.rewards.length === 0 &&
-            !list.errorMessage && (
-              <View style={styles.emptyBox}>
-                <Ionicons
-                  name="gift-outline"
-                  size={48}
-                  color={Colors.textGray}
-                />
-
-                <Text style={styles.emptyTitle}>
-                  Nenhuma recompensa disponível
-                </Text>
-
-                <Text style={styles.emptyText}>
-                  {canManage
-                    ? 'Cadastre a primeira recompensa da sua família.'
-                    : 'As recompensas disponíveis aparecerão aqui.'}
-                </Text>
-              </View>
-            )}
-
-          {list.rewards.length > 0 && (
-            <>
-              <Text style={styles.count}>
-                {list.rewards.length}{' '}
-                {list.rewards.length === 1
-                  ? 'recompensa'
-                  : 'recompensas'}
-              </Text>
-
-              {list.rewards.map((reward) => (
-                <View key={reward.id} style={{ gap: 8 }}>
+            {list.rewards.map((reward) => (
+              <View key={reward.id} style={styles.rewardItem}>
                 <RewardCard
                   reward={reward}
-
+                  childPoints={allowManagement ? undefined : childPointsValue}
                   onPress={() => {
                     if (!redemption.isProcessing) {
                       setMode({ type: 'details', rewardId: reward.id });
                     }
                   }}
-
                   onRefreshImage={async () => {
-                    const updated =
-                      await getRewardById(
-                        familyId,
-                        reward.id,
-                      );
-
+                    const updated = await getRewardById(familyId, reward.id);
                     return updated.imageUrl;
                   }}
                 />
-                {!allowManagement && (
-                  <RedemptionButton
-                    blockedReason={redemption.getBlockedReason(reward)}
-                    disabled={redemption.isProcessing}
-                    isProcessing={redemption.processingRewardId === reward.id}
-                    onPress={() => redemption.confirmRequest(reward)}
-                  />
-                )}
-                </View>
-              ))}
-            </>
-          )}
-        </>
-      )}
-    </ScrollView>
+              </View>
+            ))}
+          </View>
+        )}
+      </ScreenScrollView>
+
+      {redemptionConfirmDialog}
+    </>
   );
 }
 
@@ -823,124 +558,27 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.background,
   },
-
   content: {
-    padding: 24,
-    paddingBottom: 48,
-    gap: 18,
+    padding: Spacing.lg,
+    gap: Spacing.md,
   },
-
-  centered: {
+  standaloneState: {
     flex: 1,
     backgroundColor: Colors.background,
+    padding: Spacing.lg,
     justifyContent: 'center',
-    alignItems: 'center',
-    padding: 24,
-    gap: 16,
+    gap: Spacing.md,
   },
-
-  title: {
-    color: Colors.textDark,
-    fontSize: 26,
-    fontWeight: '700',
+  stateStack: {
+    gap: Spacing.md,
   },
-
-  description: {
-    color: Colors.textGray,
-    fontSize: 14,
-    lineHeight: 21,
+  headerBlock: {
+    gap: Spacing.xxs,
   },
-
-  createButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Colors.primary,
-    borderRadius: 28,
-    padding: 15,
-    gap: 9,
+  list: {
+    gap: Spacing.md,
   },
-
-  createText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '700',
-  },
-
-  loadingBox: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 24,
-    gap: 12,
-  },
-
-  errorBox: {
-    backgroundColor: '#FFF1F0',
-    borderRadius: 14,
-    padding: 16,
-    gap: 12,
-  },
-
-  errorText: {
-    color: '#B42318',
-    fontSize: 14,
-    lineHeight: 21,
-    textAlign: 'center',
-  },
-
-  retryButton: {
-    borderWidth: 1,
-    borderColor: Colors.primary,
-    borderRadius: 24,
-    paddingVertical: 12,
-    paddingHorizontal: 18,
-    alignItems: 'center',
-  },
-
-  retryText: {
-    color: Colors.primary,
-    fontWeight: '600',
-    fontSize: 14,
-  },
-
-  backButton: {
-    padding: 12,
-    alignItems: 'center',
-  },
-
-  backText: {
-    color: Colors.textGray,
-    fontWeight: '600',
-    fontSize: 14,
-  },
-
-  emptyBox: {
-    backgroundColor: '#FFFFFF',
-    borderColor: Colors.border,
-    borderWidth: 1,
-    borderRadius: 18,
-    padding: 28,
-    alignItems: 'center',
-    gap: 12,
-  },
-
-  emptyTitle: {
-    color: Colors.textDark,
-    fontSize: 17,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
-
-  emptyText: {
-    color: Colors.textGray,
-    fontSize: 14,
-    lineHeight: 21,
-    textAlign: 'center',
-  },
-
-  count: {
-    color: Colors.textGray,
-    fontSize: 13,
-    fontWeight: '600',
+  rewardItem: {
+    gap: Spacing.xs,
   },
 });

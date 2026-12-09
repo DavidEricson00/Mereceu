@@ -487,4 +487,21 @@ describe('Child', () => {
       expect(fileChild2).not.toBeNull();
     });
   });
+
+  describe('POST /child/me/login-code/regenerate', () => {
+    it('deve regenerar o código de acesso retornando { loginCode: string } sem double-wrapping', async () => {
+      const { token, loginCode: oldCode } = await createAndLoginChild(
+        app,
+        'regen-code',
+      );
+
+      const response = await request(app)
+        .post('/child/me/login-code/regenerate')
+        .set('Authorization', `Bearer ${token}`);
+
+      expect(response.status).toBe(200);
+      expect(typeof response.body.data.loginCode).toBe('string');
+      expect(response.body.data.loginCode).not.toBe(oldCode);
+    });
+  });
 });

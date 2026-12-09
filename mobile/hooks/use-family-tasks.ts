@@ -1,26 +1,17 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import {
-  subscribeToFamilyUpdates,
-} from '@/utils/familyUpdates';
 
 import { ApiError } from '@/errors/ApiError';
-
-import type {
-  TaskResponse,
-} from '@/schemas/task/task-response.schema';
-
-import type {
-  TaskStatus,
-} from '@/schemas/task/task-enums.schema';
-
-import { getTasks } from '@/services/taskService';
+import type { TaskCategory, TaskStatus } from '@/schemas/task/task-enums.schema';
+import type { TaskResponse } from '@/schemas/task/task-response.schema';
+import { getTasks, type GetTasksFilters } from '@/services/taskService';
+import { subscribeToFamilyUpdates } from '@/utils/familyUpdates';
 
 export type TaskListItem = TaskResponse;
 
 interface TasksState {
   familyId: string;
-  status: TaskStatus | undefined;
+  filterKey: string;
   tasks: TaskListItem[];
   isLoading: boolean;
   isRefreshing: boolean;
@@ -29,17 +20,25 @@ interface TasksState {
 
 export function useFamilyTasks(
   familyId: string | undefined,
-  status?: TaskStatus,
+  filtersOrStatus?: TaskStatus | GetTasksFilters,
 ) {
-  const [state, setState] =
-    useState<TasksState | null>(null);
+  const status: TaskStatus | undefined =
+    typeof filtersOrStatus === 'string'
+      ? filtersOrStatus
+      : filtersOrStatus?.status;
+  const category: TaskCategory | undefined =
+    typeof filtersOrStatus === 'string'
+      ? undefined
+      : filtersOrStatus?.category;
+  const filterKey = `${status ?? ''}:${category ?? ''}`;
 
+  const [state, setState] = useState<TasksState | null>(null);
   const requestIdRef = useRef(0);
 
   const currentState =
     state !== null &&
     state.familyId === familyId &&
-    state.status === status
+    state.filterKey === filterKey
       ? state
       : null;
 
@@ -54,12 +53,12 @@ export function useFamilyTasks(
 
       setState((previous) => ({
         familyId,
-        status,
+        filterKey,
         tasks:
           refreshing &&
           previous !== null &&
           previous.familyId === familyId &&
-          previous.status === status
+          previous.filterKey === filterKey
             ? previous.tasks
             : [],
         isLoading: !refreshing,
@@ -68,10 +67,7 @@ export function useFamilyTasks(
       }));
 
       try {
-        const tasks = await getTasks(
-          familyId,
-          status,
-        );
+        const tasks = await getTasks(familyId, { status, category });
 
         if (requestId !== requestIdRef.current) {
           return;
@@ -79,7 +75,7 @@ export function useFamilyTasks(
 
         setState({
           familyId,
-          status,
+          filterKey,
           tasks,
           isLoading: false,
           isRefreshing: false,
@@ -91,20 +87,17 @@ export function useFamilyTasks(
         }
 
         const apiError = ApiError.from(error);
-
         let message = apiError.displayMessage;
 
         if (apiError.statusCode === 403) {
-          message =
-            'Você não tem permissão para acessar esta família.';
+          message = 'Você não tem permissão para acessar esta família.';
         } else if (apiError.statusCode === 404) {
-          message =
-            'Família não encontrada ou indisponível.';
+          message = 'Família não encontrada ou indisponível.';
         }
 
         setState({
           familyId,
-          status,
+          filterKey,
           tasks: [],
           isLoading: false,
           isRefreshing: false,
@@ -112,58 +105,36 @@ export function useFamilyTasks(
         });
       }
     },
-    [familyId, status],
+    [familyId, filterKey, status, category],
   );
 
   useFocusEffect(
     useCallback(() => {
       void loadTasks();
 
-      const unsubscribe = subscribeToFamilyUpdates(
-        (update) => {
-          if (
-            update.type === 'tasks-changed' &&
-            update.familyId === familyId
-          ) {
-            void loadTasks(true);
-          }
-        },
-      );
+      const unsubscribe = subscribeToFamilyUpdates((update) => {
+        if (update.type === 'tasks-changed' && update.familyId === familyId) {
+          void loadTasks(true);
+        }
+      });
 
       return () => {
         unsubscribe();
         requestIdRef.current += 1;
       };
-    }, [
-      loadTasks,
-      familyId,
-    ]),
+    }, [loadTasks, familyId]),
   );
 
-  const refresh = useCallback(
-    () => loadTasks(true),
-    [loadTasks],
-  );
-
-  const retry = useCallback(
-    () => loadTasks(),
-    [loadTasks],
-  );
+  const refresh = useCallback(() => loadTasks(true), [loadTasks]);
+  const retry = useCallback(() => loadTasks(), [loadTasks]);
 
   return {
     tasks: currentState?.tasks ?? [],
-
-    isLoading: familyId
-      ? currentState?.isLoading ?? true
-      : false,
-
-    isRefreshing:
-      currentState?.isRefreshing ?? false,
-
+    isLoading: familyId ? (currentState?.isLoading ?? true) : false,
+    isRefreshing: currentState?.isRefreshing ?? false,
     errorMessage: !familyId
       ? 'Não foi possível identificar a família selecionada.'
-      : currentState?.errorMessage ?? null,
-
+      : (currentState?.errorMessage ?? null),
     refresh,
     retry,
   };

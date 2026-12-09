@@ -1,25 +1,20 @@
-
 import { Ionicons } from '@expo/vector-icons';
-
-import {
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { RemoteImage } from '@/components/RemoteImage';
-import { Colors } from '@/constants/colors';
-
+import { AppText, Badge, Card, PointsBadge } from '@/components/ui';
+import { TASK_CATEGORIES, TASK_STATUS_LABELS } from '@/constants/tasks';
 import {
-  TASK_CATEGORIES,
-  TASK_STATUS_LABELS,
-} from '@/constants/tasks';
-
-import type {
-  TaskListItem,
-} from '@/hooks/use-family-tasks';
-
+  APP_ICONS,
+  Colors,
+  IconSize,
+  Spacing,
+  TASK_CATEGORY_ICONS,
+  TASK_STATUS_ICONS,
+} from '@/constants/theme';
+import type { TaskListItem } from '@/hooks/use-family-tasks';
+import type { TaskStatus } from '@/schemas/task/task-enums.schema';
+import { isTaskExpired } from '@/utils/taskCompletion';
 import { formatTaskDate } from '@/utils/taskForm';
 
 interface TaskCardProps {
@@ -28,203 +23,148 @@ interface TaskCardProps {
   onRefreshImage?: () => Promise<string | null>;
 }
 
-export function TaskCard({
-  task,
-  onPress,
-  onRefreshImage,
-}: TaskCardProps) {
+const STATUS_TONE: Record<TaskStatus, 'primary' | 'warning' | 'success'> = {
+  ABERTA: 'primary',
+  EM_ANALISE: 'warning',
+  FECHADA: 'success',
+};
+
+export function TaskCard({ task, onPress, onRefreshImage }: TaskCardProps) {
   const category = TASK_CATEGORIES[task.category];
+  const expired = task.status === 'ABERTA' && isTaskExpired(task.dueDate);
 
   return (
     <Pressable
-      style={({ pressed }) => [
-        styles.card,
-        pressed && styles.pressed,
-      ]}
+      style={({ pressed }) => [pressed && styles.pressed]}
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`Ver detalhes de ${task.title}`}
     >
-      <RemoteImage
-        imageUrl={task.imageUrl}
-        height={145}
-        onRefreshUrl={onRefreshImage}
-      />
+      <Card style={styles.card}>
+        {task.imageUrl ? (
+          <RemoteImage
+            imageUrl={task.imageUrl}
+            height={148}
+            onRefreshUrl={onRefreshImage}
+          />
+        ) : null}
 
-      <View style={styles.categoryRow}>
-        <Ionicons
-          name={category.icon}
-          size={17}
-          color={Colors.primary}
-        />
+        <View style={styles.topRow}>
+          <View style={styles.categoryRow}>
+            <Ionicons
+              name={TASK_CATEGORY_ICONS[task.category]}
+              size={IconSize.sm}
+              color={Colors.primary}
+            />
+            <AppText variant="label" color="primary">
+              {category.label}
+            </AppText>
+          </View>
 
-        <Text style={styles.category}>
-          {category.label}
-        </Text>
-      </View>
+          <PointsBadge points={task.points} prefix="+" size="sm" />
+        </View>
 
-      <Text style={styles.title}>
-        {task.title}
-      </Text>
+        <AppText variant="subtitle">{task.title}</AppText>
 
-      {Boolean(task.description) && (
-        <Text
-          style={styles.description}
-          numberOfLines={2}
-        >
-          {task.description}
-        </Text>
-      )}
+        {task.description ? (
+          <AppText variant="body" color="textSecondary" numberOfLines={2}>
+            {task.description}
+          </AppText>
+        ) : null}
 
-      <View style={styles.metadata}>
-        <View style={styles.infoRow}>
-          <Ionicons
-            name="star-outline"
-            size={18}
-            color="#986900"
+        <View style={styles.metadata}>
+          <View style={styles.infoRow}>
+            <Ionicons
+              name={APP_ICONS.calendar}
+              size={IconSize.xs}
+              color={expired ? Colors.danger : Colors.textGray}
+            />
+            <AppText variant="caption" color={expired ? 'danger' : 'textGray'}>
+              {task.dueDate
+                ? expired
+                  ? `${formatTaskDate(task.dueDate)} (expirada)`
+                  : formatTaskDate(task.dueDate)
+                : 'Sem prazo'}
+            </AppText>
+          </View>
+
+          <View style={styles.infoRow}>
+            <Ionicons
+              name={task.requiredProof ? APP_ICONS.camera : APP_ICONS.tasks}
+              size={IconSize.xs}
+              color={Colors.textGray}
+            />
+            <AppText variant="caption" color="textGray">
+              {task.requiredProof ? 'Exige foto' : 'Sem foto obrigatória'}
+            </AppText>
+          </View>
+        </View>
+
+        <View style={styles.footer}>
+          <Badge
+            label={expired ? 'Expirada' : TASK_STATUS_LABELS[task.status]}
+            tone={expired ? 'danger' : STATUS_TONE[task.status]}
+            icon={expired ? APP_ICONS.clock : TASK_STATUS_ICONS[task.status]}
           />
 
-          <Text style={styles.points}>
-            {task.points}{' '}
-            {task.points === 1 ? 'ponto' : 'pontos'}
-          </Text>
+          <View style={styles.details}>
+            <AppText variant="label" color="primary">
+              Ver detalhes
+            </AppText>
+            <Ionicons
+              name={APP_ICONS.chevronRight}
+              size={IconSize.sm}
+              color={Colors.primary}
+            />
+          </View>
         </View>
-
-        <View style={styles.infoRow}>
-          <Ionicons
-            name="calendar-outline"
-            size={17}
-            color={Colors.textGray}
-          />
-
-          <Text style={styles.infoText}>
-            {task.dueDate
-              ? formatTaskDate(task.dueDate)
-              : 'Sem prazo'}
-          </Text>
-        </View>
-
-        <View style={styles.infoRow}>
-          <Ionicons
-            name={
-              task.requiredProof
-                ? 'camera-outline'
-                : 'checkmark-circle-outline'
-            }
-            size={17}
-            color={Colors.textGray}
-          />
-
-          <Text style={styles.infoText}>
-            {task.requiredProof
-              ? 'Exige comprovação'
-              : 'Sem comprovação obrigatória'}
-          </Text>
-        </View>
-      </View>
-
-      <View style={styles.footer}>
-        <View style={styles.status}>
-          <Text style={styles.statusText}>
-            {TASK_STATUS_LABELS[task.status]}
-          </Text>
-        </View>
-
-        <View style={styles.details}>
-          <Text style={styles.detailsText}>
-            Ver detalhes
-          </Text>
-
-          <Ionicons
-            name="chevron-forward"
-            size={18}
-            color={Colors.primary}
-          />
-        </View>
-      </View>
+      </Card>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    padding: 16,
-    gap: 10,
+    gap: Spacing.sm,
   },
   pressed: {
-    opacity: 0.85,
+    opacity: 0.84,
+  },
+  topRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.xs,
   },
   categoryRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-  },
-  category: {
-    color: Colors.primary,
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  title: {
-    color: Colors.textDark,
-    fontSize: 19,
-    fontWeight: '700',
-  },
-  description: {
-    color: Colors.textGray,
-    fontSize: 14,
-    lineHeight: 20,
+    gap: Spacing.xxs,
+    flexShrink: 1,
   },
   metadata: {
-    gap: 9,
-    marginVertical: 4,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.md,
   },
   infoRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
-  },
-  points: {
-    color: '#986900',
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  infoText: {
-    color: Colors.textGray,
-    fontSize: 13,
-    flexShrink: 1,
+    gap: Spacing.xxs,
   },
   footer: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: Spacing.xs,
     borderTopWidth: 1,
-    borderTopColor: '#E8EDF8',
-    paddingTop: 12,
-  },
-  status: {
-    backgroundColor: '#F0F4FF',
-    borderRadius: 16,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-  },
-  statusText: {
-    color: Colors.textDark,
-    fontSize: 12,
-    fontWeight: '600',
+    borderTopColor: Colors.borderSubtle,
+    paddingTop: Spacing.sm,
   },
   details: {
     flexDirection: 'row',
     alignItems: 'center',
-  },
-  detailsText: {
-    color: Colors.primary,
-    fontSize: 13,
-    fontWeight: '600',
+    gap: 2,
   },
 });

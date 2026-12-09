@@ -1,11 +1,11 @@
-import type {
-  TaskCompletionStatus,
-} from '@/schemas/task-completion/task-completion-enums.schema';
+import { Colors } from '@/constants/colors';
+import type { TaskCompletionStatus } from '@/schemas/task-completion/task-completion-enums.schema';
 
 interface CompletionStatusInfo {
   label: string;
   color: string;
   backgroundColor: string;
+  borderColor: string;
 }
 
 export const TASK_COMPLETION_STATUS_INFO: Record<
@@ -14,19 +14,20 @@ export const TASK_COMPLETION_STATUS_INFO: Record<
 > = {
   EM_ANALISE: {
     label: 'Aguardando aprovação',
-    color: '#986900',
-    backgroundColor: '#FFF5D6',
+    color: Colors.warning,
+    backgroundColor: Colors.warningSoft,
+    borderColor: Colors.warningBorder,
   },
-
   APROVADA: {
     label: 'Aprovada',
-    color: '#166534',
-    backgroundColor: '#DCFCE7',
+    color: Colors.success,
+    backgroundColor: Colors.successSoft,
+    borderColor: Colors.successBorder,
   },
-
   RECUSADA: {
     label: 'Recusada',
-    color: '#B42318',
-    backgroundColor: '#FFF1F0',
+    color: Colors.danger,
+    backgroundColor: Colors.dangerSoft,
+    borderColor: Colors.dangerBorder,
   },
 };

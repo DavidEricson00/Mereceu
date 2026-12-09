@@ -1,50 +1,30 @@
+import * as Haptics from 'expo-haptics';
 import { useEffect, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 
 import {
-  ActivityIndicator,
-  Alert,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
-
-import { Colors } from '@/constants/colors';
+  AppText,
+  ConfirmDialog,
+  ErrorState,
+  LoadingState,
+  SectionTitle,
+  useToast,
+} from '@/components/ui';
 import { ERROR_CODES } from '@/constants/error-codes';
+import { Spacing } from '@/constants/theme';
 import { ApiError } from '@/errors/ApiError';
-
 import { useChildSession } from '@/hooks/use-child-session';
-
+import { useTaskCompletionActions } from '@/hooks/use-task-completion-actions';
+import { useTaskCompletions } from '@/hooks/use-task-completions';
+import type { TaskResponse } from '@/schemas/task/task-response.schema';
+import { refreshCompletionProofUrl } from '@/services/taskCompletionService';
+import { getTaskById } from '@/services/taskService';
+import type { UploadImage } from '@/types/upload';
 import {
-  useTaskCompletions,
-} from '@/hooks/use-task-completions';
-
-import {
-  useTaskCompletionActions,
-} from '@/hooks/use-task-completion-actions';
-
-import type {
-  TaskResponse,
-} from '@/schemas/task/task-response.schema';
-
-import type {
-  UploadImage,
-} from '@/types/upload';
-
-import {
-  getTaskById,
-} from '@/services/taskService';
-
-import {
-  refreshCompletionProofUrl,
-} from '@/services/taskCompletionService';
-
-import {
+  canCancelTaskCompletion,
   getLatestTaskCompletion,
   getSubmissionBlockedReason,
-  canCancelTaskCompletion,
 } from '@/utils/taskCompletion';
-
 import {
   getTaskCompletionErrorMessage,
   shouldRefreshAfterCompletionError,
@@ -69,38 +49,32 @@ export function ChildTaskCompletion({
   onProcessingChange,
 }: ChildTaskCompletionProps) {
   const { session } = useChildSession();
+  const toast = useToast();
   const childId = session.user.id;
 
   const actions = useTaskCompletionActions();
 
-  const [errorMessage, setErrorMessage] =
-    useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [pendingSubmitProof, setPendingSubmitProof] = useState<
+    { proof?: UploadImage } | null
+  >(null);
+  const [cancelDialogVisible, setCancelDialogVisible] = useState(false);
 
   const completions = useTaskCompletions(
     familyId,
-    {
-      childId,
-      taskId: task.id,
-    },
+    { childId, taskId: task.id },
     canSubmit,
   );
 
   const latestCompletion = getLatestTaskCompletion(
     completions.completions.filter(
-      (completion) =>
-        completion.childId === childId,
+      (completion) => completion.childId === childId,
     ),
     task.id,
   );
 
-  const blockedReason = getSubmissionBlockedReason(
-    task,
-    latestCompletion,
-  );
-
-  const isBusy =
-    actions.isProcessing ||
-    completions.isRefreshing;
+  const blockedReason = getSubmissionBlockedReason(task, latestCompletion);
+  const isBusy = actions.isProcessing || completions.isRefreshing;
 
   useEffect(() => {
     onProcessingChange(actions.isProcessing);
@@ -108,10 +82,7 @@ export function ChildTaskCompletion({
     return () => {
       onProcessingChange(false);
     };
-  }, [
-    actions.isProcessing,
-    onProcessingChange,
-  ]);
+  }, [actions.isProcessing, onProcessingChange]);
 
   async function refreshData() {
     await completions.refresh();
@@ -128,21 +99,20 @@ export function ChildTaskCompletion({
       return;
     }
 
-    const currentBlockedReason =
-      getSubmissionBlockedReason(
-        task,
-        latestCompletion,
-      );
+    const currentBlockedReason = getSubmissionBlockedReason(
+      task,
+      latestCompletion,
+    );
 
     if (currentBlockedReason) {
       setErrorMessage(currentBlockedReason);
+      setPendingSubmitProof(null);
       return;
     }
 
     if (task.requiredProof && !proof) {
-      setErrorMessage(
-        'Selecione uma foto de comprovação.',
-      );
+      setErrorMessage('Selecione uma foto de comprovação.');
+      setPendingSubmitProof(null);
       return;
     }
 
@@ -153,58 +123,42 @@ export function ChildTaskCompletion({
         familyId,
         task.id,
         task.requiredProof,
-        task.requiredProof
-          ? proof
-          : undefined,
+        task.requiredProof ? proof : undefined,
       );
 
       if (!result) {
         return;
       }
 
+      setPendingSubmitProof(null);
       await refreshData();
-
-      Alert.alert(
-        'Conclusão enviada',
-        'Sua tarefa foi enviada e está aguardando aprovação de um responsável.',
-      );
+      void Haptics.notificationAsync(
+        Haptics.NotificationFeedbackType.Success,
+      ).catch(() => {});
     } catch (error) {
       const apiError = ApiError.from(error);
-
       let currentStatus = task.status;
 
-      if (
-        apiError.code === ERROR_CODES.TASK_NOT_OPEN
-      ) {
+      if (apiError.code === ERROR_CODES.TASK_NOT_OPEN) {
         try {
-          const updated = await getTaskById(
-            familyId,
-            task.id,
-          );
-
+          const updated = await getTaskById(familyId, task.id);
           currentStatus = updated.status;
         } catch {
           // Mantém o último status conhecido.
         }
       }
 
-      const message =
-        getTaskCompletionErrorMessage(
-          error,
-          'submit',
-          currentStatus,
-        );
-
-      setErrorMessage(message);
-
-      Alert.alert(
-        'Não foi possível concluir',
-        message,
+      const message = getTaskCompletionErrorMessage(
+        error,
+        'submit',
+        currentStatus,
       );
 
-      if (
-        shouldRefreshAfterCompletionError(error)
-      ) {
+      setPendingSubmitProof(null);
+      setErrorMessage(message);
+      toast.error(message);
+
+      if (shouldRefreshAfterCompletionError(error)) {
         await refreshData();
       }
     }
@@ -215,22 +169,7 @@ export function ChildTaskCompletion({
       return;
     }
 
-    Alert.alert(
-      'Concluir tarefa?',
-      `Deseja enviar "${task.title}" para aprovação?`,
-      [
-        {
-          text: 'Voltar',
-          style: 'cancel',
-        },
-        {
-          text: 'Concluir',
-          onPress: () => {
-            void handleSubmit(proof);
-          },
-        },
-      ],
-    );
+    setPendingSubmitProof({ proof });
   }
 
   async function handleCancel() {
@@ -238,10 +177,7 @@ export function ChildTaskCompletion({
       !canSubmit ||
       isBusy ||
       !latestCompletion ||
-      !canCancelTaskCompletion(
-        latestCompletion,
-        childId,
-      )
+      !canCancelTaskCompletion(latestCompletion, childId)
     ) {
       return;
     }
@@ -249,190 +185,125 @@ export function ChildTaskCompletion({
     setErrorMessage(null);
 
     try {
-      const result = await actions.cancel(
-        familyId,
-        latestCompletion.id,
-      );
-
+      const result = await actions.cancel(familyId, latestCompletion.id);
       if (!result) {
         return;
       }
 
+      setCancelDialogVisible(false);
       await refreshData();
-
-      Alert.alert(
-        'Envio cancelado',
-        'A tarefa voltou a ficar aberta.',
-      );
+      toast.info('Envio cancelado. A tarefa voltou a ficar aberta.');
     } catch (error) {
-      const message =
-        getTaskCompletionErrorMessage(
-          error,
-          'cancel',
-        );
-
+      const message = getTaskCompletionErrorMessage(error, 'cancel');
+      setCancelDialogVisible(false);
       setErrorMessage(message);
+      toast.error(message);
 
-      Alert.alert(
-        'Não foi possível cancelar',
-        message,
-      );
-
-      if (
-        shouldRefreshAfterCompletionError(error)
-      ) {
+      if (shouldRefreshAfterCompletionError(error)) {
         await refreshData();
       }
     }
   }
 
-  function confirmCancel() {
-    if (!canSubmit || isBusy) {
-      return;
-    }
-
-    Alert.alert(
-      'Cancelar envio?',
-      'Sua conclusão e a comprovação enviada serão removidas. A tarefa ficará aberta novamente.',
-      [
-        {
-          text: 'Voltar',
-          style: 'cancel',
-        },
-        {
-          text: 'Cancelar envio',
-          style: 'destructive',
-          onPress: () => {
-            void handleCancel();
-          },
-        },
-      ],
-    );
-  }
-
   if (!canSubmit) {
     return (
-      <View style={styles.container}>
-        <Text style={styles.message}>
-          Não foi possível confirmar sua permissão
-          para concluir tarefas.
-        </Text>
-      </View>
+      <ErrorState
+        title="Sem permissão"
+        message="Não foi possível confirmar sua permissão para concluir tarefas."
+      />
     );
   }
 
   if (completions.isLoading) {
-    return (
-      <View style={styles.container}>
-        <ActivityIndicator color={Colors.primary} />
-
-        <Text style={styles.message}>
-          Consultando situação da tarefa...
-        </Text>
-      </View>
-    );
+    return <LoadingState count={1} />;
   }
 
   if (completions.errorMessage) {
     return (
-      <View style={styles.container}>
-        <Text style={styles.error}>
-          {completions.errorMessage}
-        </Text>
-
-        <Pressable
-          onPress={() => void completions.retry()}
-        >
-          <Text style={styles.link}>
-            Tentar novamente
-          </Text>
-        </Pressable>
-      </View>
+      <ErrorState
+        message={completions.errorMessage}
+        onRetry={() => void completions.retry()}
+      />
     );
   }
 
   return (
-    <View style={styles.container}>
-      {latestCompletion && (
-        <>
-          <Text style={styles.heading}>
-            Minha última conclusão
-          </Text>
+    <>
+      <View style={styles.container}>
+        {latestCompletion ? (
+          <>
+            <SectionTitle title="Minha última conclusão" />
 
-          <CompletionCard
-            completion={latestCompletion}
-            disabled={isBusy}
-            isProcessing={
-              actions.processing?.action === 'cancel'
-            }
-            onRefreshProof={() =>
-              refreshCompletionProofUrl(
-                familyId,
-                latestCompletion.id,
-                task.id,
-              )
-            }
-            onCancel={
-              canCancelTaskCompletion(
-                latestCompletion,
-                childId,
-              )
-                ? confirmCancel
-                : undefined
-            }
-          />
+            <CompletionCard
+              completion={latestCompletion}
+              disabled={isBusy}
+              isProcessing={actions.processing?.action === 'cancel'}
+              onRefreshProof={() =>
+                refreshCompletionProofUrl(
+                  familyId,
+                  latestCompletion.id,
+                  task.id,
+                )
+              }
+              onCancel={
+                canCancelTaskCompletion(latestCompletion, childId)
+                  ? () => setCancelDialogVisible(true)
+                  : undefined
+              }
+            />
 
-          {latestCompletion.status === 'RECUSADA' &&
-            !blockedReason && (
-              <Text style={styles.message}>
-                Você pode realizar a tarefa novamente
-                e enviar uma nova conclusão.
-              </Text>
-            )}
-        </>
-      )}
+            {latestCompletion.status === 'RECUSADA' && !blockedReason ? (
+              <AppText variant="body" color="textSecondary">
+                Você pode realizar a tarefa novamente e enviar uma nova conclusão.
+              </AppText>
+            ) : null}
+          </>
+        ) : null}
 
-      <TaskCompletionForm
-        key={`${task.id}:${latestCompletion?.id ?? 'new'}`}
-        requiredProof={task.requiredProof}
-        blockedReason={blockedReason}
-        disabled={isBusy}
-        isSubmitting={
-          actions.processing?.action === 'submit'
-        }
-        errorMessage={errorMessage}
-        onSubmit={confirmSubmit}
+        <TaskCompletionForm
+          key={`${task.id}:${latestCompletion?.id ?? 'new'}`}
+          requiredProof={task.requiredProof}
+          blockedReason={blockedReason}
+          disabled={isBusy}
+          isSubmitting={actions.processing?.action === 'submit'}
+          errorMessage={errorMessage}
+          onSubmit={confirmSubmit}
+        />
+      </View>
+
+      <ConfirmDialog
+        visible={pendingSubmitProof !== null}
+        title="Enviar tarefa?"
+        message={`Deseja enviar "${task.title}" para aprovação do responsável?`}
+        confirmLabel="Enviar"
+        cancelLabel="Voltar"
+        tone="primary"
+        loading={actions.isProcessing}
+        onCancel={() => setPendingSubmitProof(null)}
+        onConfirm={() => {
+          if (pendingSubmitProof) {
+            void handleSubmit(pendingSubmitProof.proof);
+          }
+        }}
       />
-    </View>
+
+      <ConfirmDialog
+        visible={cancelDialogVisible}
+        title="Cancelar envio?"
+        message="Sua conclusão e a foto enviada serão removidas, e a tarefa ficará aberta novamente."
+        confirmLabel="Cancelar envio"
+        cancelLabel="Voltar"
+        tone="danger"
+        loading={actions.isProcessing}
+        onCancel={() => setCancelDialogVisible(false)}
+        onConfirm={() => void handleCancel()}
+      />
+    </>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    gap: 14,
-  },
-
-  heading: {
-    color: Colors.textDark,
-    fontSize: 19,
-    fontWeight: '700',
-  },
-
-  message: {
-    color: Colors.textGray,
-    fontSize: 14,
-    lineHeight: 21,
-  },
-
-  error: {
-    color: '#B42318',
-    fontSize: 14,
-    lineHeight: 21,
-  },
-
-  link: {
-    color: Colors.primary,
-    fontSize: 14,
-    fontWeight: '600',
+    gap: Spacing.md,
   },
 });

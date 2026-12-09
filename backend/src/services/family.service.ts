@@ -93,7 +93,7 @@ async function findFamilyOrFail(familyId: string) {
     throw new AppError(
       HTTP_STATUS.NOT_FOUND,
       ERROR_CODES.RESOURCE_NOT_FOUND,
-      'Família não encontrada.',
+      'Não foi possível encontrar a família. Confira o código e tente de novo.',
     );
   }
 
@@ -240,7 +240,7 @@ export async function getFamilyById(actor: Actor, data: FamilyIdParams) {
     throw new AppError(
       HTTP_STATUS.NOT_FOUND,
       ERROR_CODES.RESOURCE_NOT_FOUND,
-      'Família não encontrada.',
+      'Não foi possível encontrar a família. Confira o código e tente de novo.',
     );
   }
 
@@ -277,7 +277,7 @@ export async function joinFamilyByInviteCode(
     throw new AppError(
       HTTP_STATUS.NOT_FOUND,
       ERROR_CODES.RESOURCE_NOT_FOUND,
-      'Família não encontrada.',
+      'Não foi possível encontrar a família. Confira o código e tente de novo.',
     );
   }
 
@@ -478,25 +478,7 @@ export async function getChildPointsInFamily(
   childId: string,
   actor: Actor,
 ) {
-  if (actor.role === AUTH_ROLES.CHILD) {
-    if (actor.id !== childId) {
-      throw new AppError(
-        HTTP_STATUS.NOT_FOUND,
-        ERROR_CODES.RESOURCE_NOT_FOUND,
-        'A criança não faz parte dessa família.',
-      );
-    }
-
-    await requireFamilyChild(familyId, actor.id);
-  } else if (actor.role === AUTH_ROLES.RESPONSIBLE) {
-    await requireFamilyResponsible(familyId, actor.id);
-  } else {
-    throw new AppError(
-      HTTP_STATUS.FORBIDDEN,
-      ERROR_CODES.FORBIDDEN,
-      'Tipo de usuário não permitido.',
-    );
-  }
+  await requireFamilyMember(familyId, actor.id, actor.role);
 
   const childPoints = await findChildPoints(familyId, childId);
 

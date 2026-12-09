@@ -129,6 +129,7 @@ export function useTaskCompletionActions() {
     (
         familyId: string,
         completionId: string,
+        rejectionReason?: string,
     ): Promise<TaskCompletionResponse | undefined> =>
         execute(
         'reject',
@@ -137,6 +138,7 @@ export function useTaskCompletionActions() {
             const result = await rejectTaskCompletion(
             familyId,
             completionId,
+            rejectionReason,
             );
 
             notifyFamilyUpdate({

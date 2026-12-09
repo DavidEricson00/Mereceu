@@ -46,9 +46,13 @@ services:
     environment:
       LOCALSTACK_AUTH_TOKEN: ${LOCALSTACK_AUTH_TOKEN}
       SERVICES: s3
+      PERSISTENCE: 1
 
     ports:
       - "4566:4566"
+
+    volumes:
+      - localstack_data:/var/lib/localstack
 
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:4566/_localstack/health"]
@@ -86,3 +90,4 @@ services:
 
 volumes:
   postgres_data:
+  localstack_data:

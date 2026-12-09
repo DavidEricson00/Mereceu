@@ -12,8 +12,11 @@ import {
 
 export type TaskCompletionData = {
   id: string;
-  taskId: string;
+  taskId: string | null;
   childId: string;
+  taskTitle: string;
+  taskPoints: number;
+  taskCategory: TaskCategory;
   status: TaskCompletionStatus;
   completedAt: Date;
   reviewedById: string | null;
@@ -27,7 +30,7 @@ export type TaskCompletionData = {
     points: number;
     requiredProof: boolean;
     status: TaskStatus;
-  };
+  } | null;
   child: {
     id: string;
     name: string;
@@ -51,13 +54,16 @@ export type SubmitTaskCompletionParams = {
   familyId: string;
   taskId: string;
   childId: string;
+  taskTitle: string;
+  taskPoints: number;
+  taskCategory: TaskCategory;
   proofFileId?: string;
 };
 
 export type ApproveTaskCompletionParams = {
   familyId: string;
   completionId: string;
-  taskId: string;
+  taskId: string | null;
   childId: string;
   points: number;
   reviewedById: string;
@@ -72,7 +78,7 @@ export type ApproveTaskCompletionResult =
 export type RejectTaskCompletionParams = {
   familyId: string;
   completionId: string;
-  taskId: string;
+  taskId: string | null;
   reviewedById: string;
   reviewedAt: Date;
   rejectionReason: string | null;
@@ -82,7 +88,7 @@ export type CancelTaskCompletionParams = {
   familyId: string;
   completionId: string;
   childId: string;
-  taskId: string;
+  taskId: string | null;
 };
 
 class ChildNotInFamilyRollbackError extends Error {
@@ -95,6 +101,9 @@ const taskCompletionSelect = {
   id: true,
   taskId: true,
   childId: true,
+  taskTitle: true,
+  taskPoints: true,
+  taskCategory: true,
   status: true,
   completedAt: true,
   reviewedById: true,
@@ -135,7 +144,7 @@ export async function findByIdInFamily(
   return prisma.taskCompletion.findFirst({
     where: {
       id: completionId,
-      task: { familyId },
+      familyId,
     },
     select: taskCompletionSelect,
   });
@@ -147,7 +156,7 @@ export async function findManyInFamily(
 ): Promise<TaskCompletionData[]> {
   return prisma.taskCompletion.findMany({
     where: {
-      task: { familyId },
+      familyId,
       ...(filters.status ? { status: filters.status } : {}),
       ...(filters.childId ? { childId: filters.childId } : {}),
       ...(filters.taskId ? { taskId: filters.taskId } : {}),
@@ -178,8 +187,12 @@ export async function submitCompletion(
 
     return tx.taskCompletion.create({
       data: {
+        familyId: params.familyId,
         taskId: params.taskId,
         childId: params.childId,
+        taskTitle: params.taskTitle,
+        taskPoints: params.taskPoints,
+        taskCategory: params.taskCategory,
         status: TaskCompletionStatus.EM_ANALISE,
         ...(params.proofFileId ? { proofFileId: params.proofFileId } : {}),
       },
@@ -196,8 +209,8 @@ export async function approveCompletion(
       const updatedCompletion = await tx.taskCompletion.updateMany({
         where: {
           id: params.completionId,
+          familyId: params.familyId,
           status: TaskCompletionStatus.EM_ANALISE,
-          task: { familyId: params.familyId },
         },
         data: {
           status: TaskCompletionStatus.APROVADA,
@@ -214,6 +227,7 @@ export async function approveCompletion(
         where: {
           familyId: params.familyId,
           childId: params.childId,
+          leftAt: null,
         },
         data: {
           points: { increment: params.points },
@@ -224,10 +238,12 @@ export async function approveCompletion(
         throw new ChildNotInFamilyRollbackError();
       }
 
-      await tx.task.update({
-        where: { id: params.taskId, familyId: params.familyId },
-        data: { status: TaskStatus.FECHADA },
-      });
+      if (params.taskId) {
+        await tx.task.update({
+          where: { id: params.taskId, familyId: params.familyId },
+          data: { status: TaskStatus.FECHADA },
+        });
+      }
 
       const completion = await tx.taskCompletion.findUniqueOrThrow({
         where: { id: params.completionId },
@@ -252,8 +268,8 @@ export async function rejectCompletion(
     const updatedCompletion = await tx.taskCompletion.updateMany({
       where: {
         id: params.completionId,
+        familyId: params.familyId,
         status: TaskCompletionStatus.EM_ANALISE,
-        task: { familyId: params.familyId },
       },
       data: {
         status: TaskCompletionStatus.RECUSADA,
@@ -267,10 +283,12 @@ export async function rejectCompletion(
       return null;
     }
 
-    await tx.task.update({
-      where: { id: params.taskId, familyId: params.familyId },
-      data: { status: TaskStatus.ABERTA },
-    });
+    if (params.taskId) {
+      await tx.task.update({
+        where: { id: params.taskId, familyId: params.familyId },
+        data: { status: TaskStatus.ABERTA },
+      });
+    }
 
     return tx.taskCompletion.findUniqueOrThrow({
       where: { id: params.completionId },
@@ -286,9 +304,9 @@ export async function cancelCompletion(
     const deleted = await tx.taskCompletion.deleteMany({
       where: {
         id: params.completionId,
+        familyId: params.familyId,
         childId: params.childId,
         status: TaskCompletionStatus.EM_ANALISE,
-        task: { familyId: params.familyId },
       },
     });
 
@@ -296,10 +314,12 @@ export async function cancelCompletion(
       return false;
     }
 
-    await tx.task.update({
-      where: { id: params.taskId, familyId: params.familyId },
-      data: { status: TaskStatus.ABERTA },
-    });
+    if (params.taskId) {
+      await tx.task.update({
+        where: { id: params.taskId, familyId: params.familyId },
+        data: { status: TaskStatus.ABERTA },
+      });
+    }
 
     return true;
   });

@@ -14,9 +14,10 @@ model Family {
   createdAt    DateTime            @default(now())
   children     FamilyChild[]
   responsibles FamilyResponsible[]
-  rewards      Reward[]
-  redemptions  RewardRedemption[]
-  tasks        Task[]
+  rewards         Reward[]
+  redemptions     RewardRedemption[]
+  tasks           Task[]
+  taskCompletions TaskCompletion[]
 
   @@map("family")
 }
@@ -83,13 +84,14 @@ model FamilyResponsible {
 }
 
 model FamilyChild {
-  id        String   @id @default(uuid()) @db.Uuid
-  familyId  String   @db.Uuid
-  childId   String   @db.Uuid
-  createdAt DateTime @default(now())
-  points    Int      @default(0)
-  child     Child    @relation(fields: [childId], references: [id], onDelete: Cascade)
-  family    Family   @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  id        String    @id @default(uuid()) @db.Uuid
+  familyId  String    @db.Uuid
+  childId   String    @db.Uuid
+  createdAt DateTime  @default(now())
+  leftAt    DateTime?
+  points    Int       @default(0)
+  child     Child     @relation(fields: [childId], references: [id], onDelete: Cascade)
+  family    Family    @relation(fields: [familyId], references: [id], onDelete: Cascade)
 
   @@unique([familyId, childId])
   @@map("family_child")
@@ -117,8 +119,12 @@ model Task {
 
 model TaskCompletion {
   id              String               @id @default(uuid()) @db.Uuid
-  taskId          String               @db.Uuid
+  familyId        String               @db.Uuid
+  taskId          String?              @db.Uuid
   childId         String               @db.Uuid
+  taskTitle       String
+  taskPoints      Int
+  taskCategory    TaskCategory
   proofFileId     String?              @unique @db.Uuid
   status          TaskCompletionStatus @default(EM_ANALISE)
   reviewedById    String?              @db.Uuid
@@ -126,11 +132,13 @@ model TaskCompletion {
   reviewedAt      DateTime?
   rejectionReason String?
 
-  reviewedBy Responsible? @relation("TaskReviewedBy", fields: [reviewedById], references: [id])
+  family     Family       @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  reviewedBy Responsible? @relation("TaskReviewedBy", fields: [reviewedById], references: [id], onDelete: SetNull)
   child      Child        @relation(fields: [childId], references: [id], onDelete: Cascade)
-  task       Task         @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  task       Task?        @relation(fields: [taskId], references: [id], onDelete: SetNull)
   proof      File?        @relation(fields: [proofFileId], references: [id], onDelete: SetNull)
 
+  @@index([familyId, childId])
   @@index([taskId])
   @@index([childId])
   @@index([status])

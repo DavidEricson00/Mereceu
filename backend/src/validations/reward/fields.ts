@@ -4,6 +4,7 @@ import {
   COST_POINTS_MAX,
   DESCRIPTION_MAX,
   NAME_MAX,
+  REDEMPTION_LIMIT_MAX,
   REWARD_TYPES,
 } from '@/constants/reward.js';
 
@@ -48,6 +49,10 @@ export const redemptionLimitField = z.preprocess(
     .number({ error: 'Limite de resgates deve ser um número.' })
     .int('Limite de resgates deve ser um número inteiro.')
     .positive('Limite de resgates deve ser maior que zero.')
+    .max(
+      REDEMPTION_LIMIT_MAX,
+      `Limite de resgates deve ser no máximo ${REDEMPTION_LIMIT_MAX}.`,
+    )
     .nullable()
     .optional(),
 );

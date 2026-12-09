@@ -6,7 +6,9 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ENV_PATH = path.resolve(__dirname, "../.env");
+const BACKEND_ENV_PATH = path.resolve(__dirname, "../../backend/.env");
 const PORT = 3000;
+const S3_PORT = 4566;
 
 const interfaces = os.networkInterfaces();
 
@@ -56,6 +58,21 @@ if (/^EXPO_PUBLIC_API_URL=.*$/m.test(env)) {
 }
 
 fs.writeFileSync(ENV_PATH, env);
+
+const s3PublicUrl = `http://${ip}:${S3_PORT}`;
+if (fs.existsSync(BACKEND_ENV_PATH)) {
+  let backendEnv = fs.readFileSync(BACKEND_ENV_PATH, "utf8");
+  if (/^S3_PUBLIC_ENDPOINT=.*$/m.test(backendEnv)) {
+    backendEnv = backendEnv.replace(
+      /^S3_PUBLIC_ENDPOINT=.*$/m,
+      `S3_PUBLIC_ENDPOINT=${s3PublicUrl}`
+    );
+  } else {
+    backendEnv += `${backendEnv && !backendEnv.endsWith("\n") ? "\n" : ""}S3_PUBLIC_ENDPOINT=${s3PublicUrl}\n`;
+  }
+  fs.writeFileSync(BACKEND_ENV_PATH, backendEnv);
+  console.log(`S3 Public Endpoint: ${s3PublicUrl} (backend/.env atualizado)`);
+}
 
 console.log(`IP local: ${ip}`);
 console.log(`API URL: ${url}`);

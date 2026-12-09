@@ -1,17 +1,16 @@
-
-import { isAxiosError } from 'axios';
 import type { ReactNode } from 'react';
-import {
-  ActivityIndicator,
-  StyleSheet,
-  Text,
-  TextInput,
-  type TextInputProps,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { Colors } from '@/constants/colors';
+import { getFriendlyApiErrorMessage } from '@/api/error-messages';
+import { AppText, Button, Card, Input, type InputProps } from '@/components/ui';
+import { Colors, Spacing } from '@/constants/theme';
+
+export function getProfileErrorMessage(
+  error: unknown,
+  fallback: string,
+): string {
+  return getFriendlyApiErrorMessage(error, fallback);
+}
 
 export function ProfileSection({
   title,
@@ -21,10 +20,10 @@ export function ProfileSection({
   children: ReactNode;
 }) {
   return (
-    <View style={styles.section}>
-      <Text style={styles.sectionTitle}>{title}</Text>
+    <Card style={profileStyles.section}>
+      <AppText variant="subtitle">{title}</AppText>
       {children}
-    </View>
+    </Card>
   );
 }
 
@@ -36,93 +35,47 @@ export function ProfileDetail({
   value: string;
 }) {
   return (
-    <View style={styles.detail}>
-      <Text style={styles.label}>{label}</Text>
-      <Text style={styles.detailValue}>{value}</Text>
+    <View style={profileStyles.detailRow}>
+      <AppText variant="caption" color="textGray">
+        {label}
+      </AppText>
+      <AppText variant="bodySemiBold" selectable>
+        {value}
+      </AppText>
     </View>
   );
 }
 
 export function ProfileInput({
   label,
-  style,
   ...props
-}: TextInputProps & { label: string }) {
-  return (
-    <View style={styles.field}>
-      <Text style={styles.label}>{label}</Text>
-      <TextInput
-        {...props}
-        accessibilityLabel={label}
-        placeholderTextColor={Colors.textGray}
-        style={[styles.input, style]}
-      />
-    </View>
-  );
+}: InputProps & { label: string }) {
+  return <Input label={label} {...props} />;
 }
-
-type ButtonVariant = 'primary' | 'outline' | 'danger';
 
 export function ProfileButton({
   title,
   onPress,
   variant = 'primary',
-  disabled = false,
   loading = false,
+  disabled = false,
 }: {
   title: string;
   onPress: () => void;
-  variant?: ButtonVariant;
-  disabled?: boolean;
+  variant?: 'primary' | 'outline' | 'danger';
   loading?: boolean;
+  disabled?: boolean;
 }) {
-  const isDisabled = disabled || loading;
-  const textColor =
-    variant === 'primary'
-      ? '#FFFFFF'
-      : variant === 'danger'
-        ? '#B42318'
-        : Colors.primary;
-
   return (
-    <TouchableOpacity
-      accessibilityRole="button"
-      disabled={isDisabled}
+    <Button
+      title={title}
       onPress={onPress}
-      style={[
-        styles.button,
-        variant === 'primary' && styles.primaryButton,
-        variant === 'outline' && styles.outlineButton,
-        variant === 'danger' && styles.dangerButton,
-        isDisabled && styles.disabledButton,
-      ]}
-    >
-      {loading ? (
-        <ActivityIndicator color={textColor} />
-      ) : (
-        <Text style={[styles.buttonText, { color: textColor }]}>
-          {title}
-        </Text>
-      )}
-    </TouchableOpacity>
+      variant={variant === 'outline' ? 'secondary' : variant}
+      loading={loading}
+      disabled={disabled}
+      fullWidth
+    />
   );
-}
-
-export function getProfileErrorMessage(
-  error: unknown,
-  fallback: string,
-): string {
-    if (isAxiosError(error)) {
-    const response = error.response?.data as
-      | { message?: unknown }
-      | undefined;
-
-    if (typeof response?.message === 'string') {
-      return response.message;
-    }
-  }
-
-  return error instanceof Error ? error.message : fallback;
 }
 
 export const profileStyles = StyleSheet.create({
@@ -132,87 +85,19 @@ export const profileStyles = StyleSheet.create({
   },
   container: {
     flexGrow: 1,
-    padding: 28,
-    gap: 18,
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.lg,
+    gap: Spacing.md,
   },
-  title: {
-    fontSize: 26,
-    fontWeight: '800',
-    color: Colors.textDark,
-    marginTop: 20,
+  section: {
+    gap: Spacing.sm,
+    padding: Spacing.lg,
   },
-  subtitle: {
-    fontSize: 15,
-    color: Colors.textGray,
+  detailRow: {
+    gap: 2,
+    paddingVertical: Spacing.xxs,
   },
   warning: {
-    fontSize: 13,
-    color: Colors.textGray,
-    lineHeight: 19,
-  },
-});
-
-const styles = StyleSheet.create({
-  section: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 18,
-    padding: 20,
-    gap: 14,
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: Colors.textDark,
-  },
-  detail: {
-    gap: 4,
-  },
-  label: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: Colors.textGray,
-  },
-  detailValue: {
-    fontSize: 16,
-    color: Colors.textDark,
-  },
-  field: {
-    gap: 7,
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    color: Colors.textDark,
-    fontSize: 15,
-  },
-  button: {
-    minHeight: 48,
-    borderRadius: 25,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-  },
-  primaryButton: {
-    backgroundColor: Colors.primary,
-  },
-  outlineButton: {
-    borderWidth: 1,
-    borderColor: Colors.primary,
-  },
-  dangerButton: {
-    borderWidth: 1,
-    borderColor: '#B42318',
-  },
-  disabledButton: {
-    opacity: 0.5,
-  },
-  buttonText: {
-    fontSize: 15,
-    fontWeight: '700',
-    textAlign: 'center',
+    color: Colors.textSecondary,
   },
 });

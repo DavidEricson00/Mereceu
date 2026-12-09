@@ -835,14 +835,13 @@ describe('Reward redemption', () => {
       expect(await getRedeemedQuantity(other.body.data.id)).toBe(0);
     });
 
-    it('não deve gerar erro ao recusar quando a criança saiu da família', async () => {
+    it('não deve gerar erro ao recusar quando a criança saiu da família e deve devolver os pontos preservados', async () => {
       const s = await setupPending();
 
-      await prisma.familyChild.delete({
-        where: {
-          familyId_childId: { familyId: s.familyId, childId: s.childId },
-        },
-      });
+      const leaveRes = await request(app)
+        .delete(`/family/${s.familyId}/membership`)
+        .set('Authorization', bearer(s.child.token));
+      expect(leaveRes.status).toBe(200);
 
       const response = await rejectRedemption(
         s.admin.token,
@@ -853,13 +852,27 @@ describe('Reward redemption', () => {
       expect(response.status).toBe(200);
       expect(response.body.data.status).toBe('RECUSADO');
       expect(await getRedeemedQuantity(s.rewardId)).toBe(0);
-      expect(
-        await prisma.familyChild.findUnique({
-          where: {
-            familyId_childId: { familyId: s.familyId, childId: s.childId },
-          },
-        }),
-      ).toBeNull();
+
+      const preservedLink = await prisma.familyChild.findUnique({
+        where: {
+          familyId_childId: { familyId: s.familyId, childId: s.childId },
+        },
+      });
+      expect(preservedLink).not.toBeNull();
+      expect(preservedLink?.leftAt).not.toBeNull();
+      expect(preservedLink?.points).toBe(200);
+
+      // Ao reentrar na família, o saldo devolvido está intacto
+      const rejoinRes = await request(app)
+        .post('/family/join')
+        .set('Authorization', bearer(s.child.token))
+        .send({ inviteCode: s.inviteCode });
+      expect(rejoinRes.status).toBe(200);
+      const pointsRes = await request(app)
+        .get(`/family/${s.familyId}/children/${s.childId}/points`)
+        .set('Authorization', bearer(s.child.token));
+      expect(pointsRes.status).toBe(200);
+      expect(pointsRes.body.data.points).toBe(200);
     });
 
     it('deve permitir que um responsável comum recuse', async () => {

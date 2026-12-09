@@ -1,23 +1,19 @@
-
 import { Ionicons } from '@expo/vector-icons';
 import { useRef, useState } from 'react';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 
-import {
-  ActivityIndicator,
-  Image,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
-
+import { PhotoActionButtons } from '@/components/PhotoActionButtons';
 import { RemoteImage } from '@/components/RemoteImage';
-import { Colors } from '@/constants/colors';
-import type { UploadImage } from '@/types/upload';
+import { AppText, Button, SkeletonBox } from '@/components/ui';
 import {
-  captureUploadImage,
-  pickUploadImage,
-} from '@/utils/imagePicker';
+  APP_ICONS,
+  Colors,
+  IconSize,
+  Radius,
+  Spacing,
+} from '@/constants/theme';
+import type { UploadImage } from '@/types/upload';
+import { captureUploadImage, pickUploadImage } from '@/utils/imagePicker';
 
 interface ImageUploadFieldProps {
   image: UploadImage | null;
@@ -44,9 +40,7 @@ export function ImageUploadField({
 }: ImageUploadFieldProps) {
   const [picking, setPicking] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  const [failedUri, setFailedUri] =
-    useState<string | null>(null);
+  const [failedUri, setFailedUri] = useState<string | null>(null);
 
   const pickingRef = useRef(false);
 
@@ -57,9 +51,7 @@ export function ImageUploadField({
 
   const blocked = disabled || picking;
 
-  async function handlePick(
-    source: 'camera' | 'gallery' = 'gallery',
-  ) {
+  async function handlePick(source: 'camera' | 'gallery' = 'gallery') {
     if (disabled || pickingRef.current) {
       return;
     }
@@ -82,10 +74,10 @@ export function ImageUploadField({
       setFailedUri(null);
       onRemoveExistingImage(false);
       onChange(selected);
-    } catch (error) {
+    } catch (err) {
       setError(
-        error instanceof Error
-          ? error.message
+        err instanceof Error
+          ? err.message
           : 'Não foi possível selecionar a imagem.',
       );
     } finally {
@@ -111,9 +103,9 @@ export function ImageUploadField({
 
   return (
     <View style={styles.container}>
-      <Text style={styles.label}>
+      <AppText variant="label" color="textDark">
         {label}
-      </Text>
+      </AppText>
 
       <Pressable
         style={styles.preview}
@@ -123,10 +115,7 @@ export function ImageUploadField({
         accessibilityLabel="Selecionar imagem"
       >
         {picking ? (
-          <ActivityIndicator
-            size="large"
-            color={Colors.primary}
-          />
+          <SkeletonBox width="100%" height={180} borderRadius={Radius.lg} />
         ) : image && failedUri !== image.uri ? (
           <Image
             source={{ uri: image.uri }}
@@ -134,9 +123,7 @@ export function ImageUploadField({
             resizeMode="cover"
             onError={() => setFailedUri(image.uri)}
           />
-        ) : !image &&
-          !removeExistingImage &&
-          existingImageUrl ? (
+        ) : !image && !removeExistingImage && existingImageUrl ? (
           <RemoteImage
             imageUrl={existingImageUrl}
             height={180}
@@ -144,114 +131,64 @@ export function ImageUploadField({
           />
         ) : (
           <View style={styles.placeholder}>
-            <Ionicons
-              name="image-outline"
-              size={42}
-              color={Colors.textGray}
-            />
+            <View style={styles.placeholderIcon}>
+              <Ionicons
+                name={APP_ICONS.image}
+                size={IconSize.lg}
+                color={Colors.primary}
+              />
+            </View>
 
-            <Text style={styles.placeholderText}>
-              {previewUri
-                ? 'Imagem indisponível'
-                : 'Selecionar imagem'}
-            </Text>
+            <AppText variant="caption" color="textGray">
+              {previewUri ? 'Imagem indisponível' : 'Toque para escolher uma imagem'}
+            </AppText>
           </View>
         )}
       </Pressable>
 
-      <Text style={styles.hint}>
+      <AppText variant="caption" color="textGray">
         JPEG, PNG ou WebP. Máximo de 5 MB.
-      </Text>
+      </AppText>
 
-      <View style={styles.actions}>
-        <Pressable
-          style={styles.button}
-          onPress={() => void handlePick('camera')}
+      <PhotoActionButtons
+        hasImage={Boolean(previewUri)}
+        disabled={blocked}
+        onCamera={() => void handlePick('camera')}
+        onGallery={() => void handlePick('gallery')}
+        onRemove={handleRemove}
+      />
+
+      {existingImageUrl && (removeExistingImage || image !== null) ? (
+        <Button
+          title="Restaurar imagem original"
+          variant="ghost"
+          size="sm"
           disabled={blocked}
-          accessibilityRole="button"
-          accessibilityLabel="Tirar foto"
-        >
-          <Ionicons
-            name="camera-outline"
-            size={18}
-            color={Colors.primary}
-          />
+          onPress={handleRestore}
+        />
+      ) : null}
 
-          <Text style={styles.buttonText}>
-            Tirar foto
-          </Text>
-        </Pressable>
-        <Pressable
-          style={styles.button}
-          onPress={() => void handlePick()}
-          disabled={blocked}
-        >
-          <Ionicons
-            name="image-outline"
-            size={18}
-            color={Colors.primary}
-          />
-
-          <Text style={styles.buttonText}>
-            Galeria
-          </Text>
-        </Pressable>
-
-        {previewUri && (
-          <Pressable
-            style={styles.button}
-            onPress={handleRemove}
-            disabled={blocked}
-          >
-            <Ionicons
-              name="trash-outline"
-              size={18}
-              color="#B42318"
-            />
-
-            <Text style={styles.removeText}>
-              Remover
-            </Text>
-          </Pressable>
-        )}
-      </View>
-
-      {existingImageUrl &&
-        (removeExistingImage || image !== null) && (
-          <Pressable
-            onPress={handleRestore}
-            disabled={blocked}
-          >
-            <Text style={styles.restoreText}>
-              Restaurar imagem original
-            </Text>
-          </Pressable>
-        )}
-
-      {error && (
-        <Text style={styles.error}>
+      {error ? (
+        <AppText variant="caption" color="danger">
           {error}
-        </Text>
-      )}
+        </AppText>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    gap: 10,
-  },
-  label: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: Colors.textDark,
+    gap: Spacing.xs,
   },
   preview: {
     height: 180,
-    borderRadius: 16,
-    borderWidth: 1,
+    borderRadius: Radius.lg,
+    borderCurve: 'continuous',
+    borderWidth: 1.5,
     borderColor: Colors.border,
-    backgroundColor: '#F8FAFF',
+    borderStyle: 'dashed',
+    backgroundColor: Colors.surface,
     overflow: 'hidden',
     justifyContent: 'center',
     alignItems: 'center',
@@ -262,44 +199,15 @@ const styles = StyleSheet.create({
   },
   placeholder: {
     alignItems: 'center',
-    gap: 8,
+    gap: Spacing.xs,
+    padding: Spacing.md,
   },
-  placeholderText: {
-    fontSize: 14,
-    color: Colors.textGray,
-  },
-  hint: {
-    fontSize: 12,
-    color: Colors.textGray,
-  },
-  actions: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-  },
-  button: {
-    flexDirection: 'row',
+  placeholderIcon: {
+    width: 52,
+    height: 52,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.primarySoft,
     alignItems: 'center',
-    gap: 6,
-    paddingVertical: 8,
-  },
-  buttonText: {
-    color: Colors.primary,
-    fontWeight: '600',
-    fontSize: 14,
-  },
-  removeText: {
-    color: '#B42318',
-    fontWeight: '600',
-    fontSize: 14,
-  },
-  restoreText: {
-    color: Colors.primary,
-    fontSize: 13,
-    fontWeight: '500',
-  },
-  error: {
-    color: '#B42318',
-    fontSize: 13,
+    justifyContent: 'center',
   },
 });

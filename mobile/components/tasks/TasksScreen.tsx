@@ -1,48 +1,45 @@
-
-import { Ionicons } from '@expo/vector-icons';
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from 'react';
-
-import {
-  ChildTaskCompletion,
-} from '@/components/task-completions/ChildTaskCompletion';
-
-import { router } from 'expo-router';
-
-import {
-  ActivityIndicator,
-  Alert,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
-
-import { useScreenBack } from '@/hooks/use-screen-back';
-
 import { useIsFocused } from '@react-navigation/native';
+import { router } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { RefreshControl, StyleSheet, View } from 'react-native';
 
+import { getFriendlyApiErrorMessage } from '@/api/error-messages';
+import ScreenScrollView from '@/components/Screen';
+import { ChildTaskCompletion } from '@/components/task-completions/ChildTaskCompletion';
 import { TaskCard } from '@/components/tasks/TaskCard';
 import { TaskDetails } from '@/components/tasks/TaskDetails';
 import { TaskForm } from '@/components/tasks/TaskForm';
-
-import { Colors } from '@/constants/colors';
-import { ApiError } from '@/errors/ApiError';
-
+import {
+  AppText,
+  Button,
+  ConfirmDialog,
+  EmptyState,
+  ErrorState,
+  FilterChips,
+  LoadingState,
+  SectionTitle,
+  useToast,
+  type FilterChipOption,
+} from '@/components/ui';
+import { TASK_CATEGORIES } from '@/constants/tasks';
+import {
+  APP_ICONS,
+  Colors,
+  Spacing,
+  TASK_STATUS_ICONS,
+} from '@/constants/theme';
 import { useFamilyTasks } from '@/hooks/use-family-tasks';
+import { useScreenBack } from '@/hooks/use-screen-back';
 import { useTaskDetails } from '@/hooks/use-task-details';
 import { useTaskPermissions } from '@/hooks/use-task-permissions';
-
 import {
-  deleteTask,
-  getTaskById,
-} from '@/services/taskService';
+  taskCategorySchema,
+  type TaskCategory,
+  type TaskStatus,
+} from '@/schemas/task/task-enums.schema';
+import { deleteTask, getTaskById, reopenTask } from '@/services/taskService';
+import { notifyFamilyUpdate } from '@/utils/familyUpdates';
+import { isTaskExpired } from '@/utils/taskCompletion';
 
 interface TasksScreenProps {
   familyId: string | undefined;
@@ -55,44 +52,67 @@ type ScreenMode =
   | { type: 'details'; taskId: string }
   | { type: 'edit'; taskId: string };
 
-export function TasksScreen({
-  familyId,
-  allowManagement,
-}: TasksScreenProps) {
+type StatusFilterValue = TaskStatus | 'ALL';
+
+const RESPONSIBLE_STATUS_OPTIONS: readonly FilterChipOption<StatusFilterValue>[] =
+  [
+    { value: 'ALL', label: 'Todas' },
+    { value: 'ABERTA', label: 'Abertas', icon: TASK_STATUS_ICONS.ABERTA },
+    {
+      value: 'EM_ANALISE',
+      label: 'Em análise',
+      icon: TASK_STATUS_ICONS.EM_ANALISE,
+    },
+    { value: 'FECHADA', label: 'Concluídas', icon: TASK_STATUS_ICONS.FECHADA },
+  ];
+
+const CHILD_STATUS_OPTIONS: readonly FilterChipOption<StatusFilterValue>[] = [
+  { value: 'ABERTA', label: 'Para fazer', icon: TASK_STATUS_ICONS.ABERTA },
+  {
+    value: 'EM_ANALISE',
+    label: 'Em análise',
+    icon: TASK_STATUS_ICONS.EM_ANALISE,
+  },
+  { value: 'FECHADA', label: 'Concluídas', icon: TASK_STATUS_ICONS.FECHADA },
+];
+
+export function TasksScreen({ familyId, allowManagement }: TasksScreenProps) {
   return (
     <TasksScreenContent
-      key={familyId ?? 'no-family'}
+      key={`${familyId ?? 'no-family'}:${allowManagement}`}
       familyId={familyId}
       allowManagement={allowManagement}
     />
   );
 }
 
-function TasksScreenContent({
-  familyId,
-  allowManagement,
-}: TasksScreenProps) {
-  const [mode, setMode] = useState<ScreenMode>({
-    type: 'list',
-  });
-
+function TasksScreenContent({ familyId, allowManagement }: TasksScreenProps) {
+  const toast = useToast();
+  const [mode, setMode] = useState<ScreenMode>({ type: 'list' });
+  const [selectedStatus, setSelectedStatus] = useState<StatusFilterValue>(
+    allowManagement ? 'ALL' : 'ABERTA',
+  );
+  const [selectedCategory, setSelectedCategory] = useState<
+    TaskCategory | 'ALL'
+  >('ALL');
   const [deleting, setDeleting] = useState(false);
-
-  const [
-    completionProcessing,
-    setCompletionProcessing,
-  ] = useState(false);
+  const [reopening, setReopening] = useState(false);
+  const [deleteDialogVisible, setDeleteDialogVisible] = useState(false);
+  const [reopenDialogVisible, setReopenDialogVisible] = useState(false);
+  const [completionProcessing, setCompletionProcessing] = useState(false);
 
   const completionProcessingRef = useRef(false);
+  const deletingRef = useRef(false);
+  const reopeningRef = useRef(false);
+  const isFocused = useIsFocused();
 
-  const handleCompletionProcessingChange =
-    useCallback((processing: boolean) => {
+  const handleCompletionProcessingChange = useCallback(
+    (processing: boolean) => {
       completionProcessingRef.current = processing;
       setCompletionProcessing(processing);
-    }, []);
-
-  const deletingRef = useRef(false);
-  const isFocused = useIsFocused();
+    },
+    [],
+  );
 
   const {
     tasks,
@@ -101,7 +121,10 @@ function TasksScreenContent({
     errorMessage,
     refresh,
     retry,
-  } = useFamilyTasks(familyId);
+  } = useFamilyTasks(familyId, {
+    status: selectedStatus === 'ALL' ? undefined : selectedStatus,
+    category: selectedCategory === 'ALL' ? undefined : selectedCategory,
+  });
 
   const permissions = useTaskPermissions();
 
@@ -112,68 +135,51 @@ function TasksScreenContent({
     !permissions.errorMessage;
 
   const selectedTaskId =
-    mode.type === 'details' || mode.type === 'edit'
-      ? mode.taskId
-      : undefined;
+    mode.type === 'details' || mode.type === 'edit' ? mode.taskId : undefined;
 
-  const details = useTaskDetails(
-    familyId,
-    selectedTaskId,
-  );
-
+  const details = useTaskDetails(familyId, selectedTaskId);
   const retryDetails = details.retry;
 
   const wasFocusedRef = useRef(isFocused);
 
   useEffect(() => {
-    const returnedToScreen =
-      isFocused && !wasFocusedRef.current;
-
+    const returnedToScreen = isFocused && !wasFocusedRef.current;
     wasFocusedRef.current = isFocused;
 
-    if (
-      returnedToScreen &&
-      mode.type === 'details'
-    ) {
+    if (returnedToScreen && mode.type === 'details') {
       void retryDetails();
     }
-  }, [
-    isFocused,
-    mode.type,
-    retryDetails,
-  ]);
+  }, [isFocused, mode.type, retryDetails]);
 
-  const refreshAfterCompletion =
-    useCallback(async () => {
-      await Promise.all([
-        refresh(),
-        retryDetails(),
-      ]);
-    }, [
-      refresh,
-      retryDetails,
-    ]);
+  const refreshAfterCompletion = useCallback(async () => {
+    await Promise.all([refresh(), retryDetails()]);
+  }, [refresh, retryDetails]);
 
-  const canEditTask =
-    canManage &&
-    details.task?.status === 'ABERTA';
-
+  const canEditTask = canManage && details.task?.status === 'ABERTA';
+  const canReopenTask = canManage && details.task?.status === 'FECHADA';
   const canDeleteTask =
     canManage &&
     details.task !== null &&
-    (
-      details.task.status === 'ABERTA' ||
-      details.task.status === 'FECHADA'
-    );
+    (details.task.status === 'ABERTA' || details.task.status === 'FECHADA');
+
+  const categoryOptions = useMemo<FilterChipOption<TaskCategory | 'ALL'>[]>(
+    () => [
+      { value: 'ALL', label: 'Todas as categorias' },
+      ...taskCategorySchema.options.map((category) => ({
+        value: category,
+        label: TASK_CATEGORIES[category].label,
+        icon: TASK_CATEGORIES[category].icon,
+      })),
+    ],
+    [],
+  );
 
   useScreenBack({
-    enabled:
-      isFocused &&
-      (mode.type === 'list' || mode.type === 'details'),
-
+    enabled: isFocused && (mode.type === 'list' || mode.type === 'details'),
     onBack: () => {
       if (
         deletingRef.current ||
+        reopeningRef.current ||
         completionProcessingRef.current
       ) {
         return;
@@ -185,16 +191,11 @@ function TasksScreenContent({
       }
 
       if (allowManagement) {
-        router.replace(
-          '/(protected)/(responsible)/(main)/home',
-        );
+        router.replace('/(protected)/(responsible)/(main)/home');
       } else {
-        router.replace(
-          '/(protected)/(child)/(main)/home',
-        );
+        router.replace('/(protected)/(child)/(main)/home');
       }
     },
-
     accessibilityLabel:
       mode.type === 'details'
         ? 'Voltar para tarefas'
@@ -203,7 +204,6 @@ function TasksScreenContent({
 
   function returnToList(refreshList = false) {
     setMode({ type: 'list' });
-
     if (refreshList) {
       void refresh();
     }
@@ -223,107 +223,82 @@ function TasksScreenContent({
     setDeleting(true);
 
     try {
-      await deleteTask(
-        familyId,
-        details.task.id,
-      );
-
+      await deleteTask(familyId, details.task.id);
+      setDeleteDialogVisible(false);
       returnToList(true);
-
-      Alert.alert(
-        'Sucesso',
-        'Tarefa excluída com sucesso.',
-      );
+      toast.success('Tarefa excluída com sucesso.');
     } catch (error) {
-      Alert.alert(
-        'Não foi possível excluir',
-        ApiError.from(error).displayMessage,
-      );
+      setDeleteDialogVisible(false);
+      toast.error(getFriendlyApiErrorMessage(error));
     } finally {
       deletingRef.current = false;
       setDeleting(false);
     }
   }
 
-  function confirmDelete() {
+  async function handleReopen() {
     if (
-      !canDeleteTask ||
+      !familyId ||
       !details.task ||
-      deleting
+      !canReopenTask ||
+      reopeningRef.current
     ) {
       return;
     }
 
-    Alert.alert(
-      'Excluir tarefa?',
-      `A tarefa "${details.task.title}" será excluída definitivamente. As conclusões enviadas para esta tarefa também serão removidas. Esta ação não pode ser desfeita.`,
-      [
-        {
-          text: 'Cancelar',
-          style: 'cancel',
-        },
-        {
-          text: 'Excluir',
-          style: 'destructive',
-          onPress: () => void handleDelete(),
-        },
-      ],
-    );
+    reopeningRef.current = true;
+    setReopening(true);
+
+    try {
+      await reopenTask(familyId, details.task.id);
+      setReopenDialogVisible(false);
+      notifyFamilyUpdate({ type: 'tasks-changed', familyId });
+      await Promise.all([refresh(), retryDetails()]);
+      toast.success('Tarefa reaberta! Já pode ser concluída novamente.');
+    } catch (error) {
+      setReopenDialogVisible(false);
+      toast.error(getFriendlyApiErrorMessage(error));
+    } finally {
+      reopeningRef.current = false;
+      setReopening(false);
+    }
   }
 
   if (!familyId) {
     return (
-      <View style={styles.center}>
-        <Text style={styles.errorText}>
-          Não foi possível identificar a família.
-        </Text>
+      <View style={styles.standaloneState}>
+        <ErrorState
+          title="Família não identificada"
+          message="Volte para a tela inicial e selecione uma família."
+        />
       </View>
     );
   }
 
-  if (
-    mode.type === 'create' ||
-    mode.type === 'edit'
-  ) {
+  if (mode.type === 'create' || mode.type === 'edit') {
     if (permissions.isLoading) {
       return (
-        <View style={styles.center}>
-          <ActivityIndicator
-            size="large"
-            color={Colors.primary}
-          />
-
-          <Text style={styles.subtitle}>
-            Confirmando permissões...
-          </Text>
+        <View style={styles.standaloneState}>
+          <LoadingState count={2} />
         </View>
       );
     }
 
     if (!canManage) {
       return (
-        <View style={styles.center}>
-          <Text style={styles.errorText}>
-            {permissions.errorMessage ??
-              'Você não tem permissão para gerenciar tarefas.'}
-          </Text>
-
-          <Pressable
-            style={styles.primaryButton}
-            onPress={() => void permissions.retry()}
-          >
-            <Text style={styles.primaryText}>
-              Tentar novamente
-            </Text>
-          </Pressable>
-
-          <Pressable
+        <View style={styles.standaloneState}>
+          <ErrorState
+            message={
+              permissions.errorMessage ??
+              'Você não tem permissão para gerenciar tarefas.'
+            }
+            onRetry={() => void permissions.retry()}
+          />
+          <Button
+            title="Voltar para tarefas"
+            variant="ghost"
             onPress={() => returnToList()}
-          >
-            <Text style={styles.link}>
-              Voltar para tarefas
-            </Text>
-          </Pressable>
+          />
         </View>
       );
     }
@@ -345,175 +320,139 @@ function TasksScreenContent({
           key={details.task.id}
           familyId={familyId}
           task={details.task}
-          onCancel={() =>
-            setMode({
-              type: 'details',
-              taskId: mode.taskId,
-            })
-          }
+          onCancel={() => setMode({ type: 'details', taskId: mode.taskId })}
           onSaved={() => returnToList(true)}
         />
       );
     }
   }
 
-  if (
-    mode.type === 'details' ||
-    mode.type === 'edit'
-  ) {
+  if (mode.type === 'details' || mode.type === 'edit') {
     return (
-      <ScrollView
-        style={styles.container}
-        contentContainerStyle={styles.content}
-      >
-        {details.isLoading ? (
-          <View style={styles.center}>
-            <ActivityIndicator
-              size="large"
-              color={Colors.primary}
-            />
-
-            <Text style={styles.subtitle}>
-              Carregando tarefa...
-            </Text>
-          </View>
-        ) : details.errorMessage ? (
-          <View style={styles.errorBox}>
-            <Text style={styles.errorText}>
-              {details.errorMessage}
-            </Text>
-
-            <Pressable
-              onPress={() => void details.retry()}
-            >
-              <Text style={styles.link}>
-                Tentar novamente
-              </Text>
-            </Pressable>
-
-            <Pressable
-              onPress={() => returnToList(true)}
-            >
-              <Text style={styles.link}>
-                Voltar para tarefas
-              </Text>
-            </Pressable>
-          </View>
-        ) : details.task ? (
-          <>
-            {allowManagement &&
-              permissions.errorMessage && (
-                <View style={styles.errorBox}>
-                  <Text style={styles.errorText}>
-                    Não foi possível confirmar
-                    as permissões de gerenciamento.
-                  </Text>
-
-                  <Pressable
-                    onPress={() =>
-                      void permissions.retry()
-                    }
-                  >
-                    <Text style={styles.link}>
-                      Tentar novamente
-                    </Text>
-                  </Pressable>
-                </View>
-              )}
-
-            {deleting && (
-              <View style={styles.loadingRow}>
-                <ActivityIndicator
-                  color={Colors.primary}
+      <>
+        <ScreenScrollView
+          style={styles.container}
+          contentContainerStyle={styles.content}
+        >
+          {details.isLoading ? (
+            <LoadingState count={2} />
+          ) : details.errorMessage ? (
+            <View style={styles.stateStack}>
+              <ErrorState
+                message={details.errorMessage}
+                onRetry={() => void details.retry()}
+              />
+              <Button
+                title="Voltar para tarefas"
+                variant="ghost"
+                onPress={() => returnToList(true)}
+              />
+            </View>
+          ) : details.task ? (
+            <>
+              {allowManagement && permissions.errorMessage ? (
+                <ErrorState
+                  message="Não foi possível confirmar as permissões de gerenciamento."
+                  onRetry={() => void permissions.retry()}
                 />
+              ) : null}
 
-                <Text style={styles.subtitle}>
-                  Excluindo tarefa...
-                </Text>
-              </View>
-            )}
+              <TaskDetails
+                task={details.task}
+                onRefreshImage={details.refreshImageUrl}
+                onClose={() => returnToList()}
+                disabled={deleting || reopening || completionProcessing}
+                onReopen={
+                  canReopenTask
+                    ? () => setReopenDialogVisible(true)
+                    : undefined
+                }
+                onEdit={
+                  canEditTask
+                    ? () => setMode({ type: 'edit', taskId: mode.taskId })
+                    : undefined
+                }
+                onDelete={
+                  canDeleteTask
+                    ? () => setDeleteDialogVisible(true)
+                    : undefined
+                }
+              />
 
-            <TaskDetails
-              task={details.task}
-              onRefreshImage={
-                details.refreshImageUrl
-              }
-              onClose={() => returnToList()}
-              disabled={deleting || completionProcessing}
-              onEdit={
-                canEditTask
-                  ? () =>
-                      setMode({
-                        type: 'edit',
-                        taskId: mode.taskId,
-                      })
-                  : undefined
-              }
-              onDelete={
-                canDeleteTask
-                  ? confirmDelete
-                  : undefined
-              }
+              {!allowManagement && mode.type === 'details' ? (
+                permissions.isLoading ? (
+                  <LoadingState count={1} />
+                ) : permissions.errorMessage ? (
+                  <ErrorState
+                    message={permissions.errorMessage}
+                    onRetry={() => void permissions.retry()}
+                  />
+                ) : (
+                  <ChildTaskCompletion
+                    key={details.task.id}
+                    familyId={familyId}
+                    task={details.task}
+                    canSubmit={permissions.canSubmit}
+                    onChanged={refreshAfterCompletion}
+                    onProcessingChange={handleCompletionProcessingChange}
+                  />
+                )
+              ) : null}
+            </>
+          ) : (
+            <Button
+              title="Voltar para tarefas"
+              variant="ghost"
+              onPress={() => returnToList(true)}
             />
-            {!allowManagement &&
-              mode.type === 'details' && (
-                <>
-                  {permissions.isLoading ? (
-                    <View style={styles.loadingRow}>
-                      <ActivityIndicator
-                        color={Colors.primary}
-                      />
+          )}
+        </ScreenScrollView>
 
-                      <Text style={styles.subtitle}>
-                        Confirmando permissões...
-                      </Text>
-                    </View>
-                  ) : permissions.errorMessage ? (
-                    <View style={styles.errorBox}>
-                      <Text style={styles.errorText}>
-                        {permissions.errorMessage}
-                      </Text>
+        <ConfirmDialog
+          visible={reopenDialogVisible}
+          title="Reabrir tarefa?"
+          message={
+            details.task
+              ? `"${details.task.title}" voltará a ficar aberta para ser concluída de novo. O histórico anterior e os pontos já ganhos serão mantidos.${
+                  isTaskExpired(details.task.dueDate)
+                    ? '\n\nAtenção: o prazo desta tarefa já venceu. Depois de reabrir, atualize ou remova a data limite para que ela possa ser enviada.'
+                    : ''
+                }`
+              : ''
+          }
+          confirmLabel="Reabrir"
+          cancelLabel="Cancelar"
+          tone="primary"
+          loading={reopening}
+          onCancel={() => setReopenDialogVisible(false)}
+          onConfirm={() => void handleReopen()}
+        />
 
-                      <Pressable
-                        onPress={() =>
-                          void permissions.retry()
-                        }
-                      >
-                        <Text style={styles.link}>
-                          Tentar novamente
-                        </Text>
-                      </Pressable>
-                    </View>
-                  ) : (
-                    <ChildTaskCompletion
-                      key={details.task.id}
-                      familyId={familyId}
-                      task={details.task}
-                      canSubmit={permissions.canSubmit}
-                      onChanged={refreshAfterCompletion}
-                      onProcessingChange={
-                        handleCompletionProcessingChange
-                      }
-                    />
-                  )}
-                </>
-              )}
-          </>
-        ) : (
-          <Pressable
-            onPress={() => returnToList(true)}
-          >
-            <Text style={styles.link}>
-              Voltar para tarefas
-            </Text>
-          </Pressable>
-        )}
-      </ScrollView>
+        <ConfirmDialog
+          visible={deleteDialogVisible}
+          title="Excluir tarefa?"
+          message={
+            details.task
+              ? `A tarefa "${details.task.title}" será excluída definitivamente. O histórico de conclusões já enviadas será preservado.`
+              : ''
+          }
+          confirmLabel="Excluir"
+          cancelLabel="Cancelar"
+          tone="danger"
+          loading={deleting}
+          onCancel={() => setDeleteDialogVisible(false)}
+          onConfirm={() => void handleDelete()}
+        />
+      </>
     );
   }
 
+  const defaultStatus: StatusFilterValue = allowManagement ? 'ALL' : 'ABERTA';
+  const hasActiveFilter =
+    selectedCategory !== 'ALL' || selectedStatus !== defaultStatus;
+
   return (
-    <ScrollView
+    <ScreenScrollView
       style={styles.container}
       contentContainerStyle={styles.content}
       refreshControl={
@@ -528,146 +467,100 @@ function TasksScreenContent({
         />
       }
     >
-      <View style={styles.header}>
-        <Text style={styles.heading}>
-          Tarefas
-        </Text>
-
-        <Text style={styles.subtitle}>
+      <View style={styles.headerBlock}>
+        <AppText variant="title">Tarefas</AppText>
+        <AppText variant="body" color="textSecondary">
           {allowManagement
-            ? 'Gerencie as tarefas da sua família.'
-            : 'Confira as tarefas da sua família.'}
-        </Text>
+            ? 'Crie e acompanhe as tarefas da sua família.'
+            : 'Escolha uma tarefa, cumpra e ganhe pontos!'}
+        </AppText>
       </View>
 
-      {allowManagement &&
-        permissions.isLoading && (
-          <View style={styles.loadingRow}>
-            <ActivityIndicator
-              color={Colors.primary}
-            />
+      {allowManagement && permissions.errorMessage ? (
+        <ErrorState
+          message={permissions.errorMessage}
+          onRetry={() => void permissions.retry()}
+        />
+      ) : null}
 
-            <Text style={styles.subtitle}>
-              Confirmando permissões...
-            </Text>
-          </View>
-        )}
+      {canManage ? (
+        <Button
+          title="Nova tarefa"
+          variant="primary"
+          icon={APP_ICONS.add}
+          haptic
+          onPress={() => setMode({ type: 'create' })}
+        />
+      ) : null}
 
-      {allowManagement &&
-        permissions.errorMessage && (
-          <View style={styles.errorBox}>
-            <Text style={styles.errorText}>
-              {permissions.errorMessage}
-            </Text>
-
-            <Pressable
-              onPress={() =>
-                void permissions.retry()
-              }
-            >
-              <Text style={styles.link}>
-                Tentar novamente
-              </Text>
-            </Pressable>
-          </View>
-        )}
-
-      {canManage && (
-        <Pressable
-          style={styles.primaryButton}
-          onPress={() =>
-            setMode({ type: 'create' })
+      <View style={styles.filtersBlock}>
+        <FilterChips
+          options={
+            allowManagement
+              ? RESPONSIBLE_STATUS_OPTIONS
+              : CHILD_STATUS_OPTIONS
           }
-          accessibilityRole="button"
-        >
-          <Ionicons
-            name="add-circle-outline"
-            size={22}
-            color="#FFFFFF"
-          />
-
-          <Text style={styles.primaryText}>
-            Nova tarefa
-          </Text>
-        </Pressable>
-      )}
+          selected={selectedStatus}
+          onSelect={setSelectedStatus}
+        />
+        <FilterChips
+          options={categoryOptions}
+          selected={selectedCategory}
+          onSelect={setSelectedCategory}
+        />
+      </View>
 
       {isLoading ? (
-        <View style={styles.center}>
-          <ActivityIndicator
-            size="large"
-            color={Colors.primary}
-          />
-
-          <Text style={styles.subtitle}>
-            Carregando tarefas...
-          </Text>
-        </View>
+        <LoadingState count={3} />
       ) : errorMessage ? (
-        <View style={styles.errorBox}>
-          <Text style={styles.errorText}>
-            {errorMessage}
-          </Text>
-
-          <Pressable
-            onPress={() => void retry()}
-          >
-            <Text style={styles.link}>
-              Tentar novamente
-            </Text>
-          </Pressable>
-        </View>
+        <ErrorState message={errorMessage} onRetry={() => void retry()} />
       ) : tasks.length === 0 ? (
-        <View style={styles.emptyCard}>
-          <Ionicons
-            name="clipboard-outline"
-            size={48}
-            color={Colors.textGray}
-          />
-
-          <Text style={styles.emptyTitle}>
-            Nenhuma tarefa cadastrada
-          </Text>
-
-          <Text style={styles.emptyText}>
-            {canManage
-              ? 'Crie uma tarefa para começar.'
-              : 'As tarefas aparecerão aqui quando forem cadastradas.'}
-          </Text>
-        </View>
+        <EmptyState
+          icon={APP_ICONS.tasks}
+          title={
+            hasActiveFilter
+              ? 'Nenhuma tarefa com estes filtros'
+              : 'Nenhuma tarefa encontrada'
+          }
+          description={
+            hasActiveFilter
+              ? 'Tente mudar o status ou a categoria acima.'
+              : canManage
+                ? 'Crie a primeira tarefa para começar a pontuação.'
+                : 'As tarefas aparecerão aqui assim que forem criadas.'
+          }
+          actionLabel={hasActiveFilter ? 'Limpar filtros' : undefined}
+          onAction={
+            hasActiveFilter
+              ? () => {
+                  setSelectedStatus(defaultStatus);
+                  setSelectedCategory('ALL');
+                }
+              : undefined
+          }
+        />
       ) : (
-        <>
-          <Text style={styles.count}>
-            {tasks.length}{' '}
-            {tasks.length === 1
-              ? 'tarefa cadastrada'
-              : 'tarefas cadastradas'}
-          </Text>
+        <View style={styles.list}>
+          <SectionTitle
+            title={
+              tasks.length === 1 ? '1 tarefa' : `${tasks.length} tarefas`
+            }
+          />
 
           {tasks.map((task) => (
             <TaskCard
               key={task.id}
               task={task}
-              onPress={() =>
-                setMode({
-                  type: 'details',
-                  taskId: task.id,
-                })
-              }
+              onPress={() => setMode({ type: 'details', taskId: task.id })}
               onRefreshImage={async () => {
-                const updated =
-                  await getTaskById(
-                    familyId,
-                    task.id,
-                  );
-
+                const updated = await getTaskById(familyId, task.id);
                 return updated.imageUrl;
               }}
             />
           ))}
-        </>
+        </View>
       )}
-    </ScrollView>
+    </ScreenScrollView>
   );
 }
 
@@ -677,89 +570,26 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background,
   },
   content: {
-    padding: 24,
-    paddingBottom: 40,
-    gap: 16,
+    padding: Spacing.lg,
+    gap: Spacing.md,
   },
-  header: {
-    gap: 6,
-  },
-  heading: {
-    fontSize: 26,
-    fontWeight: '700',
-    color: Colors.textDark,
-  },
-  subtitle: {
-    color: Colors.textGray,
-    fontSize: 14,
-    lineHeight: 20,
-  },
-  primaryButton: {
-    backgroundColor: Colors.primary,
-    borderRadius: 28,
-    padding: 15,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  primaryText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  center: {
+  standaloneState: {
     flex: 1,
-    alignItems: 'center',
+    backgroundColor: Colors.background,
+    padding: Spacing.lg,
     justifyContent: 'center',
-    padding: 28,
-    gap: 14,
+    gap: Spacing.md,
   },
-  loadingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
+  stateStack: {
+    gap: Spacing.md,
   },
-  errorBox: {
-    backgroundColor: '#FFF1F0',
-    borderRadius: 14,
-    padding: 16,
-    gap: 12,
+  headerBlock: {
+    gap: Spacing.xxs,
   },
-  errorText: {
-    color: '#B42318',
-    fontSize: 14,
-    lineHeight: 21,
+  filtersBlock: {
+    gap: Spacing.xs,
   },
-  link: {
-    color: Colors.primary,
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  emptyCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    padding: 28,
-    alignItems: 'center',
-    gap: 12,
-  },
-  emptyTitle: {
-    color: Colors.textDark,
-    fontSize: 17,
-    fontWeight: '700',
-    textAlign: 'center',
-  },
-  emptyText: {
-    color: Colors.textGray,
-    fontSize: 14,
-    lineHeight: 21,
-    textAlign: 'center',
-  },
-  count: {
-    color: Colors.textGray,
-    fontSize: 13,
-    fontWeight: '500',
+  list: {
+    gap: Spacing.md,
   },
 });

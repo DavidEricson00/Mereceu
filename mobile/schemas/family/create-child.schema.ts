@@ -22,8 +22,6 @@ export const createChildSchema = z.object({
     .string()
     .trim()
     .email('Email de recuperação inválido.'),
-
-  photoUrl: z.string().url('URL da foto inválida.').optional(),
 });
 
 export type CreateChildInput = z.infer<typeof createChildSchema>;

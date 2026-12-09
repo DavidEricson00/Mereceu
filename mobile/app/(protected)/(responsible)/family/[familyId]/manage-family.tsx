@@ -1,17 +1,26 @@
+import * as Clipboard from 'expo-clipboard';
 import { router, useGlobalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 
+import { getFriendlyApiErrorMessage } from '@/api/error-messages';
 import ScreenScrollView from '@/components/Screen';
-import { Colors } from '@/constants/colors';
+import {
+  AppText,
+  Avatar,
+  Badge,
+  Button,
+  Card,
+  ConfirmDialog,
+  EmptyState,
+  ErrorState,
+  Input,
+  LoadingState,
+  PointsBadge,
+  SectionTitle,
+  useToast,
+} from '@/components/ui';
+import { APP_ICONS, Colors, Radius, Spacing } from '@/constants/theme';
 import { useResponsibleSession } from '@/hooks/use-responsible-session';
 import type { FamilyDetailsResponse } from '@/schemas/family/family-management.schema';
 import {
@@ -25,7 +34,25 @@ import {
   updateFamilyResponsibleRole,
 } from '@/services/familyService';
 
+type ManageConfirmAction =
+  | { type: 'regenerate-code' }
+  | { type: 'remove-child'; childId: string; childName: string }
+  | {
+      type: 'change-role';
+      responsibleId: string;
+      responsibleName: string;
+      newRole: 'ADMINISTRADOR' | 'RESPONSAVEL';
+    }
+  | {
+      type: 'remove-responsible';
+      responsibleId: string;
+      responsibleName: string;
+    }
+  | { type: 'delete-family' }
+  | null;
+
 export default function ManageFamilyScreen() {
+  const toast = useToast();
   const { familyId } = useGlobalSearchParams<{ familyId: string }>();
   const { session } = useResponsibleSession();
 
@@ -38,146 +65,98 @@ export default function ManageFamilyScreen() {
   const [isRegeneratingCode, setIsRegeneratingCode] = useState(false);
   const [isAddingChild, setIsAddingChild] = useState(false);
   const [isDeletingFamily, setIsDeletingFamily] = useState(false);
-
-  const [removingChildId, setRemovingChildId] = useState<string | null>(
-    null,
-  );
-
+  const [removingChildId, setRemovingChildId] = useState<string | null>(null);
   const [updatingResponsibleId, setUpdatingResponsibleId] = useState<
     string | null
   >(null);
-
   const [removingResponsibleId, setRemovingResponsibleId] = useState<
     string | null
   >(null);
 
+  const [confirmAction, setConfirmAction] =
+    useState<ManageConfirmAction>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  useEffect(() => {
+  const loadFamily = useCallback(async () => {
     if (!familyId) {
       setErrorMessage('Família inválida.');
       setIsLoading(false);
       return;
     }
 
-    loadFamily();
-  }, [familyId]);
-
-  async function loadFamily() {
     try {
       setIsLoading(true);
       setErrorMessage(null);
 
       const result = await getFamilyById(familyId);
-
       setFamily(result);
       setName(result.name);
     } catch (error) {
-      setErrorMessage(
-        error instanceof Error
-          ? error.message
-          : 'Não foi possível carregar a família.',
-      );
+      setErrorMessage(getFriendlyApiErrorMessage(error));
     } finally {
       setIsLoading(false);
     }
-  }
+  }, [familyId]);
+
+  useEffect(() => {
+    void loadFamily();
+  }, [loadFamily]);
 
   async function handleUpdateName() {
     const trimmedName = name.trim();
 
     if (!trimmedName) {
-      Alert.alert('Atenção', 'Informe o nome da família.');
+      toast.error('Informe o nome da família.');
       return;
     }
 
-    if (!family) {
-      return;
-    }
+    if (!family) return;
 
     if (trimmedName === family.name) {
-      Alert.alert(
-        'Atenção',
-        'O nome da família não foi alterado.',
-      );
+      toast.info('O nome da família não foi alterado.');
       return;
     }
 
     try {
       setIsSaving(true);
-
-      await updateFamily(familyId, {
-        name: trimmedName,
-      });
-
+      await updateFamily(familyId, { name: trimmedName });
       setFamily((current) =>
-        current
-          ? {
-              ...current,
-              name: trimmedName,
-            }
-          : current,
+        current ? { ...current, name: trimmedName } : current,
       );
-
       setName(trimmedName);
-
-      Alert.alert('Sucesso', 'Nome da família atualizado.');
+      toast.success('Nome da família atualizado!');
     } catch (error) {
-      Alert.alert(
-        'Erro',
-        error instanceof Error
-          ? error.message
-          : 'Não foi possível atualizar a família.',
-      );
+      toast.error(getFriendlyApiErrorMessage(error));
     } finally {
       setIsSaving(false);
     }
   }
 
-  function handleRegenerateInviteCode() {
-    Alert.alert(
-      'Regenerar código de convite',
-      'O código atual deixará de funcionar. Deseja gerar um novo código?',
-      [
-        {
-          text: 'Cancelar',
-          style: 'cancel',
-        },
-        {
-          text: 'Regenerar',
-          style: 'destructive',
-          onPress: regenerateInviteCode,
-        },
-      ],
-    );
+  async function handleCopyInviteCode() {
+    if (!family || !('inviteCode' in family)) return;
+
+    try {
+      await Clipboard.setStringAsync(family.inviteCode);
+      toast.success('Código de convite copiado!');
+    } catch {
+      toast.error('Não foi possível copiar o código.');
+    }
   }
 
   async function regenerateInviteCode() {
     try {
       setIsRegeneratingCode(true);
-
       const result = await regenerateFamilyInviteCode(familyId);
-
       setFamily((current) =>
         current && 'inviteCode' in current
-          ? {
-              ...current,
-              inviteCode: result.inviteCode,
-            }
+          ? { ...current, inviteCode: result.inviteCode }
           : current,
       );
-
-      Alert.alert(
-        'Código atualizado',
-        'Um novo código de convite foi gerado. O código anterior não é mais válido.',
-      );
+      setConfirmAction(null);
+      toast.success('Novo código de convite gerado!');
     } catch (error) {
-      Alert.alert(
-        'Erro',
-        error instanceof Error
-          ? error.message
-          : 'Não foi possível regenerar o código de convite.',
-      );
+      setConfirmAction(null);
+      toast.error(getFriendlyApiErrorMessage(error));
     } finally {
       setIsRegeneratingCode(false);
     }
@@ -187,74 +166,31 @@ export default function ManageFamilyScreen() {
     const username = childUsername.trim();
 
     if (!username) {
-      Alert.alert(
-        'Atenção',
-        'Informe o username da criança.',
-      );
+      toast.error('Informe o username da criança.');
       return;
     }
 
     try {
       setIsAddingChild(true);
-
-      const addedChild = await addFamilyChild(familyId, {
-        username,
-      });
-
+      const addedChild = await addFamilyChild(familyId, { username });
       setFamily((current) =>
         current
-          ? {
-              ...current,
-              children: [...current.children, addedChild],
-            }
+          ? { ...current, children: [...current.children, addedChild] }
           : current,
       );
-
       setChildUsername('');
-
-      Alert.alert(
-        'Sucesso',
-        'Criança adicionada à família.',
-      );
+      toast.success('Criança adicionada à família!');
     } catch (error) {
-      Alert.alert(
-        'Erro',
-        error instanceof Error
-          ? error.message
-          : 'Não foi possível adicionar a criança.',
-      );
+      toast.error(getFriendlyApiErrorMessage(error));
     } finally {
       setIsAddingChild(false);
     }
   }
 
-  function handleRemoveChild(
-    childId: string,
-    childName: string,
-  ) {
-    Alert.alert(
-      'Remover criança',
-      `Deseja remover ${childName} desta família? A conta da criança não será excluída.`,
-      [
-        {
-          text: 'Cancelar',
-          style: 'cancel',
-        },
-        {
-          text: 'Remover',
-          style: 'destructive',
-          onPress: () => removeChild(childId),
-        },
-      ],
-    );
-  }
-
   async function removeChild(childId: string) {
     try {
       setRemovingChildId(childId);
-
       await removeFamilyChild(familyId, childId);
-
       setFamily((current) =>
         current
           ? {
@@ -265,75 +201,14 @@ export default function ManageFamilyScreen() {
             }
           : current,
       );
-
-      Alert.alert(
-        'Sucesso',
-        'Criança removida da família.',
-      );
+      setConfirmAction(null);
+      toast.info('Criança removida da família.');
     } catch (error) {
-      Alert.alert(
-        'Erro',
-        error instanceof Error
-          ? error.message
-          : 'Não foi possível remover a criança.',
-      );
+      setConfirmAction(null);
+      toast.error(getFriendlyApiErrorMessage(error));
     } finally {
       setRemovingChildId(null);
     }
-  }
-
-  function handleChangeResponsibleRole(
-    responsibleId: string,
-    responsibleName: string,
-    currentRole: 'ADMINISTRADOR' | 'RESPONSAVEL',
-  ) {
-    if (!family) {
-      return;
-    }
-
-    const adminCount = family.responsibles.filter(
-      (item) => item.role === 'ADMINISTRADOR',
-    ).length;
-
-    if (
-      currentRole === 'ADMINISTRADOR' &&
-      adminCount === 1
-    ) {
-      Alert.alert(
-        'Ação não permitida',
-        'A família precisa possuir pelo menos um administrador.',
-      );
-      return;
-    }
-
-    const newRole =
-      currentRole === 'ADMINISTRADOR'
-        ? 'RESPONSAVEL'
-        : 'ADMINISTRADOR';
-
-    const action =
-      newRole === 'ADMINISTRADOR'
-        ? 'promover para administrador'
-        : 'rebaixar para responsável';
-
-    Alert.alert(
-      'Alterar função',
-      `Deseja ${action} ${responsibleName}?`,
-      [
-        {
-          text: 'Cancelar',
-          style: 'cancel',
-        },
-        {
-          text: 'Confirmar',
-          onPress: () =>
-            changeResponsibleRole(
-              responsibleId,
-              newRole,
-            ),
-        },
-      ],
-    );
   }
 
   async function changeResponsibleRole(
@@ -342,190 +217,165 @@ export default function ManageFamilyScreen() {
   ) {
     try {
       setUpdatingResponsibleId(responsibleId);
-
-      await updateFamilyResponsibleRole(
-        familyId,
-        responsibleId,
-        {
-          newRole,
-        },
-      );
-
+      await updateFamilyResponsibleRole(familyId, responsibleId, { newRole });
       setFamily((current) =>
         current
           ? {
               ...current,
-              responsibles: current.responsibles.map(
-                (item) =>
-                  item.responsibleId === responsibleId
-                    ? {
-                        ...item,
-                        role: newRole,
-                      }
-                    : item,
+              responsibles: current.responsibles.map((item) =>
+                item.responsibleId === responsibleId
+                  ? { ...item, role: newRole }
+                  : item,
               ),
             }
           : current,
       );
-
-      Alert.alert(
-        'Sucesso',
+      setConfirmAction(null);
+      toast.success(
         newRole === 'ADMINISTRADOR'
-          ? 'Responsável promovido para administrador.'
+          ? 'Responsável promovido para administrador!'
           : 'Administrador rebaixado para responsável.',
       );
     } catch (error) {
-      Alert.alert(
-        'Erro',
-        error instanceof Error
-          ? error.message
-          : 'Não foi possível alterar a função do responsável.',
-      );
+      setConfirmAction(null);
+      toast.error(getFriendlyApiErrorMessage(error));
     } finally {
       setUpdatingResponsibleId(null);
     }
   }
 
-  function handleRemoveResponsible(
-    responsibleId: string,
-    responsibleName: string,
-    role: 'ADMINISTRADOR' | 'RESPONSAVEL',
-  ) {
-    if (!family) {
-      return;
-    }
-
-    const adminCount = family.responsibles.filter(
-      (item) => item.role === 'ADMINISTRADOR',
-    ).length;
-
-    if (
-      role === 'ADMINISTRADOR' &&
-      adminCount === 1
-    ) {
-      Alert.alert(
-        'Ação não permitida',
-        'O único administrador da família não pode ser removido.',
-      );
-      return;
-    }
-
-    Alert.alert(
-      'Remover responsável',
-      `Deseja remover ${responsibleName} desta família? A conta do responsável não será excluída.`,
-      [
-        {
-          text: 'Cancelar',
-          style: 'cancel',
-        },
-        {
-          text: 'Remover',
-          style: 'destructive',
-          onPress: () =>
-            removeResponsible(responsibleId),
-        },
-      ],
-    );
-  }
-
-  async function removeResponsible(
-    responsibleId: string,
-  ) {
+  async function removeResponsible(responsibleId: string) {
     try {
       setRemovingResponsibleId(responsibleId);
-
-      await removeFamilyResponsible(
-        familyId,
-        responsibleId,
-      );
-
+      await removeFamilyResponsible(familyId, responsibleId);
       setFamily((current) =>
         current
           ? {
               ...current,
-              responsibles:
-                current.responsibles.filter(
-                  (item) =>
-                    item.responsibleId !==
-                    responsibleId,
-                ),
+              responsibles: current.responsibles.filter(
+                (item) => item.responsibleId !== responsibleId,
+              ),
             }
           : current,
       );
-
-      Alert.alert(
-        'Sucesso',
-        'Responsável removido da família.',
-      );
+      setConfirmAction(null);
+      toast.info('Responsável removido da família.');
     } catch (error) {
-      Alert.alert(
-        'Erro',
-        error instanceof Error
-          ? error.message
-          : 'Não foi possível remover o responsável.',
-      );
+      setConfirmAction(null);
+      toast.error(getFriendlyApiErrorMessage(error));
     } finally {
       setRemovingResponsibleId(null);
     }
   }
 
-  function handleDeleteFamily() {
-    Alert.alert(
-      'Excluir família',
-      'Deseja realmente excluir esta família? Todos os membros serão removidos da família, mas suas contas não serão excluídas. Esta ação não pode ser desfeita.',
-      [
-        {
-          text: 'Cancelar',
-          style: 'cancel',
-        },
-        {
-          text: 'Excluir',
-          style: 'destructive',
-          onPress: confirmDeleteFamily,
-        },
-      ],
-    );
-  }
-
   async function confirmDeleteFamily() {
     try {
       setIsDeletingFamily(true);
-
       await deleteFamily(familyId);
-
-      router.replace(
-        '/(protected)/(responsible)/(main)/home',
-      );
+      setConfirmAction(null);
+      toast.info('Família excluída.');
+      router.replace('/(protected)/(responsible)/(main)/home');
     } catch (error) {
-      Alert.alert(
-        'Erro',
-        error instanceof Error
-          ? error.message
-          : 'Não foi possível excluir a família.',
-      );
-
+      setConfirmAction(null);
+      toast.error(getFriendlyApiErrorMessage(error));
       setIsDeletingFamily(false);
     }
   }
 
+  function handleConfirmDialog() {
+    if (!confirmAction) return;
+
+    switch (confirmAction.type) {
+      case 'regenerate-code':
+        void regenerateInviteCode();
+        break;
+      case 'remove-child':
+        void removeChild(confirmAction.childId);
+        break;
+      case 'change-role':
+        void changeResponsibleRole(
+          confirmAction.responsibleId,
+          confirmAction.newRole,
+        );
+        break;
+      case 'remove-responsible':
+        void removeResponsible(confirmAction.responsibleId);
+        break;
+      case 'delete-family':
+        void confirmDeleteFamily();
+        break;
+    }
+  }
+
+  const isConfirmLoading =
+    isRegeneratingCode ||
+    removingChildId !== null ||
+    updatingResponsibleId !== null ||
+    removingResponsibleId !== null ||
+    isDeletingFamily;
+
+  const dialogConfig = (() => {
+    if (!confirmAction) return null;
+
+    switch (confirmAction.type) {
+      case 'regenerate-code':
+        return {
+          title: 'Gerar novo código?',
+          message:
+            'O código atual deixará de funcionar imediatamente. Deseja gerar um novo?',
+          confirmLabel: 'Gerar novo',
+          tone: 'danger' as const,
+        };
+      case 'remove-child':
+        return {
+          title: 'Remover criança?',
+          message: `Deseja remover ${confirmAction.childName} desta família? A conta da criança não será excluída.`,
+          confirmLabel: 'Remover',
+          tone: 'danger' as const,
+        };
+      case 'change-role':
+        return {
+          title: 'Alterar função?',
+          message:
+            confirmAction.newRole === 'ADMINISTRADOR'
+              ? `Deseja promover ${confirmAction.responsibleName} para administrador?`
+              : `Deseja rebaixar ${confirmAction.responsibleName} para responsável?`,
+          confirmLabel: 'Confirmar',
+          tone: 'primary' as const,
+        };
+      case 'remove-responsible':
+        return {
+          title: 'Remover responsável?',
+          message: `Deseja remover ${confirmAction.responsibleName} desta família? A conta não será excluída.`,
+          confirmLabel: 'Remover',
+          tone: 'danger' as const,
+        };
+      case 'delete-family':
+        return {
+          title: 'Excluir família?',
+          message:
+            'Todos os membros serão desvinculados e tarefas e recompensas desta família serão removidas. Esta ação não pode ser desfeita.',
+          confirmLabel: 'Excluir família',
+          tone: 'danger' as const,
+        };
+    }
+  })();
+
   if (isLoading) {
     return (
-      <View style={styles.centerContainer}>
-        <ActivityIndicator
-          size="large"
-          color={Colors.primary}
-        />
+      <View style={styles.standaloneState}>
+        <LoadingState count={3} />
       </View>
     );
   }
 
   if (errorMessage || !family) {
     return (
-      <View style={styles.centerContainer}>
-        <Text style={styles.errorText}>
-          {errorMessage ??
-            'Não foi possível carregar a família.'}
-        </Text>
+      <View style={styles.standaloneState}>
+        <ErrorState
+          message={errorMessage ?? 'Não foi possível carregar a família.'}
+          onRetry={() => void loadFamily()}
+        />
       </View>
     );
   }
@@ -535,343 +385,295 @@ export default function ManageFamilyScreen() {
   ).length;
 
   return (
-    <ScreenScrollView
-      style={styles.screen}
-      contentContainerStyle={styles.container}
-    >
-      <Text style={styles.title}>
-        Gerenciar família
-      </Text>
-
-      <Text style={styles.sectionTitle}>
-        Nome da família
-      </Text>
-
-      <TextInput
-        style={styles.input}
-        value={name}
-        onChangeText={setName}
-        placeholder="Nome da família"
-        editable={!isSaving}
-      />
-
-      <TouchableOpacity
-        style={[
-          styles.primaryButton,
-          isSaving && styles.disabledButton,
-        ]}
-        onPress={handleUpdateName}
-        disabled={isSaving}
+    <>
+      <KeyboardAvoidingView
+        style={styles.screen}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
-        {isSaving ? (
-          <ActivityIndicator color="#FFFFFF" />
-        ) : (
-          <Text style={styles.primaryButtonText}>
-            Salvar nome
-          </Text>
-        )}
-      </TouchableOpacity>
-
-      {'inviteCode' in family && (
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>
-            Código de convite
-          </Text>
-
-          <View style={styles.inviteCard}>
-            <Text style={styles.inviteCode}>
-              {family.inviteCode}
-            </Text>
+        <ScreenScrollView
+          style={styles.screen}
+          contentContainerStyle={styles.container}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View style={styles.headerBlock}>
+            <AppText variant="title">Gerenciar família</AppText>
+            <AppText variant="body" color="textSecondary">
+              Edite o nome, gerencie membros e controle o código de convite.
+            </AppText>
           </View>
 
-          <TouchableOpacity
-            style={[
-              styles.secondaryButton,
-              isRegeneratingCode &&
-                styles.disabledButton,
-            ]}
-            onPress={handleRegenerateInviteCode}
-            disabled={isRegeneratingCode}
-          >
-            {isRegeneratingCode ? (
-              <ActivityIndicator
-                color={Colors.primary}
+          <Card variant="elevated" style={styles.card}>
+            <SectionTitle title="Nome da família" />
+            <Input
+              value={name}
+              onChangeText={setName}
+              placeholder="Nome da família"
+              editable={!isSaving}
+            />
+            <Button
+              title="Salvar nome"
+              variant="primary"
+              loading={isSaving}
+              disabled={isSaving || name.trim() === family.name}
+              haptic
+              onPress={() => void handleUpdateName()}
+            />
+          </Card>
+
+          {'inviteCode' in family ? (
+            <Card variant="elevated" style={styles.card}>
+              <SectionTitle title="Código de convite" />
+
+              <View style={styles.inviteBox}>
+                <AppText
+                  variant="pointsMedium"
+                  color="primary"
+                  style={styles.inviteCode}
+                >
+                  {family.inviteCode}
+                </AppText>
+              </View>
+
+              <View style={styles.rowActions}>
+                <Button
+                  title="Copiar"
+                  variant="secondary"
+                  icon={APP_ICONS.copy}
+                  onPress={() => void handleCopyInviteCode()}
+                  style={styles.flexButton}
+                />
+                <Button
+                  title="Novo código"
+                  variant="ghost"
+                  icon={APP_ICONS.refresh}
+                  loading={isRegeneratingCode}
+                  disabled={isRegeneratingCode}
+                  onPress={() => setConfirmAction({ type: 'regenerate-code' })}
+                  style={styles.flexButton}
+                />
+              </View>
+            </Card>
+          ) : null}
+
+          <Card variant="elevated" style={styles.card}>
+            <SectionTitle title="Adicionar criança" />
+            <Input
+              label="Username da criança"
+              value={childUsername}
+              onChangeText={setChildUsername}
+              placeholder="Ex.: lucas123"
+              autoCapitalize="none"
+              autoCorrect={false}
+              editable={!isAddingChild}
+              helperText="A criança já precisa ter uma conta cadastrada."
+            />
+            <Button
+              title="Adicionar criança"
+              variant="primary"
+              icon={APP_ICONS.add}
+              loading={isAddingChild}
+              disabled={isAddingChild || !childUsername.trim()}
+              haptic
+              onPress={() => void handleAddChild()}
+            />
+          </Card>
+
+          <View style={styles.section}>
+            <SectionTitle title="Crianças da família" />
+
+            {family.children.length === 0 ? (
+              <EmptyState
+                icon={APP_ICONS.child}
+                title="Nenhuma criança vinculada"
+                description="Use o formulário acima para adicionar uma criança pelo username."
               />
             ) : (
-              <Text
-                style={styles.secondaryButtonText}
-              >
-                Gerar novo código
-              </Text>
-            )}
-          </TouchableOpacity>
-        </View>
-      )}
+              <View style={styles.list}>
+                {family.children.map((item) => {
+                  const isRemoving = removingChildId === item.childId;
 
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>
-          Adicionar criança
-        </Text>
+                  return (
+                    <Card key={item.id} variant="elevated" style={styles.memberCard}>
+                      <View style={styles.memberTop}>
+                        <Avatar
+                          name={item.child.name}
+                          uri={item.child.photoUrl}
+                          size={48}
+                        />
+                        <View style={styles.memberText}>
+                          <AppText variant="bodySemiBold" numberOfLines={1}>
+                            {item.child.name}
+                          </AppText>
+                          <AppText variant="caption" color="textGray">
+                            @{item.child.username}
+                          </AppText>
+                        </View>
+                        <PointsBadge points={item.points} size="sm" />
+                      </View>
 
-        <Text style={styles.helperText}>
-          Informe o username de uma criança que já
-          possui uma conta.
-        </Text>
-
-        <TextInput
-          style={styles.input}
-          value={childUsername}
-          onChangeText={setChildUsername}
-          placeholder="Username da criança"
-          autoCapitalize="none"
-          autoCorrect={false}
-          editable={!isAddingChild}
-        />
-
-        <TouchableOpacity
-          style={[
-            styles.primaryButton,
-            isAddingChild &&
-              styles.disabledButton,
-          ]}
-          onPress={handleAddChild}
-          disabled={isAddingChild}
-        >
-          {isAddingChild ? (
-            <ActivityIndicator color="#FFFFFF" />
-          ) : (
-            <Text style={styles.primaryButtonText}>
-              Adicionar criança
-            </Text>
-          )}
-        </TouchableOpacity>
-      </View>
-
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>
-          Crianças da família
-        </Text>
-
-        {family.children.length === 0 ? (
-          <Text style={styles.emptyText}>
-            Nenhuma criança vinculada à família.
-          </Text>
-        ) : (
-          family.children.map((item) => {
-            const isRemoving =
-              removingChildId === item.childId;
-
-            return (
-              <View
-                key={item.id}
-                style={styles.memberCard}
-              >
-                <View style={styles.memberContent}>
-                  <Text style={styles.memberName}>
-                    {item.child.name}
-                  </Text>
-
-                  <Text style={styles.memberInfo}>
-                    @{item.child.username}
-                  </Text>
-
-                  <Text style={styles.points}>
-                    {item.points} pontos
-                  </Text>
-                </View>
-
-                <TouchableOpacity
-                  style={[
-                    styles.removeButton,
-                    isRemoving &&
-                      styles.disabledButton,
-                  ]}
-                  onPress={() =>
-                    handleRemoveChild(
-                      item.childId,
-                      item.child.name,
-                    )
-                  }
-                  disabled={isRemoving}
-                >
-                  {isRemoving ? (
-                    <ActivityIndicator size="small" />
-                  ) : (
-                    <Text
-                      style={styles.removeButtonText}
-                    >
-                      Remover
-                    </Text>
-                  )}
-                </TouchableOpacity>
-              </View>
-            );
-          })
-        )}
-      </View>
-
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>
-          Responsáveis da família
-        </Text>
-
-        {family.responsibles.length === 0 ? (
-          <Text style={styles.emptyText}>
-            Nenhum responsável encontrado.
-          </Text>
-        ) : (
-          family.responsibles.map((item) => {
-            const isUpdating =
-              updatingResponsibleId ===
-              item.responsibleId;
-
-            const isRemoving =
-              removingResponsibleId ===
-              item.responsibleId;
-
-            const isLastAdmin =
-              item.role === 'ADMINISTRADOR' &&
-              adminCount === 1;
-
-            const isCurrentUser =
-              item.responsibleId ===
-              session.user.id;
-
-            return (
-              <View
-                key={item.id}
-                style={styles.responsibleCard}
-              >
-                <Text style={styles.memberName}>
-                  {item.responsible.name}
-                  {isCurrentUser ? ' (você)' : ''}
-                </Text>
-
-                <Text style={styles.memberInfo}>
-                  {item.role === 'ADMINISTRADOR'
-                    ? 'Administrador'
-                    : 'Responsável'}
-                </Text>
-
-                {isLastAdmin && (
-                  <Text style={styles.warningText}>
-                    A família precisa manter pelo
-                    menos um administrador.
-                  </Text>
-                )}
-
-                <View style={styles.actionRow}>
-                  <TouchableOpacity
-                    style={[
-                      styles.roleButton,
-                      (isUpdating ||
-                        isLastAdmin) &&
-                        styles.disabledButton,
-                    ]}
-                    onPress={() =>
-                      handleChangeResponsibleRole(
-                        item.responsibleId,
-                        item.responsible.name,
-                        item.role,
-                      )
-                    }
-                    disabled={
-                      isUpdating || isLastAdmin
-                    }
-                  >
-                    {isUpdating ? (
-                      <ActivityIndicator
-                        size="small"
-                        color={Colors.primary}
+                      <Button
+                        title="Remover da família"
+                        variant="danger"
+                        size="sm"
+                        icon={APP_ICONS.trash}
+                        loading={isRemoving}
+                        disabled={isRemoving}
+                        onPress={() =>
+                          setConfirmAction({
+                            type: 'remove-child',
+                            childId: item.childId,
+                            childName: item.child.name,
+                          })
+                        }
                       />
-                    ) : (
-                      <Text
-                        style={
-                          styles.roleButtonText
-                        }
-                      >
-                        {item.role ===
-                        'ADMINISTRADOR'
-                          ? 'Rebaixar'
-                          : 'Promover'}
-                      </Text>
-                    )}
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={[
-                      styles.removeResponsibleButton,
-                      (isRemoving ||
-                        isLastAdmin ||
-                        isCurrentUser) &&
-                        styles.disabledButton,
-                    ]}
-                    onPress={() =>
-                      handleRemoveResponsible(
-                        item.responsibleId,
-                        item.responsible.name,
-                        item.role,
-                      )
-                    }
-                    disabled={
-                      isRemoving ||
-                      isLastAdmin ||
-                      isCurrentUser
-                    }
-                  >
-                    {isRemoving ? (
-                      <ActivityIndicator size="small" />
-                    ) : (
-                      <Text
-                        style={
-                          styles.removeResponsibleButtonText
-                        }
-                      >
-                        Remover
-                      </Text>
-                    )}
-                  </TouchableOpacity>
-                </View>
+                    </Card>
+                  );
+                })}
               </View>
-            );
-          })
-        )}
-      </View>
+            )}
+          </View>
 
-      <View style={styles.dangerSection}>
-        <Text style={styles.dangerTitle}>
-          Excluir família
-        </Text>
+          <View style={styles.section}>
+            <SectionTitle title="Responsáveis da família" />
 
-        <Text style={styles.dangerDescription}>
-          A família e todos os seus vínculos serão
-          removidos. As contas dos membros não serão
-          excluídas.
-        </Text>
+            {family.responsibles.length === 0 ? (
+              <EmptyState
+                icon={APP_ICONS.family}
+                title="Nenhum responsável encontrado"
+                description="Os responsáveis vinculados aparecerão aqui."
+              />
+            ) : (
+              <View style={styles.list}>
+                {family.responsibles.map((item) => {
+                  const isUpdating =
+                    updatingResponsibleId === item.responsibleId;
+                  const isRemoving =
+                    removingResponsibleId === item.responsibleId;
+                  const isLastAdmin =
+                    item.role === 'ADMINISTRADOR' && adminCount === 1;
+                  const isCurrentUser = item.responsibleId === session.user.id;
+                  const nextRole =
+                    item.role === 'ADMINISTRADOR'
+                      ? 'RESPONSAVEL'
+                      : 'ADMINISTRADOR';
 
-        <TouchableOpacity
-          style={[
-            styles.deleteFamilyButton,
-            isDeletingFamily &&
-              styles.disabledButton,
-          ]}
-          onPress={handleDeleteFamily}
-          disabled={isDeletingFamily}
-        >
-          {isDeletingFamily ? (
-            <ActivityIndicator color="#C62828" />
-          ) : (
-            <Text
-              style={
-                styles.deleteFamilyButtonText
-              }
-            >
+                  return (
+                    <Card key={item.id} variant="elevated" style={styles.memberCard}>
+                      <View style={styles.memberTop}>
+                        <Avatar
+                          name={item.responsible.name}
+                          uri={item.responsible.photoUrl}
+                          size={48}
+                        />
+                        <View style={styles.memberText}>
+                          <AppText variant="bodySemiBold" numberOfLines={1}>
+                            {item.responsible.name}
+                            {isCurrentUser ? ' (você)' : ''}
+                          </AppText>
+                          <Badge
+                            label={
+                              item.role === 'ADMINISTRADOR'
+                                ? 'Administrador'
+                                : 'Responsável'
+                            }
+                            tone={
+                              item.role === 'ADMINISTRADOR'
+                                ? 'primary'
+                                : 'neutral'
+                            }
+                          />
+                        </View>
+                      </View>
+
+                      {isLastAdmin ? (
+                        <AppText variant="caption" color="goldDark">
+                          A família precisa manter pelo menos um administrador.
+                        </AppText>
+                      ) : null}
+
+                      <View style={styles.rowActions}>
+                        <Button
+                          title={
+                            item.role === 'ADMINISTRADOR'
+                              ? 'Rebaixar'
+                              : 'Promover'
+                          }
+                          variant="secondary"
+                          size="sm"
+                          loading={isUpdating}
+                          disabled={isUpdating || isLastAdmin}
+                          onPress={() =>
+                            setConfirmAction({
+                              type: 'change-role',
+                              responsibleId: item.responsibleId,
+                              responsibleName: item.responsible.name,
+                              newRole: nextRole,
+                            })
+                          }
+                          style={styles.flexButton}
+                        />
+
+                        {!isCurrentUser ? (
+                          <Button
+                            title="Remover"
+                            variant="danger"
+                            size="sm"
+                            loading={isRemoving}
+                            disabled={isRemoving || isLastAdmin}
+                            onPress={() =>
+                              setConfirmAction({
+                                type: 'remove-responsible',
+                                responsibleId: item.responsibleId,
+                                responsibleName: item.responsible.name,
+                              })
+                            }
+                            style={styles.flexButton}
+                          />
+                        ) : null}
+                      </View>
+                    </Card>
+                  );
+                })}
+              </View>
+            )}
+          </View>
+
+          <Card variant="default" style={styles.dangerZone}>
+            <AppText variant="subtitle" color="danger">
               Excluir família
-            </Text>
-          )}
-        </TouchableOpacity>
-      </View>
-    </ScreenScrollView>
+            </AppText>
+            <AppText variant="caption" color="textSecondary">
+              Remove definitivamente a família, suas tarefas e recompensas. As
+              contas dos membros continuam existindo.
+            </AppText>
+            <Button
+              title="Excluir família"
+              variant="danger"
+              icon={APP_ICONS.trash}
+              loading={isDeletingFamily}
+              disabled={isDeletingFamily}
+              onPress={() => setConfirmAction({ type: 'delete-family' })}
+            />
+          </Card>
+        </ScreenScrollView>
+      </KeyboardAvoidingView>
+
+      <ConfirmDialog
+        visible={confirmAction !== null && dialogConfig !== null}
+        title={dialogConfig?.title ?? ''}
+        message={dialogConfig?.message ?? ''}
+        confirmLabel={dialogConfig?.confirmLabel ?? 'Confirmar'}
+        cancelLabel="Cancelar"
+        tone={dialogConfig?.tone ?? 'primary'}
+        loading={isConfirmLoading}
+        onCancel={() => {
+          if (!isConfirmLoading) {
+            setConfirmAction(null);
+          }
+        }}
+        onConfirm={handleConfirmDialog}
+      />
+    </>
   );
 }
 
@@ -881,208 +683,59 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background,
   },
   container: {
-    flexGrow: 1,
-    padding: 24,
-    paddingBottom: 40,
+    padding: Spacing.lg,
+    gap: Spacing.lg,
   },
-  centerContainer: {
+  standaloneState: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
     backgroundColor: Colors.background,
-    padding: 24,
+    padding: Spacing.lg,
+    justifyContent: 'center',
   },
-  title: {
-    color: Colors.textDark,
-    fontSize: 26,
-    fontWeight: '700',
-    marginBottom: 24,
+  headerBlock: {
+    gap: Spacing.xxs,
   },
-  section: {
-    marginTop: 32,
+  card: {
+    gap: Spacing.md,
   },
-  sectionTitle: {
-    color: Colors.textDark,
-    fontSize: 18,
-    fontWeight: '700',
-    marginBottom: 12,
-  },
-  helperText: {
-    color: Colors.textGray,
-    fontSize: 14,
-    marginBottom: 12,
-  },
-  input: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    color: Colors.textDark,
-    fontSize: 16,
-  },
-  primaryButton: {
-    backgroundColor: Colors.primary,
-    borderRadius: 28,
-    paddingVertical: 15,
-    alignItems: 'center',
-    marginTop: 16,
-  },
-  primaryButtonText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  secondaryButton: {
-    borderWidth: 1,
-    borderColor: Colors.primary,
-    borderRadius: 28,
-    paddingVertical: 15,
-    alignItems: 'center',
-    marginTop: 12,
-  },
-  secondaryButtonText: {
-    color: Colors.primary,
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  disabledButton: {
-    opacity: 0.5,
-  },
-  inviteCard: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 12,
-    padding: 16,
+  inviteBox: {
+    backgroundColor: Colors.primarySoft,
+    borderRadius: Radius.md,
+    borderCurve: 'continuous',
+    paddingVertical: Spacing.md,
     alignItems: 'center',
   },
   inviteCode: {
-    color: Colors.textDark,
-    fontSize: 22,
-    fontWeight: '700',
     letterSpacing: 3,
   },
+  rowActions: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+  },
+  flexButton: {
+    flex: 1,
+  },
+  section: {
+    gap: Spacing.sm,
+  },
+  list: {
+    gap: Spacing.sm,
+  },
   memberCard: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 10,
+    gap: Spacing.sm,
+  },
+  memberTop: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: Spacing.sm,
   },
-  responsibleCard: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 10,
-  },
-  memberContent: {
+  memberText: {
     flex: 1,
+    alignItems: 'flex-start',
+    gap: Spacing.xxs,
   },
-  memberName: {
-    color: Colors.textDark,
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  memberInfo: {
-    color: Colors.textGray,
-    fontSize: 14,
-    marginTop: 4,
-  },
-  points: {
-    color: Colors.primary,
-    fontSize: 14,
-    fontWeight: '600',
-    marginTop: 4,
-  },
-  warningText: {
-    color: '#A15C00',
-    fontSize: 13,
-    marginTop: 8,
-  },
-  actionRow: {
-    flexDirection: 'row',
-    gap: 10,
-    marginTop: 14,
-  },
-  roleButton: {
-    flex: 1,
-    borderWidth: 1,
-    borderColor: Colors.primary,
-    borderRadius: 20,
-    paddingVertical: 10,
-    alignItems: 'center',
-  },
-  roleButtonText: {
-    color: Colors.primary,
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  removeButton: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  removeButtonText: {
-    color: '#C62828',
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  removeResponsibleButton: {
-    flex: 1,
-    borderWidth: 1,
-    borderColor: '#C62828',
-    borderRadius: 20,
-    paddingVertical: 10,
-    alignItems: 'center',
-  },
-  removeResponsibleButtonText: {
-    color: '#C62828',
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  emptyText: {
-    color: Colors.textGray,
-    fontSize: 14,
-  },
-  errorText: {
-    color: Colors.textDark,
-    fontSize: 15,
-    textAlign: 'center',
-  },
-  dangerSection: {
-    marginTop: 40,
-    paddingTop: 24,
-    borderTopWidth: 1,
-    borderTopColor: Colors.border,
-  },
-  dangerTitle: {
-    color: '#C62828',
-    fontSize: 18,
-    fontWeight: '700',
-  },
-  dangerDescription: {
-    color: Colors.textGray,
-    fontSize: 14,
-    lineHeight: 20,
-    marginTop: 8,
-  },
-  deleteFamilyButton: {
-    borderWidth: 1,
-    borderColor: '#C62828',
-    borderRadius: 28,
-    paddingVertical: 15,
-    alignItems: 'center',
-    marginTop: 16,
-  },
-  deleteFamilyButtonText: {
-    color: '#C62828',
-    fontSize: 16,
-    fontWeight: '700',
+  dangerZone: {
+    gap: Spacing.sm,
+    borderColor: Colors.danger,
   },
 });

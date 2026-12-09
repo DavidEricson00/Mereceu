@@ -1,15 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import {
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
-
-import { Colors } from '@/constants/colors';
+import { AppText } from '@/components/ui';
 import { REWARD_TYPES } from '@/constants/rewards';
-
+import {
+  Colors,
+  IconSize,
+  Radius,
+  Spacing,
+  TouchTarget,
+} from '@/constants/theme';
 import {
   rewardTypeSchema,
   type RewardType,
@@ -27,105 +27,87 @@ export function RewardTypePicker({
   disabled = false,
 }: RewardTypePickerProps) {
   return (
-    <View style={styles.container}>
-      {rewardTypeSchema.options.map((type) => {
-        const presentation = REWARD_TYPES[type];
+    <View style={styles.wrapper}>
+      <AppText variant="label" color="textDark">
+        Tipo de recompensa *
+      </AppText>
 
-        const selected = value === type;
+      <View style={styles.container}>
+        {rewardTypeSchema.options.map((type) => {
+          const presentation = REWARD_TYPES[type];
+          const selected = value === type;
 
-        return (
-          <Pressable
-            key={type}
-            disabled={disabled}
-            accessibilityRole="radio"
-            accessibilityLabel={presentation.label}
-            accessibilityState={{
-              checked: selected,
-              disabled,
-            }}
-            onPress={() => onChange(type)}
-            style={({ pressed }) => [
-              styles.option,
-              selected && styles.selectedOption,
-              disabled && styles.disabledOption,
-              pressed &&
-                !disabled &&
-                styles.pressedOption,
-            ]}
-          >
-            <Ionicons
-              name={presentation.icon}
-              size={21}
-              color={
-                selected
-                  ? Colors.primary
-                  : Colors.textGray
-              }
-            />
-
-            <Text
-              style={[
-                styles.optionLabel,
-                selected && styles.selectedLabel,
+          return (
+            <Pressable
+              key={type}
+              disabled={disabled}
+              accessibilityRole="radio"
+              accessibilityLabel={presentation.label}
+              accessibilityState={{
+                checked: selected,
+                disabled,
+              }}
+              onPress={() => onChange(type)}
+              style={({ pressed }) => [
+                styles.option,
+                selected && styles.selectedOption,
+                disabled && styles.disabledOption,
+                pressed && !disabled && styles.pressedOption,
               ]}
             >
-              {presentation.label}
-            </Text>
-
-            {selected && (
               <Ionicons
-                name="checkmark-circle"
-                size={17}
-                color={Colors.primary}
+                name={presentation.icon}
+                size={IconSize.sm}
+                color={selected ? Colors.onPrimary : Colors.primary}
               />
-            )}
-          </Pressable>
-        );
-      })}
+
+              <AppText
+                variant="caption"
+                color={selected ? 'onPrimary' : 'textDark'}
+                style={styles.optionLabel}
+              >
+                {presentation.label}
+              </AppText>
+            </Pressable>
+          );
+        })}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  wrapper: {
+    gap: Spacing.xs,
+  },
   container: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 10,
+    gap: Spacing.xs,
   },
-
   option: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 12,
-    borderRadius: 12,
-    borderWidth: 1,
+    gap: Spacing.xs,
+    minHeight: TouchTarget.min,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs,
+    borderRadius: Radius.full,
+    borderWidth: 1.5,
     borderColor: Colors.border,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: Colors.surface,
   },
-
   selectedOption: {
     borderColor: Colors.primary,
-    backgroundColor: '#EAF1FF',
+    backgroundColor: Colors.primary,
   },
-
   disabledOption: {
     opacity: 0.5,
   },
-
   pressedOption: {
-    opacity: 0.75,
+    opacity: 0.85,
   },
-
   optionLabel: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: Colors.textDark,
-  },
-
-  selectedLabel: {
-    color: Colors.primary,
     fontWeight: '600',
   },
 });

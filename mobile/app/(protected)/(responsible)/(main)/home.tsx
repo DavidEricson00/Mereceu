@@ -1,19 +1,23 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { RefreshControl, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { getFriendlyApiErrorMessage } from '@/api/error-messages';
 import { CreateFamilyModal } from '@/components/CreateFamilyModal';
 import { FamilyCard } from '@/components/FamilyCard';
 import { JoinFamilyModal } from '@/components/JoinFamilyModal';
 import ScreenScrollView from '@/components/Screen';
-import { Colors } from '@/constants/colors';
+import {
+  AppText,
+  Avatar,
+  Button,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  SectionTitle,
+} from '@/components/ui';
+import { APP_ICONS, Colors, Spacing } from '@/constants/theme';
 import { useResponsibleSession } from '@/hooks/use-responsible-session';
 import type {
   FamilySummary,
@@ -28,161 +32,170 @@ export default function ResponsibleHomeScreen() {
     (FamilySummary | FamilySummaryAdmin)[]
   >([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [isCreateModalVisible, setIsCreateModalVisible] =
-    useState(false);
-  const [isJoinModalVisible, setIsJoinModalVisible] =
-    useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isCreateModalVisible, setIsCreateModalVisible] = useState(false);
+  const [isJoinModalVisible, setIsJoinModalVisible] = useState(false);
 
-  useFocusEffect(
-    useCallback(() => {
-      loadFamilies();
-    }, []),
-  );
-
-  async function loadFamilies() {
+  const loadFamilies = useCallback(async (refresh = false) => {
     try {
-      setIsLoading(true);
+      if (refresh) {
+        setIsRefreshing(true);
+      } else {
+        setIsLoading(true);
+      }
+      setErrorMessage(null);
 
       const result = await getFamilies();
       setFamilies(result);
     } catch (error) {
-      Alert.alert(
-        'Erro',
-        error instanceof Error
-          ? error.message
-          : 'Não foi possível carregar suas famílias.',
+      setErrorMessage(
+        getFriendlyApiErrorMessage(
+          error,
+          'Não foi possível carregar suas famílias.',
+        ),
       );
     } finally {
       setIsLoading(false);
+      setIsRefreshing(false);
     }
-  }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      void loadFamilies();
+    }, [loadFamilies]),
+  );
 
   return (
-    <ScreenScrollView
-      style={styles.screen}
-      contentContainerStyle={styles.container}
-    >
-      <Text style={styles.greeting}>
-        Olá, {session.user.name} 👋
-      </Text>
-
-      <Text style={styles.subtitle}>Suas famílias</Text>
-
-      <View style={styles.familyList}>
-        {isLoading ? (
-          <ActivityIndicator
-            size="large"
-            color={Colors.primary}
+    <SafeAreaView style={styles.safe} edges={['top']}>
+      <ScreenScrollView
+        style={styles.screen}
+        contentContainerStyle={styles.container}
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefreshing}
+            onRefresh={() => void loadFamilies(true)}
+            colors={[Colors.primary]}
+            tintColor={Colors.primary}
           />
-        ) : families.length === 0 ? (
-          <Text style={styles.emptyText}>
-            Você ainda não está vinculado a nenhuma família.
-          </Text>
-        ) : (
-          families.map((family) => (
-            <FamilyCard
-              key={family.id}
-              family={family}
-              onPress={() =>
-                router.push({
-                  pathname:
-                    '/(protected)/(responsible)/family/[familyId]',
-                  params: {
-                    familyId: family.id,
-                  },
-                })
-              }
+        }
+      >
+        <View style={styles.heroRow}>
+          <Avatar
+            name={session.user.name}
+            uri={session.user.photoUrl}
+            size={52}
+          />
+          <View style={styles.heroText}>
+            <AppText variant="title" numberOfLines={1}>
+              Olá, {session.user.name}
+            </AppText>
+            <AppText variant="body" color="textSecondary">
+              Selecione uma família para acompanhar tarefas e recompensas.
+            </AppText>
+          </View>
+        </View>
+
+        <SectionTitle
+          title="Suas famílias"
+          subtitle="Tarefas, recompensas e saldos são individuais por família."
+        />
+
+        <View style={styles.familyList}>
+          {isLoading ? (
+            <LoadingState count={2} cardHeight={80} />
+          ) : errorMessage ? (
+            <ErrorState
+              message={errorMessage}
+              onRetry={() => void loadFamilies()}
             />
-          ))
-        )}
-      </View>
+          ) : families.length === 0 ? (
+            <EmptyState
+              icon={APP_ICONS.family}
+              title="Nenhuma família vinculada"
+              description="Crie sua primeira família ou entre usando um código de convite."
+              actionLabel="Criar nova família"
+              onAction={() => setIsCreateModalVisible(true)}
+            />
+          ) : (
+            families.map((family) => (
+              <FamilyCard
+                key={family.id}
+                family={family}
+                onPress={() =>
+                  router.push({
+                    pathname: '/(protected)/(responsible)/family/[familyId]',
+                    params: { familyId: family.id },
+                  })
+                }
+              />
+            ))
+          )}
+        </View>
 
-      <TouchableOpacity
-        style={styles.createButton}
-        onPress={() => setIsCreateModalVisible(true)}
-      >
-        <Text style={styles.createButtonText}>
-          Criar Nova Família
-        </Text>
-      </TouchableOpacity>
+        <View style={styles.actions}>
+          <Button
+            title="Criar nova família"
+            icon={APP_ICONS.add}
+            size="lg"
+            fullWidth
+            haptic
+            onPress={() => setIsCreateModalVisible(true)}
+          />
+          <Button
+            title="Entrar com código de convite"
+            icon={APP_ICONS.key}
+            variant="secondary"
+            fullWidth
+            onPress={() => setIsJoinModalVisible(true)}
+          />
+        </View>
 
-      <TouchableOpacity
-        style={styles.joinButton}
-        onPress={() => setIsJoinModalVisible(true)}
-      >
-        <Text style={styles.joinButtonText}>
-          Entrar em uma Família (via Código)
-        </Text>
-      </TouchableOpacity>
+        <CreateFamilyModal
+          visible={isCreateModalVisible}
+          onClose={() => setIsCreateModalVisible(false)}
+          onCreated={() => void loadFamilies()}
+        />
 
-      <CreateFamilyModal
-        visible={isCreateModalVisible}
-        onClose={() => setIsCreateModalVisible(false)}
-        onCreated={loadFamilies}
-      />
-
-      <JoinFamilyModal
-        visible={isJoinModalVisible}
-        onClose={() => setIsJoinModalVisible(false)}
-        onJoined={loadFamilies}
-      />
-    </ScreenScrollView>
+        <JoinFamilyModal
+          visible={isJoinModalVisible}
+          onClose={() => setIsJoinModalVisible(false)}
+          onJoined={() => void loadFamilies()}
+        />
+      </ScreenScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: {
+  safe: {
     flex: 1,
     backgroundColor: Colors.background,
   },
+  screen: {
+    flex: 1,
+  },
   container: {
     flexGrow: 1,
-    padding: 28,
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.lg,
+    gap: Spacing.lg,
   },
-  greeting: {
-    fontSize: 24,
-    fontWeight: '800',
-    color: Colors.textDark,
-    marginTop: 24,
-    marginBottom: 6,
+  heroRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
   },
-  subtitle: {
-    fontSize: 16,
-    color: Colors.textGray,
-    marginBottom: 24,
+  heroText: {
+    flex: 1,
+    gap: 2,
   },
   familyList: {
-    gap: 12,
+    gap: Spacing.sm,
   },
-  emptyText: {
-    color: Colors.textGray,
-    fontSize: 15,
-    textAlign: 'center',
-    paddingVertical: 32,
-  },
-  createButton: {
-    backgroundColor: Colors.primary,
-    borderRadius: 28,
-    paddingVertical: 15,
-    alignItems: 'center',
-    marginTop: 24,
-  },
-  createButtonText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  joinButton: {
-    borderWidth: 1,
-    borderColor: Colors.primary,
-    borderRadius: 28,
-    paddingVertical: 15,
-    alignItems: 'center',
-    marginTop: 12,
-  },
-  joinButtonText: {
-    color: Colors.primary,
-    fontSize: 15,
-    fontWeight: '700',
+  actions: {
+    gap: Spacing.sm,
+    marginTop: Spacing.xs,
   },
 });

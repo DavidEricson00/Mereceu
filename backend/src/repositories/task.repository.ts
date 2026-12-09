@@ -1,6 +1,6 @@
 import prisma from '@config/prisma.js';
 
-import type { TaskCategory, TaskStatus } from '@/generated/prisma/enums.js';
+import { TaskStatus, type TaskCategory } from '@/generated/prisma/enums.js';
 import {
   photoSelect,
   type StoredPhoto,
@@ -104,6 +104,33 @@ export async function update(
   });
 }
 
+export async function reopenIfClosed(
+  familyId: string,
+  taskId: string,
+): Promise<Task | null> {
+  return prisma.$transaction(async (tx) => {
+    const updated = await tx.task.updateMany({
+      where: {
+        id: taskId,
+        familyId,
+        status: TaskStatus.FECHADA,
+      },
+      data: {
+        status: TaskStatus.ABERTA,
+      },
+    });
+
+    if (updated.count === 0) {
+      return null;
+    }
+
+    return tx.task.findUniqueOrThrow({
+      where: { id: taskId },
+      select: taskSelect,
+    });
+  });
+}
+
 export async function remove(familyId: string, taskId: string): Promise<void> {
   await prisma.task.delete({
     where: { id: taskId, familyId },
@@ -136,7 +163,7 @@ export async function findProofFilesByFamilyId(
   familyId: string,
 ): Promise<NonNullable<StoredPhoto>[]> {
   const completions = await prisma.taskCompletion.findMany({
-    where: { task: { familyId }, proofFileId: { not: null } },
+    where: { familyId, proofFileId: { not: null } },
     select: { proof: photoSelect },
   });
 
