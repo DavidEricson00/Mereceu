@@ -48,21 +48,21 @@ Built as an academic project at **IFCE**, inspired by positive reinforcement, to
       <sub><b>Guardian Home</b></sub>
     </td>
     <td align="center">
-      <img src="https://i.imgur.com/sucoUhp.jpeg" alt="Guardian Family Home" width="200" /><br />
+      <img src="https://i.imgur.com/05B0DNs.jpeg" alt="Guardian Family Home" width="200" /><br />
       <sub><b>Guardian Family Home</b></sub>
     </td>
   </tr>
   <tr>
     <td align="center">
-      <img src="https://i.imgur.com/sucoUhp.jpeg" alt="Guardian Tasks" width="200" /><br />
+      <img src="https://i.imgur.com/GIVJuTj.jpeg" alt="Guardian Tasks" width="200" /><br />
       <sub><b>Guardian Tasks</b></sub>
     </td>
     <td align="center">
-      <img src="https://i.imgur.com/sucoUhp.jpeg" alt="Guardian Rewards" width="200" /><br />
+      <img src="https://i.imgur.com/i84y1eQ.jpeg" alt="Guardian Rewards" width="200" /><br />
       <sub><b>Guardian Rewards</b></sub>
     </td>
     <td align="center">
-      <img src="https://i.imgur.com/sucoUhp.jpeg" alt="Child Family Home" width="200" /><br />
+      <img src="https://i.imgur.com/gSPkcWn.jpeg" alt="Child Family Home" width="200" /><br />
       <sub><b>Child Family Home</b></sub>
     </td>
     <td></td>
