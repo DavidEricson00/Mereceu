@@ -1,8 +1,8 @@
 # Mereceu
 
-**Mereceu** is a gamified habit and reward platform designed for child development (ages 6+) and family routines. Everyday activities — reading, studying, tidying up, helping at home, caring for pets — become point-based challenges validated by guardians. Children earn points per family and exchange them in a virtual reward store (items, privileges, outings, screen time, etc.).
+**Mereceu** is a gamified habit and reward platform designed for child development (ages 6+) and family routines. Everyday activities, reading, studying, tidying up, helping at home, caring for pets, become point-based challenges validated by guardians. Children earn points per family and exchange them in a virtual reward store (items, privileges, outings, screen time, etc.).
 
-Built as an academic project at **IFCE — Campus Crato**, inspired by positive reinforcement, token economy, and Self-Determination Theory (Deci & Ryan).
+Built as an academic project at **IFCE**, inspired by positive reinforcement, token economy, and Self-Determination Theory (Deci & Ryan).
 
 ---
 
@@ -33,12 +33,12 @@ Built as an academic project at **IFCE — Campus Crato**, inspired by positive 
 
 ## Tech Stack
 
-| Layer | Technologies |
-| --- | --- |
-| **Backend** | Node.js (Docker: 24-alpine / CI: 22), TypeScript, Express 5, Prisma 7, PostgreSQL 17, Zod, JWT, bcrypt, Multer, AWS SDK v3 (S3 / LocalStack), Pino, Swagger UI |
-| **Mobile** | React Native, Expo (SDK 54), Expo Router, TypeScript, Axios, Zod, `expo-secure-store`, `expo-image-picker`, `expo-haptics`, `react-native-reanimated` |
-| **Testing & Quality** | Jest, Supertest (E2E), ESLint, Prettier, GitHub Actions CI |
-| **Infrastructure** | Docker, Docker Compose, LocalStack (S3) |
+| Layer                 | Technologies                                                                                                                                                   |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Backend**           | Node.js (Docker: 24-alpine / CI: 22), TypeScript, Express 5, Prisma 7, PostgreSQL 17, Zod, JWT, bcrypt, Multer, AWS SDK v3 (S3 / LocalStack), Pino, Swagger UI |
+| **Mobile**            | React Native, Expo (SDK 54), Expo Router, TypeScript, Axios, Zod, `expo-secure-store`, `expo-image-picker`, `expo-haptics`, `react-native-reanimated`          |
+| **Testing & Quality** | Jest, Supertest (E2E), ESLint, Prettier, GitHub Actions CI                                                                                                     |
+| **Infrastructure**    | Docker, Docker Compose, LocalStack (S3)                                                                                                                        |
 
 ---
 
@@ -87,41 +87,41 @@ Mereceu/
 
 - **Docker** and **Docker Compose** (for PostgreSQL, LocalStack S3, and Backend)
 - **Node.js** (v22+ recommended, required for running the mobile app and local scripts)
-- **Expo Go** on a physical device or an Android/iOS emulator *(the app uses `expo-secure-store` and is intended for mobile devices/emulators rather than web browsers)*
+- **Expo Go** on a physical device or an Android/iOS emulator _(the app uses `expo-secure-store` and is intended for mobile devices/emulators rather than web browsers)_
 
 ### 1. Environment Variables
 
 Create `.env` in the repository root (based on `.env.example`) for Docker Compose:
 
-| Variable | Description | Example |
-| --- | --- | --- |
-| `POSTGRES_USER` | PostgreSQL username | `postgres` |
-| `POSTGRES_PASSWORD` | PostgreSQL password | `postgres` |
-| `POSTGRES_DB` | Development database name | `mereceu` |
-| `POSTGRES_TEST_DB` | Test database name (`postgres-test`) | `mereceu_test` |
-| `LOCALSTACK_AUTH_TOKEN` | LocalStack token (if required by your LocalStack image) | `` |
+| Variable                | Description                                             | Example        |
+| ----------------------- | ------------------------------------------------------- | -------------- |
+| `POSTGRES_USER`         | PostgreSQL username                                     | `postgres`     |
+| `POSTGRES_PASSWORD`     | PostgreSQL password                                     | `postgres`     |
+| `POSTGRES_DB`           | Development database name                               | `mereceu`      |
+| `POSTGRES_TEST_DB`      | Test database name (`postgres-test`)                    | `mereceu_test` |
+| `LOCALSTACK_AUTH_TOKEN` | LocalStack token (if required by your LocalStack image) | ``             |
 
 Create `backend/.env` (based on `backend/.env.example`), validated by Zod in `backend/src/config/env.ts`:
 
-| Variable | Description | Default / Example |
-| --- | --- | --- |
-| `PORT` | HTTP server port | `3000` (Zod default: `3001`) |
-| `NODE_ENV` | `development` \| `test` \| `production` | `development` |
-| `DATABASE_URL` | PostgreSQL connection string | `postgresql://postgres:postgres@localhost:5432/mereceu` |
-| `JWT_SECRET` | Secret key (minimum 32 characters) | *(32+ char string)* |
-| `CORS_ORIGIN` | Comma-separated allowed origins | `http://localhost:8081,http://localhost:3000` |
-| `S3_ENDPOINT` | Internal S3/LocalStack endpoint (overridden to `http://localstack:4566` in Docker) | `http://localhost:4566` |
-| `S3_PUBLIC_ENDPOINT` | Public S3 endpoint used in presigned URLs (use your LAN IP for physical phones) | `http://<YOUR_LAN_IP>:4566` |
-| `S3_REGION` | AWS/S3 region | `us-east-1` |
-| `S3_ACCESS_KEY` | S3 access key | `test` |
-| `S3_SECRET_KEY` | S3 secret key | `test` |
-| `S3_BUCKET` | S3 bucket name | `mereceu` |
-| `S3_FORCE_PATH_STYLE` | Required for LocalStack (`true` \| `false`) | `true` |
+| Variable              | Description                                                                        | Default / Example                                       |
+| --------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `PORT`                | HTTP server port                                                                   | `3000` (Zod default: `3001`)                            |
+| `NODE_ENV`            | `development` \| `test` \| `production`                                            | `development`                                           |
+| `DATABASE_URL`        | PostgreSQL connection string                                                       | `postgresql://postgres:postgres@localhost:5432/mereceu` |
+| `JWT_SECRET`          | Secret key (minimum 32 characters)                                                 | _(32+ char string)_                                     |
+| `CORS_ORIGIN`         | Comma-separated allowed origins                                                    | `http://localhost:8081,http://localhost:3000`           |
+| `S3_ENDPOINT`         | Internal S3/LocalStack endpoint (overridden to `http://localstack:4566` in Docker) | `http://localhost:4566`                                 |
+| `S3_PUBLIC_ENDPOINT`  | Public S3 endpoint used in presigned URLs (use your LAN IP for physical phones)    | `http://<YOUR_LAN_IP>:4566`                             |
+| `S3_REGION`           | AWS/S3 region                                                                      | `us-east-1`                                             |
+| `S3_ACCESS_KEY`       | S3 access key                                                                      | `test`                                                  |
+| `S3_SECRET_KEY`       | S3 secret key                                                                      | `test`                                                  |
+| `S3_BUCKET`           | S3 bucket name                                                                     | `mereceu`                                               |
+| `S3_FORCE_PATH_STYLE` | Required for LocalStack (`true` \| `false`)                                        | `true`                                                  |
 
 Create `mobile/.env` (validated in `mobile/config/env.ts`):
 
-| Variable | Description | Example |
-| --- | --- | --- |
+| Variable              | Description                                                                                | Example                     |
+| --------------------- | ------------------------------------------------------------------------------------------ | --------------------------- |
 | `EXPO_PUBLIC_API_URL` | Backend base URL reachable from your device (`localhost` does not work on physical phones) | `http://<YOUR_LAN_IP>:3000` |
 
 ### 2. Run the Backend & Infrastructure
@@ -161,7 +161,7 @@ npm install
 npm run dev:lan
 ```
 
-`npm run dev:lan` detects your local LAN IP, updates `EXPO_PUBLIC_API_URL` in `mobile/.env` and `S3_PUBLIC_ENDPOINT` in `backend/.env`, and starts Expo. *(If `backend/.env` was updated, restart the backend container with `docker compose up -d` so presigned image URLs use the new IP.)*
+`npm run dev:lan` detects your local LAN IP, updates `EXPO_PUBLIC_API_URL` in `mobile/.env` and `S3_PUBLIC_ENDPOINT` in `backend/.env`, and starts Expo. _(If `backend/.env` was updated, restart the backend container with `docker compose up -d` so presigned image URLs use the new IP.)_
 
 Other useful mobile commands:
 
@@ -178,18 +178,18 @@ npm run lint            # Run Expo ESLint
 
 ### Backend (`cd backend`)
 
-| Script | Description |
-| --- | --- |
-| `npm run dev` | Start backend locally with `tsx watch` |
-| `npm run build` | Compile TypeScript (`tsc && tsc-alias`) |
-| `npm start` | Run compiled production build (`dist/server.js`) |
-| `npm test` | Run full Jest E2E test suite (requires `postgres-test` on `:5433` and `localstack` on `:4566`) |
-| `npm run seed` | Run idempotent database & S3 demo seed |
-| `npm run lint` / `lint:fix` | Run ESLint |
-| `npm run format` / `format:check` | Run Prettier |
-| `npm run typecheck` | Run `tsc --noEmit` |
-| `npm run prisma:validate` / `prisma:generate` | Validate schema / regenerate Prisma Client |
-| `npm run check` | Run lint, format check, typecheck, Prisma validate, and E2E tests |
+| Script                                        | Description                                                                                    |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `npm run dev`                                 | Start backend locally with `tsx watch`                                                         |
+| `npm run build`                               | Compile TypeScript (`tsc && tsc-alias`)                                                        |
+| `npm start`                                   | Run compiled production build (`dist/server.js`)                                               |
+| `npm test`                                    | Run full Jest E2E test suite (requires `postgres-test` on `:5433` and `localstack` on `:4566`) |
+| `npm run seed`                                | Run idempotent database & S3 demo seed                                                         |
+| `npm run lint` / `lint:fix`                   | Run ESLint                                                                                     |
+| `npm run format` / `format:check`             | Run Prettier                                                                                   |
+| `npm run typecheck`                           | Run `tsc --noEmit`                                                                             |
+| `npm run prisma:validate` / `prisma:generate` | Validate schema / regenerate Prisma Client                                                     |
+| `npm run check`                               | Run lint, format check, typecheck, Prisma validate, and E2E tests                              |
 
 ---
 
@@ -204,6 +204,6 @@ npm run lint            # Run Expo ESLint
 
 ## Team
 
-- **David Ericson** — Lead / Full Stack (Backend) — [@DavidEricson00](https://github.com/DavidEricson00)
-- **Danillo Vaz** — Full Stack — [@lightpotat0](https://github.com/lightpotat0)
-- **Rodrigo Matos** — Full Stack / Design & Prototyping — [@RodrigoMatos00](https://github.com/RodrigoMatos00)
+- **David Ericson** — Full Stack / Lead — [@DavidEricson00](https://github.com/DavidEricson00)
+- **Danillo Vaz** — Backend — [@lightpotat0](https://github.com/lightpotat0)
+- **Rodrigo Matos** — Frontend / Design & Prototyping — [@RodrigoMatos00](https://github.com/RodrigoMatos00)
